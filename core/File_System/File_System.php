@@ -204,7 +204,8 @@ Class File_System {
             'post_mime_type' => $file_type['type'],
             'post_title'     => preg_replace( '/\.[^.]+$/', '', basename( $file_name ) ),
             'post_content'   => '',
-            'post_status'    => 'inherit'
+            // Private keeps project files out of the public media REST route and attachment pages.
+            'post_status'    => 'private'
         );
 
         $attachment_id = wp_insert_attachment( $attachment_data, $file_location );
@@ -213,6 +214,36 @@ Class File_System {
         wp_update_attachment_metadata( $attachment_id, $attachment_metadata );
 
         return $attachment_id;
+    }
+
+    /**
+     * One-time switch of files uploaded before 4.1.3 from public to private.
+     */
+    public static function make_uploads_private() {
+        if ( get_option( 'pm_uploads_private' ) ) {
+            return;
+        }
+
+        global $wpdb;
+
+        $ids = $wpdb->get_col(
+            "SELECT p.ID FROM {$wpdb->posts} p
+            WHERE p.post_type = 'attachment' AND p.post_status = 'inherit' AND (
+                p.ID IN ( SELECT attachment_id FROM {$wpdb->prefix}pm_files WHERE attachment_id IS NOT NULL )
+                OR p.ID IN ( SELECT post_id FROM {$wpdb->postmeta} WHERE meta_key = '_pm_kanban_bg' )
+            )"
+        );
+
+        if ( $wpdb->last_error ) {
+            return;
+        }
+
+        foreach ( array_chunk( array_map( 'intval', $ids ), 500 ) as $chunk ) {
+            $wpdb->query( "UPDATE {$wpdb->posts} SET post_status = 'private' WHERE ID IN (" . implode( ',', $chunk ) . ')' );
+            array_map( 'clean_post_cache', $chunk );
+        }
+
+        update_option( 'pm_uploads_private', 1 );
     }
 
     public static function get_file( $attachment_id ) {
