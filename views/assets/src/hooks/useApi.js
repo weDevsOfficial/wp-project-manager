@@ -42,7 +42,14 @@ function withStatus(error, status) {
   return error
 }
 
+// Route params are interpolated into endpoints: refuse anything that could add
+// query args (rest_route, _method) to this nonce-bearing request or leave the namespace.
+function assertEndpoint(endpoint) {
+  if (/[?#&]|\.\./.test(String(endpoint))) throw new Error('Invalid API endpoint')
+}
+
 async function request(method, endpoint, data) {
+  assertEndpoint(endpoint)
   // PM_Vars.rest_url is the full base: https://site.com/wp-json/pm/v2/
   let url = PM_Vars.rest_url + endpoint
 
@@ -99,6 +106,7 @@ async function request(method, endpoint, data) {
  * Upload files via FormData — needed for discussion/comment file attachments.
  */
 async function uploadFormData(endpoint, formData) {
+  assertEndpoint(endpoint)
   const url = PM_Vars.rest_url + endpoint
 
   formData.append('is_admin', PM_Vars.is_admin)
