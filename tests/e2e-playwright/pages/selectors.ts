@@ -268,6 +268,7 @@ export const Selectors = {
     quickAddInput: tid(TestIds.taskQuickAddInput),
     quickAddSubmit: tid(TestIds.taskQuickAddSubmit),
     detailSheet: tid(TestIds.taskSheet),
+    attributePickerOption: tid(TestIds.attributePickerOption),
     setDatesButton: tid(TestIds.taskSheetDatesEdit),
     dueDateTrigger: tid(TestIds.taskSheetDueDate),
     calendarToday: tid(TestIds.datePickerToday),

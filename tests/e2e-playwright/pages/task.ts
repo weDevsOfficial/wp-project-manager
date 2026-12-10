@@ -44,6 +44,9 @@ export class TaskPage extends Base {
   async closeSheetIfOpen() {
     const sheet = this.page.locator(Selectors.task.detailSheet).first();
     if (await sheet.isVisible()) {
+      // A picker popover stays mounted for its 150ms exit animation after a pick;
+      // Escape in that window only dismisses the popover, so wait for it to go.
+      await expect(this.page.locator(Selectors.task.attributePickerOption)).toHaveCount(0);
       await this.page.keyboard.press('Escape');
       await expect(sheet).toBeHidden();
     }
