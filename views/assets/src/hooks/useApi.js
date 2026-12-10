@@ -44,8 +44,10 @@ function withStatus(error, status) {
 
 // Route params are interpolated into endpoints: refuse anything that could add
 // query args (rest_route, _method) to this nonce-bearing request or leave the namespace.
+// The URL parser also reads %2e as a dot and drops tabs and newlines, so
+// ".%2e", "%2e%2e" and ".<tab>." are dot segments too.
 function assertEndpoint(endpoint) {
-  if (/[?#&]|\.\./.test(String(endpoint))) throw new Error('Invalid API endpoint')
+  if (/[?#&\\\t\n\r]|\.\.|%2e/i.test(String(endpoint))) throw new Error('Invalid API endpoint')
 }
 
 async function request(method, endpoint, data) {
