@@ -9,7 +9,7 @@ export class OverviewPage extends Base {
 
   async open(projectId: string) {
     await this.navigateToURL(`${this.pmHome}#/projects/${projectId}/overview`);
-    await this.waitForLoading();
+    await this.waitForPmSpa();
   }
 
   async assertRendered() {

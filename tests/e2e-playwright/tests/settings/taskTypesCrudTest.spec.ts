@@ -5,6 +5,7 @@ import { Selectors, TestIds } from '../../pages/selectors';
 import { Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForApi, waitForIdle } from '../../utils/waits';
 
 // Settings → Task Types CRUD (create/edit/delete) — was untested.
 let browser: Browser;
@@ -27,7 +28,8 @@ test.beforeAll(async () => {
   await login.navigateToURL(login.pmSettings);
   await login.waitForPmSpa();
   await page.locator(Selectors.taskTypes.tab).first().click();
-  await page.waitForTimeout(1000);
+  await page.locator(Selectors.taskTypes.addButton).first().waitFor();
+  await waitForIdle(page);
 });
 
 test.afterAll(async () => {
@@ -44,7 +46,7 @@ test.describe('Settings — Task Types CRUD', () => {
     await input.waitFor();
     await input.fill(type);
     const [res] = await Promise.all([
-      page.waitForResponse(
+      waitForApi(page,
         (r) => /\/settings\/task-types(\?|$)/.test(r.url()) && r.request().method() === 'POST',
       ),
       page.locator(Selectors.taskTypes.createButton).first().click(),
@@ -59,7 +61,7 @@ test.describe('Settings — Task Types CRUD', () => {
     await input.waitFor();
     await input.fill(renamed);
     const [res] = await Promise.all([
-      page.waitForResponse(
+      waitForApi(page,
         (r) => /\/settings\/task-types\/\d+(\?|$)/.test(r.url()) && r.request().method() === 'POST',
       ),
       page.locator(Selectors.taskTypes.editSave).first().click(),
@@ -71,9 +73,8 @@ test.describe('Settings — Task Types CRUD', () => {
 
   test('TT0003 : Delete the task type', async () => {
     await typeRow(renamed).getByTestId(TestIds.taskTypeDelete).click();
-    await page.waitForTimeout(300);
     const [res] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/task-types/') && r.url().includes('/delete')),
+      waitForApi(page, (r) => r.url().includes('/task-types/') && r.url().includes('/delete')),
       page.locator(Selectors.taskTypes.confirmDelete).first().click(),
     ]);
     expect(res.ok()).toBeTruthy();

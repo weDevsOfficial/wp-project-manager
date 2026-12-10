@@ -5,6 +5,7 @@ import { ProjectData, TaskListData, TaskData, Users, Urls, AdminPaths } from '..
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
 import { TestIds } from '../../pages/selectors';
+import { API_TIMEOUT } from '../../utils/waits';
 
 // Comment replies on the task sheet: one level deep. A reply to a reply joins
 // the top comment's thread, the server rejects parents/items from another
@@ -87,7 +88,7 @@ test.beforeAll(async () => {
   );
 
   await page.goto(`${Urls.baseUrl}${AdminPaths.pm}#/projects/${projectId}/task-lists/tasks/${taskId}`);
-  await page.getByTestId(TestIds.taskSheet).getByTestId(TestIds.comment).filter({ hasText: parent }).first().waitFor({ timeout: 30000 });
+  await page.getByTestId(TestIds.taskSheet).getByTestId(TestIds.comment).filter({ hasText: parent }).first().waitFor({ timeout: API_TIMEOUT });
 });
 
 test.afterAll(async () => {

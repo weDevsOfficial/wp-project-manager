@@ -12,18 +12,18 @@ export class FilePage extends Base {
   async upload(localPath: string) {
     const input = this.page.locator(Selectors.task.attachFileInput).first();
     await input.setInputFiles(localPath);
-    await this.page.waitForTimeout(400);
+    const name = localPath.split('/').pop() as string;
+    await this.page.getByTestId(TestIds.taskSheet).getByTestId(TestIds.fileUploadItem).filter({ hasText: name }).first().waitFor();
     const editor = this.page.locator(Selectors.taskComment.editor);
     await editor.click();
     await editor.fill('Attached file for QA');
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/comments') && r.request().method() === 'POST',
       ),
       this.page.locator(Selectors.taskComment.submitButton).click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.page.waitForTimeout(600);
   }
 
   // WP strips the extension and dedupes uploads (sample -> "sample-1"), so the
@@ -42,7 +42,7 @@ export class FilePage extends Base {
       .first();
     await comment.hover();
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) =>
           r.url().includes('/comments/') &&
           r.url().includes('/delete') &&

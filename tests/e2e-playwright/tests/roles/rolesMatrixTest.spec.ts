@@ -7,6 +7,7 @@ import { RolesPage } from '../../pages/roles';
 import { Selectors, TestIds } from '../../pages/selectors';
 import { ProjectData, TaskListData, TaskData, Users, AdminPaths, Urls } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
+import { waitForPmSpa } from '../../utils/waits';
 
 // Positive + negative authorization matrix across every PM role. Members and
 // their roles are provisioned through the real update-assignees endpoint; each
@@ -87,8 +88,7 @@ test.describe('Role Authorization Matrix', () => {
   test('RMX0001 : Non-member cannot see the project content', async () => {
     await runAsRole(async (page) => {
       await page.goto(pmProjectListsUrl());
-      await page.waitForSelector(Selectors.pmRoot, { timeout: 60000 });
-      await page.waitForTimeout(2500);
+      await waitForPmSpa(page);
       // Blocked members never receive the project payload, so its list never renders.
       await expect(page.getByTestId(TestIds.taskListTitle).filter({ hasText: list.title })).toHaveCount(0);
     }, Users.memberUsername, Users.memberPassword);

@@ -112,16 +112,14 @@ export class RolesPage extends Base {
 
   async gotoAndExpectForbidden(url: string) {
     await this.navigateToURL(url);
-    await this.page.waitForSelector(Selectors.pmRoot, { timeout: 60000 });
-    await expect(this.page.locator(Selectors.permissions.forbiddenHeading).first()).toBeVisible({
-      timeout: 30000,
-    });
+    await this.waitForPmSpa();
+    await expect(this.page.locator(Selectors.permissions.forbiddenHeading).first()).toBeVisible();
   }
 
   async gotoAndExpectAllowed(url: string) {
     await this.navigateToURL(url);
-    await this.page.waitForSelector(Selectors.pmRoot, { timeout: 60000 });
-    await this.page.waitForTimeout(1500);
+    // Rendered and done loading, so a missing Forbidden card is a real absence.
+    await this.waitForPmSpa();
     await expect(this.page.locator(Selectors.permissions.forbiddenHeading)).toHaveCount(0);
   }
 
@@ -133,7 +131,8 @@ export class RolesPage extends Base {
       .first()
       .getByTestId(TestIds.taskListOptions)
       .click();
-    await this.page.waitForTimeout(400);
+    // The Delete check below is a presence/absence check, so the menu must be open.
+    await this.page.getByTestId(TestIds.taskListMenu).waitFor();
   }
 
   async assertCanDeleteList(listTitle: string) {

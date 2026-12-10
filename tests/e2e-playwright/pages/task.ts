@@ -7,17 +7,24 @@ export class TaskPage extends Base {
     super(page);
   }
 
+  // An empty list shows an "Add a task" button; once the form is open (or the
+  // list already has tasks and the form stayed open) the input shows instead.
+  // Wait for either, then open the form only if it is not open yet.
   async quickAdd(title: string) {
+    await this.waitForIdle();
     const reveal = this.page.locator(Selectors.task.quickAddReveal).first();
-    if (await reveal.count()) await reveal.click();
-    await this.validateAndFillStrings(Selectors.task.quickAddInput, title);
+    const input = this.page.locator(Selectors.task.quickAddInput).first();
+    await reveal.or(input).first().waitFor();
+    if (!(await input.isVisible())) await reveal.click();
+    await input.fill(title);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/tasks') && r.request().method() === 'POST',
       ),
       this.validateAndClick(Selectors.task.quickAddSubmit),
     ]);
     expect(response.ok()).toBeTruthy();
+    await this.taskRow(title).waitFor();
   }
 
   // The task row whose title contains `title`.
@@ -27,17 +34,18 @@ export class TaskPage extends Base {
 
   async openTask(title: string) {
     await this.taskRow(title).getByTestId(TestIds.taskTitle).click();
-    await this.page.locator(Selectors.task.detailSheet).first().waitFor();
-    await this.page.waitForTimeout(500);
+    const sheet = this.page.locator(Selectors.task.detailSheet).first();
+    await sheet.waitFor();
+    await this.waitForIdle(sheet);
   }
 
   // The detail sheet is a modal Sheet; close it before touching rows underneath.
+  // Callers run after the sheet finished opening or closing, so its state is settled.
   async closeSheetIfOpen() {
     const sheet = this.page.locator(Selectors.task.detailSheet).first();
-    if ((await sheet.count()) && (await sheet.isVisible().catch(() => false))) {
+    if (await sheet.isVisible()) {
       await this.page.keyboard.press('Escape');
-      await sheet.waitFor({ state: 'hidden' }).catch(() => {});
-      await this.page.waitForTimeout(300);
+      await expect(sheet).toBeHidden();
     }
   }
 
@@ -46,17 +54,16 @@ export class TaskPage extends Base {
   async setDueDateToday() {
     await this.validateAndClick(Selectors.task.setDatesButton);
     await this.page.locator(Selectors.task.dueDateTrigger).first().click();
-    await this.page.waitForTimeout(300);
     await this.page.locator(Selectors.task.calendarToday).click();
-    await this.page.waitForTimeout(300);
+    await expect(this.page.locator(Selectors.task.calendarToday)).toBeHidden();
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/update') && r.request().method() === 'POST',
       ),
       this.page.locator(Selectors.task.datesSaveButton).first().click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
+    await expect(this.page.locator(Selectors.task.datesSaveButton)).toBeHidden();
   }
 
   async assignUser(username: string) {
@@ -64,9 +71,9 @@ export class TaskPage extends Base {
     const search = this.page.locator(Selectors.task.assigneeSearchInput).first();
     await search.waitFor();
     await search.fill(username);
-    await this.page.waitForTimeout(600);
+    await this.waitForIdle(this.page.locator(Selectors.task.detailSheet));
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/update') && r.request().method() === 'POST',
       ),
       this.byTestId(TestIds.taskSheetMemberOption, username).first().click(),
@@ -80,13 +87,13 @@ export class TaskPage extends Base {
     await editor.click();
     await editor.fill(text);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/update') && r.request().method() === 'POST',
       ),
       this.page.locator(Selectors.task.descSaveButton).first().click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
+    await expect(this.page.locator(Selectors.task.descSaveButton)).toBeHidden();
   }
 
   // Duplicate lives in the row's action dropdown, not in the detail sheet.
@@ -96,13 +103,12 @@ export class TaskPage extends Base {
     await row.hover();
     await row.getByTestId(TestIds.taskActions).click();
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/duplicate') && r.request().method() === 'POST',
       ),
       this.page.getByTestId(TestIds.taskMenuDuplicate).click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
   }
 
   // Status is a circle button, not a checkbox input.
@@ -110,13 +116,12 @@ export class TaskPage extends Base {
     await this.closeSheetIfOpen();
     const row = this.taskRow(title);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/change-status') && r.request().method() === 'POST',
       ),
       row.getByTestId(TestIds.taskStatus).click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
   }
 
   async deleteTask(title: string) {
@@ -125,28 +130,27 @@ export class TaskPage extends Base {
     await row.hover();
     await row.getByTestId(TestIds.taskActions).click();
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/delete') && r.request().method() === 'POST',
       ),
       this.page.getByTestId(TestIds.taskMenuDelete).click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
   }
 
   // Detail sheet must be open. Opens the Milestone dropdown, picks the milestone,
   // waits for the attach-tasks POST that persists the link.
   async assignMilestone(title: string) {
     await this.page.locator(Selectors.task.milestoneTrigger).first().click();
-    await this.page.waitForTimeout(300);
+    // The picker re-fetches the project's milestones each time it opens.
+    await this.byTestId(TestIds.attributePickerOption, title).first().waitFor();
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/attach-tasks') && r.request().method() === 'POST',
       ),
       this.byTestId(TestIds.attributePickerOption, title).first().click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
   }
 
   async assertMilestoneAssigned(title: string) {
@@ -159,13 +163,12 @@ export class TaskPage extends Base {
     const toggle = this.page.locator(Selectors.task.privacyToggle);
     await expect(toggle).toHaveText('Public');
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/tasks/privacy/') && r.request().method() === 'POST',
       ),
       toggle.click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
   }
 
   async assertPrivate() {
@@ -179,6 +182,5 @@ export class TaskPage extends Base {
   async attachFile(localPath: string) {
     const input = this.page.locator(Selectors.task.attachFileInput).first();
     await input.setInputFiles(localPath);
-    await this.waitForLoading();
   }
 }

@@ -6,6 +6,7 @@ import { TaskListPage } from '../../pages/taskList';
 import { ProjectData, TaskListData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForApi } from '../../utils/waits';
 import { TestIds } from '../../pages/selectors';
 
 // Task-list level discussion — SingleTaskListPage posts a comment with
@@ -63,7 +64,6 @@ test.describe('Task List — comment', () => {
     const login = new BasicLoginPage(page);
     await login.navigateToURL(`${login.pmHome}#/projects/${pid}/task-lists/${listId}`);
     await login.waitForPmSpa();
-    await page.waitForTimeout(1000);
     await expect(page.getByTestId(TestIds.commentComposer).locator('[contenteditable="true"]')).toBeVisible();
   });
 
@@ -72,13 +72,12 @@ test.describe('Task List — comment', () => {
     await editor.click();
     await editor.fill(commentText);
     const [res] = await Promise.all([
-      page.waitForResponse(
+      waitForApi(page,
         (r) => /\/comments(\?|$)/.test(r.url()) && r.request().method() === 'POST',
       ),
       page.getByTestId(TestIds.commentSubmit).click(),
     ]);
     expect(res.ok()).toBeTruthy();
-    await page.waitForTimeout(500);
   });
 
   test('TLC0003 : The comment is a task_list comment server-side', async () => {

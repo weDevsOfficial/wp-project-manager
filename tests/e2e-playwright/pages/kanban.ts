@@ -9,7 +9,7 @@ export class KanbanPage extends Base {
 
   async open(projectId: string) {
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/kanboard') && r.status() < 500,
       ),
       this.navigateToURL(`${this.pmHome}#/projects/${projectId}/kanban`),
@@ -25,7 +25,7 @@ export class KanbanPage extends Base {
   async createSection(title: string) {
     await this.validateAndFillStrings(Selectors.kanban.addSectionInput, title);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/kanboard') && r.request().method() === 'POST',
       ),
       this.page.locator(Selectors.kanban.addSectionInput).first().press('Enter'),

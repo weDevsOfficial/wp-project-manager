@@ -9,8 +9,7 @@ export class ActivityPage extends Base {
 
   async open(projectId: string) {
     await this.navigateToURL(`${this.pmHome}#/projects/${projectId}/activities`);
-    await this.page.waitForTimeout(1500);
-    await this.waitForLoading();
+    await this.waitForPmSpa();
   }
 
   // In this build Pro is active but unlicensed, so the activity feed is
@@ -38,7 +37,9 @@ export class ActivityPage extends Base {
   }
 
   async assertContentRegion() {
-    if (await this.page.locator(Selectors.activity.heading).first().isVisible().catch(() => false)) {
+    const heading = this.page.locator(Selectors.activity.heading).first();
+    await heading.or(this.page.locator(Selectors.activity.licenseGate).first()).first().waitFor();
+    if (await heading.isVisible()) {
       if (await this.isProActive()) {
         await this.validateAny(`${Selectors.activity.item}, ${Selectors.activity.emptyState}`);
       } else {

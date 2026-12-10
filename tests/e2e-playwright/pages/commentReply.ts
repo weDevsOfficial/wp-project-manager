@@ -48,7 +48,7 @@ export class CommentReplyPage extends Base {
     await this.page.keyboard.type(text);
     await expect(composer).toContainText(text);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => /\/comments$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',
       ),
       this.thread(parentText).getByTestId(TestIds.replySend).click(),
@@ -77,7 +77,7 @@ export class CommentReplyPage extends Base {
     await this.page.keyboard.press('Backspace');
     await this.page.keyboard.type(newText);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/comments/') && !r.url().includes('/delete') && r.request().method() === 'POST',
       ),
       row.getByTestId(TestIds.replySave).click(),
@@ -90,7 +90,7 @@ export class CommentReplyPage extends Base {
     const row = this.reply(parentText, replyText);
     await row.hover();
     const [response] = await Promise.all([
-      this.page.waitForResponse((r) => r.url().includes('/comments/') && r.url().includes('/delete')),
+      this.waitForApi((r) => r.url().includes('/comments/') && r.url().includes('/delete')),
       row.getByTestId(TestIds.replyDelete).click(),
     ]);
     expect(response.ok()).toBeTruthy();
@@ -116,7 +116,7 @@ export class CommentReplyPage extends Base {
 
   async confirmDialog() {
     const [response] = await Promise.all([
-      this.page.waitForResponse((r) => r.url().includes('/comments/') && r.url().includes('/delete')),
+      this.waitForApi((r) => r.url().includes('/comments/') && r.url().includes('/delete')),
       this.page.getByTestId(TestIds.confirmOk).click(),
     ]);
     expect(response.ok()).toBeTruthy();

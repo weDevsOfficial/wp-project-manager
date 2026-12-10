@@ -6,6 +6,7 @@ import { TestIds } from '../../pages/selectors';
 import { ProjectData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForApi, waitForPmSpa } from '../../utils/waits';
 
 // Milestone privacy toggle (Pro, gated by `view_private_milestone`) via the card
 // menu. Guards the isPrivate() display fix (server stores string '1').
@@ -47,10 +48,9 @@ async function toggleMenu(label: string) {
   const item = page.getByTestId(TestIds.milestoneMenuPrivacy);
   await expect(item).toHaveText(label);
   await Promise.all([
-    page.waitForResponse((r) => r.url().includes('/milestones/') && r.request().method() === 'POST'),
+    waitForApi(page, (r) => r.url().includes('/milestones/') && r.request().method() === 'POST'),
     item.click(),
   ]);
-  await page.waitForTimeout(500);
 }
 
 test.beforeAll(async () => {
@@ -85,8 +85,8 @@ test.describe('Milestone privacy toggle (Pro)', () => {
   test('MPT0002 : Private state persists after reload', async () => {
     test.skip(!isPro, 'Privacy is a Pro feature');
     await page.reload();
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-    await page.getByTestId(TestIds.milestoneTitle).filter({ hasText: msTitle }).first().waitFor({ timeout: 20000 });
+    await waitForPmSpa(page);
+    await page.getByTestId(TestIds.milestoneTitle).filter({ hasText: msTitle }).first().waitFor();
     expect(await milestonePrivacy(msTitle)).toBe(1);
   });
 

@@ -20,8 +20,9 @@ export class MyTasksPage extends Base {
     await expect(this.taskRows(title).first()).toBeVisible();
   }
 
+  // Absence only means something once the list finished loading.
   async assertTaskRowNotVisible(title: string) {
-    await this.page.waitForTimeout(1000);
+    await this.waitForIdle();
     await expect(this.taskRows(title)).toHaveCount(0);
   }
 

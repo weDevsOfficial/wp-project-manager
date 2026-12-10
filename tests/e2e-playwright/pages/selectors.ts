@@ -7,6 +7,9 @@
 // keep their own ids, since the app does not render them.
 
 export const TestIds = {
+  // Loading placeholder (shared Skeleton and hand-made loading blocks).
+  loading: 'pm-loading',
+
   // Projects list + create/edit sheet
   projectsNew: 'pm-projects-new',
   projectsAiCreate: 'pm-projects-ai-create',
@@ -45,6 +48,7 @@ export const TestIds = {
   taskListTitle: 'pm-tasklist-title',
   taskListPrivateIcon: 'pm-tasklist-private-icon',
   taskListOptions: 'pm-tasklist-options',
+  taskListMenu: 'pm-tasklist-menu',
   taskListMenuRename: 'pm-tasklist-menu-rename',
   taskListMenuPrivacy: 'pm-tasklist-menu-privacy',
   taskListMenuDelete: 'pm-tasklist-menu-delete',
@@ -94,7 +98,9 @@ export const TestIds = {
   commentSubmit: 'pm-comment-submit',
   commentAttachmentImage: 'pm-comment-attachment-image',
   fileUploadInput: 'pm-file-upload-input',
+  fileUploadItem: 'pm-file-upload-item',
   commentReplies: 'pm-comment-replies',
+  mentionOption: 'pm-mention-option',
   commentReply: 'pm-comment-reply',
   replyLink: 'pm-reply-link',
   replyCount: 'pm-reply-count',

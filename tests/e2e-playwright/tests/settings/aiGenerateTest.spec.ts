@@ -4,6 +4,7 @@ import { ProjectPage } from '../../pages/project';
 import { ProjectData, Users, RestPaths } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForApi } from '../../utils/waits';
 import { TestIds } from '../../pages/selectors';
 
 let browser: Browser;
@@ -65,7 +66,7 @@ test.describe('AI Task Generation', () => {
     await dialog.getByTestId(TestIds.aiPrompt).fill('Build a QA plan for weekly regression runs');
 
     const [response] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/projects/ai/generate')),
+      waitForApi(page, (r) => r.url().includes('/projects/ai/generate')),
       dialog.getByTestId(TestIds.aiSend).click(),
     ]);
     expect(response.ok()).toBeTruthy();

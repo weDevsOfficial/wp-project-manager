@@ -8,18 +8,21 @@ export class TaskListPage extends Base {
   }
 
   async createList(title: string, description = '') {
+    await this.waitForIdle();
     await this.validateAndClick(Selectors.taskList.newButton);
     await this.validateAndFillStrings(Selectors.taskList.titleInput, title);
     if (description) {
       await this.page.locator(editable(TestIds.taskListFormDescription)).fill(description);
     }
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/task-lists') && r.request().method() === 'POST',
       ),
       this.validateAndClick(Selectors.taskList.saveButton),
     ]);
     expect(response.ok()).toBeTruthy();
+    // The form shows "Creating..." until the request settles, then closes.
+    await expect(this.page.getByTestId(TestIds.taskListForm)).toBeHidden();
   }
 
   async assertListVisible(title: string) {
@@ -38,28 +41,26 @@ export class TaskListPage extends Base {
   // Rename via the section "…" menu → inline input in the header → Save (check).
   async renameList(oldTitle: string, newTitle: string) {
     await this.listHeader(oldTitle).getByTestId(TestIds.taskListOptions).click();
-    await this.page.waitForTimeout(300);
     await this.page.locator(Selectors.taskList.renameMenuItem).first().click();
     const input = this.page.locator(Selectors.taskList.renameInput).first();
     await input.waitFor();
     await input.fill(newTitle);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) =>
           /\/task-lists\/\d+\/update/.test(r.url()) && r.request().method() === 'POST',
       ),
       this.page.locator(Selectors.taskList.renameSave).first().click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
+    await expect(this.page.locator(Selectors.taskList.renameInput)).toBeHidden();
   }
 
   async deleteList(title: string) {
     await this.listHeader(title).getByTestId(TestIds.taskListOptions).click();
-    await this.page.waitForTimeout(300);
     await this.page.locator(Selectors.taskList.deleteMenuItem).first().click();
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) =>
           r.url().includes('/task-lists/') &&
           r.url().includes('/delete') &&
@@ -68,6 +69,6 @@ export class TaskListPage extends Base {
       this.page.locator(Selectors.taskList.confirmDelete).click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
+    await expect(this.page.getByTestId(TestIds.confirmDialog)).toBeHidden();
   }
 }

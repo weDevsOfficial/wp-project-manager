@@ -8,6 +8,7 @@ import { TestIds } from '../../pages/selectors';
 import { ProjectData, TaskListData, TaskData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForIdle } from '../../utils/waits';
 
 // My Tasks status tabs: an incomplete assigned task shows under Current Tasks,
 // a completed one under Completed — the status filter was untested.
@@ -60,16 +61,17 @@ test.describe('My Tasks — status tabs', () => {
     const my = new MyTasksPage(page);
     await my.open();
     await page.getByTestId(TestIds.myTasksTab('current')).click();
-    await page.waitForTimeout(1500);
+    // The positive check waits for the tab's list; the absence check follows.
     await my.assertTaskRowVisible(openTask.title);
+    await waitForIdle(page);
     await expect(my.taskRows(doneTask.title)).toHaveCount(0);
   });
 
   test('MTS0002 : Completed shows the completed task only', async () => {
     const my = new MyTasksPage(page);
     await page.getByTestId(TestIds.myTasksTab('complete')).click();
-    await page.waitForTimeout(1500);
     await my.assertTaskRowVisible(doneTask.title);
+    await waitForIdle(page);
     await expect(my.taskRows(openTask.title)).toHaveCount(0);
   });
 });

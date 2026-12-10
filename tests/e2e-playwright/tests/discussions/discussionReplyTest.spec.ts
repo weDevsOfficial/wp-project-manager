@@ -4,6 +4,7 @@ import { CommentReplyPage } from '../../pages/commentReply';
 import { ProjectData, DiscussionData, Users, Urls, AdminPaths } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { API_TIMEOUT, waitForApi } from '../../utils/waits';
 import { TestIds } from '../../pages/selectors';
 
 // Comment replies on a discussion: reply, edit the parent without losing the
@@ -63,7 +64,7 @@ test.beforeAll(async () => {
   );
 
   await page.goto(`${Urls.baseUrl}${AdminPaths.pm}#/projects/${projectId}/discussions/${discussionId}`);
-  await page.getByTestId(TestIds.comment).filter({ hasText: parent }).first().waitFor({ timeout: 30000 });
+  await page.getByTestId(TestIds.comment).filter({ hasText: parent }).first().waitFor({ timeout: API_TIMEOUT });
 });
 
 test.afterAll(async () => {
@@ -101,7 +102,7 @@ test.describe('Discussion comment replies', () => {
     await page.keyboard.press('Backspace');
     await page.keyboard.type(parentEdited);
     const [response] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/comments/') && !r.url().includes('/delete') && r.request().method() === 'POST'),
+      waitForApi(page, (r) => r.url().includes('/comments/') && !r.url().includes('/delete') && r.request().method() === 'POST'),
       thread.getByTestId(TestIds.commentSave).click(),
     ]);
     expect(response.ok()).toBeTruthy();
@@ -113,7 +114,7 @@ test.describe('Discussion comment replies', () => {
   test('DR0003 : Replies survive a reload', async () => {
     await page.reload();
     const r = new CommentReplyPage(page);
-    await expect(r.reply(parentEdited, reply)).toBeVisible({ timeout: 20000 });
+    await expect(r.reply(parentEdited, reply)).toBeVisible();
   });
 
   test('DR0004 : Delete the thread through the confirm', async () => {

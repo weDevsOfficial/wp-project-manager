@@ -50,7 +50,6 @@ test.describe('Pro Upsell (only when Pro plugin inactive)', () => {
     // it in free mode calls setProModalOpen(true) → the upgrade modal. The sidebar
     // "Upgrade to Pro" only navigates to /premium, so it is not a modal trigger.
     await dash.openMyTasks();
-    await page.waitForTimeout(1000);
     await page.getByTestId(TestIds.myTasksTab('reports')).click();
     await expect(page.locator(Selectors.proTeaser.upgradeModal).first()).toBeVisible();
   });

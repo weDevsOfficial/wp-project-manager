@@ -15,7 +15,7 @@ export class TaskCommentPage extends TaskPage {
     await editor.click();
     await editor.fill(text);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/comments') && r.request().method() === 'POST',
       ),
       this.validateAndClick(Selectors.taskComment.submitButton),
@@ -39,7 +39,7 @@ export class TaskCommentPage extends TaskPage {
   }
 
   async assertNoComments() {
-    await this.page.waitForTimeout(600);
+    await this.waitForIdle(this.page.locator(Selectors.task.detailSheet));
     await expect(this.comments()).toHaveCount(0);
   }
 
@@ -62,7 +62,7 @@ export class TaskCommentPage extends TaskPage {
     await this.page.keyboard.press('Backspace');
     await editor.type(newText);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) =>
           r.url().includes('/comments/') &&
           !r.url().includes('/delete') &&
@@ -78,7 +78,7 @@ export class TaskCommentPage extends TaskPage {
     const row = this.comments().first();
     await row.hover();
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/comments/') && r.url().includes('/delete'),
       ),
       row.getByTestId(TestIds.commentDelete).click(),
