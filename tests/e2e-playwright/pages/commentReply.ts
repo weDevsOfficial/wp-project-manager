@@ -38,9 +38,15 @@ export class CommentReplyPage extends Base {
     await this.composer(parentText).waitFor();
   }
 
-  // Types after the pre-filled mention (the composer opens with the caret at the end).
+  // Types after the pre-filled mention. The composer autofocuses with the caret
+  // at the end, but under load that can land after typing starts, so focus it
+  // and move to the end of its line first.
   async send(parentText: string, text: string): Promise<Response> {
+    const composer = this.composer(parentText);
+    await composer.focus();
+    await this.page.keyboard.press('End');
     await this.page.keyboard.type(text);
+    await expect(composer).toContainText(text);
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => /\/comments$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',

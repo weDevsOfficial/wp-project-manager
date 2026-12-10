@@ -173,14 +173,16 @@ export class Base {
     }
   }
 
-  // Wait for PM SPA to hydrate and first /pm/v2/projects response to settle
+  // Wait for PM SPA to hydrate and its first /pm/v2 response to settle. Any
+  // pm/v2 call counts: PM opens on the Dashboard, which never asks for
+  // /projects, so waiting for that one cost a 20s timeout on every visit.
   async waitForPmSpa() {
     try {
       // 60s: under sustained suite load the admin bundle can take >30s to hydrate.
       await this.page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
       await this.page
         .waitForResponse(
-          (r) => r.url().includes('/wp-json/pm/v2/projects') && r.status() < 500,
+          (r) => r.url().includes('/wp-json/pm/v2/') && r.status() < 500,
           { timeout: 20000 },
         )
         .catch(() => {
