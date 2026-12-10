@@ -1094,6 +1094,7 @@ export default function TaskDetailSheet() {
                 ].map(t => (
                   <button
                     key={t.key}
+                    data-testid={`pm-task-sheet-tab-${t.key}`}
                     type="button"
                     onClick={() => { setDetailTab(t.key); if (t.key === 'activities' && !showActivities) handleLoadActivities() }}
                     className={cn('relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200', detailTab === t.key ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary')}

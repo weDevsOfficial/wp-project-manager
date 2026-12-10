@@ -86,7 +86,7 @@ export default function LicensePage() {
               <ShieldX className="h-8 w-8 text-pm-text-muted" />
             )}
             <div>
-              <CardTitle className="text-pm-text-primary">
+              <CardTitle data-testid="pm-license-status" className="text-pm-text-primary">
                 {isActive ? __('License Active', 'wedevs-project-manager') : __('No Active License', 'wedevs-project-manager')}
               </CardTitle>
               <CardDescription className="text-sm">
@@ -113,12 +113,12 @@ export default function LicensePage() {
                 </div>
               )}
               <div className="flex items-center gap-2">
-                <div className="flex-1 text-sm text-pm-text-muted font-mono bg-muted px-3 py-2 rounded">
+                <div data-testid="pm-license-masked-key" className="flex-1 text-sm text-pm-text-muted font-mono bg-muted px-3 py-2 rounded">
                   {license?.key
                     ? `${license.key.substring(0, 4)}${'*'.repeat(Math.max(license.key.length - 8, 8))}${license.key.slice(-4)}`
                     : '****-****-****-****'}
                 </div>
-                <Button size="sm" variant="destructive" className="h-11 px-5" onClick={handleDelete}>
+                <Button data-testid="pm-license-deactivate" size="sm" variant="destructive" className="h-11 px-5" onClick={handleDelete}>
                   <Trash2 className="h-4 w-4 mr-1" />{__('Deactivate', 'wedevs-project-manager')}
                 </Button>
               </div>
@@ -128,6 +128,7 @@ export default function LicensePage() {
               <div className="flex items-center gap-1.5 h-11 rounded-md border border-input bg-background px-2.5 focus-within:ring-1 focus-within:ring-pm-accent/40 focus-within:border-pm-accent">
                 <Mail className="h-4 w-4 text-pm-text-muted shrink-0" />
                 <input
+                  data-testid="pm-license-email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder={__('Enter your purchase email address...', 'wedevs-project-manager')}
@@ -139,6 +140,7 @@ export default function LicensePage() {
                 <div className="flex items-center gap-1.5 flex-1 h-11 rounded-md border border-input bg-background px-2.5 focus-within:ring-1 focus-within:ring-pm-accent/40 focus-within:border-pm-accent">
                   <Key className="h-4 w-4 text-pm-text-muted shrink-0" />
                   <input
+                    data-testid="pm-license-key"
                     value={key}
                     onChange={(e) => setKey(e.target.value)}
                     placeholder={__('Enter license key...', 'wedevs-project-manager')}
@@ -146,7 +148,7 @@ export default function LicensePage() {
                     onKeyDown={(e) => e.key === 'Enter' && handleActivate()}
                   />
                 </div>
-                <Button size="sm" className="h-11 px-5" onClick={handleActivate} disabled={submitting || !email.trim() || !key.trim()}>
+                <Button data-testid="pm-license-activate" size="sm" className="h-11 px-5" onClick={handleActivate} disabled={submitting || !email.trim() || !key.trim()}>
                   {__('Save & Activate', 'wedevs-project-manager')}
                 </Button>
               </div>
