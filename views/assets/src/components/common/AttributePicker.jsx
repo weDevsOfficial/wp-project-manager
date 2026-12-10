@@ -138,7 +138,7 @@ export default function AttributePicker({
         </PopoverTrigger>
         <PopoverContent className={cn(widthClass, 'p-1')} align="start">
           {loading ? (
-            <div className="flex items-center justify-center py-4">
+            <div data-testid="pm-loading" className="flex items-center justify-center py-4">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             </div>
           ) : (

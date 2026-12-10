@@ -121,7 +121,7 @@ const AiSettingsTab = () => {
             </h2>
           </div>
         </div>
-        <div className="mt-5 space-y-4">
+        <div data-testid="pm-loading" className="mt-5 space-y-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-9 w-full max-w-sm bg-pm-border/50 rounded animate-pulse" />
           ))}
@@ -243,7 +243,7 @@ const AiSettingsTab = () => {
             <>
               <div className="border-t border-pm-border" />
               {aiLoading ? (
-                <div className="flex items-center gap-2 px-5 py-4 text-sm text-pm-text-muted">
+                <div data-testid="pm-loading" className="flex items-center gap-2 px-5 py-4 text-sm text-pm-text-muted">
                   <Loader2 className="w-5 h-5 animate-spin" />
                   {__('Fetching models...', 'wedevs-project-manager')}
                 </div>

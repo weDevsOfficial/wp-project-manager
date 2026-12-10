@@ -143,7 +143,7 @@ const TaskTypesTab = () => {
         )}
 
         {taskTypesLoading && (
-          <div className="px-5 py-4 space-y-2">
+          <div data-testid="pm-loading" className="px-5 py-4 space-y-2">
             {[1, 2, 3].map((i) => (<div key={i} className="h-10 w-full bg-pm-border/50 rounded animate-pulse" />))}
           </div>
         )}

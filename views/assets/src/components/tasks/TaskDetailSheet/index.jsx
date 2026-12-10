@@ -933,7 +933,7 @@ export default function TaskDetailSheet() {
                         </button>
                         <div className="absolute top-full left-0 right-0 mt-1 bg-background border rounded-lg shadow-lg z-50 max-h-72 overflow-y-auto p-1">
                           {membersLoading && (
-                            <div className="flex items-center justify-center py-4">
+                            <div data-testid="pm-loading" className="flex items-center justify-center py-4">
                               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                             </div>
                           )}
