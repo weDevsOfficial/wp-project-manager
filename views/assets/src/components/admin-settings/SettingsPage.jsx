@@ -90,6 +90,9 @@ const SettingsPage = () => {
     return mods.some(m => m.startsWith('Woo_Project/') || m === 'Woo_Project')
   })()
   const showWooTab = !isPro || isWooModuleActive
+  // Pro's MCP routes need manage_options (a token can act as any user), so a
+  // PM manager who is not a site admin would only meet errors there.
+  const showMcpTab = !isPro || !!PM_Vars.current_user?.allcaps?.manage_options
 
   const integrationTabs = [
     { key: 'google-workspace', label: __('G Workspace', 'wedevs-project-manager'), icon: GoogleWorkspaceNavIcon },
@@ -128,7 +131,7 @@ const SettingsPage = () => {
       title: __('Advanced', 'wedevs-project-manager'),
       tabs: [
         { key: 'ai-settings', label: __('AI Settings', 'wedevs-project-manager'), icon: Bot },
-        { key: 'mcp',         label: __('MCP',         'wedevs-project-manager'), icon: Plug, pro: true, isNew: true },
+        ...(showMcpTab ? [{ key: 'mcp', label: __('MCP', 'wedevs-project-manager'), icon: Plug, pro: true, isNew: true }] : []),
       ],
     },
   ]
