@@ -295,6 +295,7 @@ export function ProjectCreateSheet() {
       }}
     >
       <SheetContent
+        data-testid="pm-project-sheet"
         side="right"
         className="w-full sm:max-w-[520px] flex flex-col p-0 gap-0"
       >
@@ -316,6 +317,7 @@ export function ProjectCreateSheet() {
               {__('Project Name', 'wedevs-project-manager')} <span className="text-destructive">*</span>
             </Label>
             <input
+              data-testid="pm-project-sheet-title"
               id="project-title"
               placeholder={__('Enter project name', 'wedevs-project-manager')}
               value={String(title || '')}
@@ -337,13 +339,13 @@ export function ProjectCreateSheet() {
           <div className="space-y-2">
             <Label>{__('Category', 'wedevs-project-manager')}</Label>
             <Select value={categoryId} onValueChange={setCategoryId}>
-              <SelectTrigger>
+              <SelectTrigger data-testid="pm-project-sheet-category">
                 <SelectValue placeholder={__('Select a category', 'wedevs-project-manager')} />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="__none__">{__('None', 'wedevs-project-manager')}</SelectItem>
                 {categories.map((cat) => (
-                  <SelectItem key={cat.id} value={String(cat.id)}>
+                  <SelectItem data-testid="pm-project-sheet-category-option" key={cat.id} value={String(cat.id)}>
                     {cat.title}
                   </SelectItem>
                 ))}
@@ -533,7 +535,7 @@ export function ProjectCreateSheet() {
           >
             {__('Cancel', 'wedevs-project-manager')}
           </Button>
-          <Button className="h-11 px-5" onClick={handleSubmit} disabled={isSaving}>
+          <Button data-testid="pm-project-sheet-submit" className="h-11 px-5" onClick={handleSubmit} disabled={isSaving}>
             {isSaving && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
             {isSaving
               ? (isEditMode ? __('Updating...', 'wedevs-project-manager') : __('Creating...', 'wedevs-project-manager'))

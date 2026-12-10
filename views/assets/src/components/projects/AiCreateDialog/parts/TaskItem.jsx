@@ -10,6 +10,7 @@ export default function TaskItem({ task, onToggle, onTitleChange }) {
       <Checkbox checked={task._selected} onCheckedChange={() => onToggle(task._id)} />
       <GripVertical className="h-4 w-4 text-muted-foreground/40 opacity-0 group-hover:opacity-100 transition-opacity" />
       <Input
+        data-testid="pm-ai-preview-task-title"
         value={task.title}
         onChange={(e) => onTitleChange(task._id, e.target.value)}
         className="h-7 text-sm border-transparent hover:border-input focus-visible:border-input bg-transparent px-1.5 flex-1 shadow-none"

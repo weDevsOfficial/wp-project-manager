@@ -145,6 +145,7 @@ export default function StructurePreview({ data, onCreate, disabled, created }) 
               <Checkbox checked={group._selected} onCheckedChange={() => toggleGroupSelected(group._id)} disabled={disabled || created} />
               <FolderOpen className="h-4 w-4 shrink-0 text-pm-text-muted" />
               <Input
+                data-testid="pm-ai-preview-list-title"
                 value={group.title}
                 onChange={(e) => updateGroupTitle(group._id, e.target.value)}
                 className="h-7 border-transparent bg-transparent px-1.5 text-sm font-semibold shadow-none hover:border-input focus-visible:border-input"

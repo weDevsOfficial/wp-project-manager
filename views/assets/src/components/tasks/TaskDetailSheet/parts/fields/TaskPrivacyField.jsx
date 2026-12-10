@@ -55,6 +55,7 @@ export default function TaskPrivacyField({ task, projectId, dispatch, api }) {
         <Shield className="h-4 w-4" /><span className="text-sm">{__('Privacy', 'wedevs-project-manager')}</span>
       </div>
       <button
+        data-testid="pm-task-sheet-privacy"
         className={cn(
           attributePillClass(taskPrivate ? 'amber' : 'green'),
           toggling && 'opacity-50'

@@ -419,7 +419,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
           <>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
-                <h2 className="text-lg font-bold text-pm-text-primary flex items-center gap-2">
+                <h2 data-testid="pm-discussion-detail-title" className="text-lg font-bold text-pm-text-primary flex items-center gap-2">
                   <span className="truncate">{discussion.title}</span>
                   {isPrivate && <Lock className="h-4 w-4 text-pm-text-muted shrink-0" />}
                 </h2>
@@ -438,17 +438,18 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
               {canEditDiscussion(discussion) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={__('Discussion actions', 'wedevs-project-manager')}>
+                    <Button data-testid="pm-discussion-detail-actions" variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={__('Discussion actions', 'wedevs-project-manager')}>
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
-                    <DropdownMenuItem onClick={startEdit}>
+                    <DropdownMenuItem data-testid="pm-discussion-menu-edit" onClick={startEdit}>
                       <Pencil className="h-4 w-4 mr-2" />
                       {__("Edit", 'wedevs-project-manager')}
                     </DropdownMenuItem>
                     {canViewPrivateDiscussion && (
                       <DropdownMenuItem
+                        data-testid="pm-discussion-menu-privacy"
                         onClick={() => isPro && handleTogglePrivacy()}
                         disabled={!isPro}
                       >
@@ -461,6 +462,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
                       </DropdownMenuItem>
                     )}
                     <DropdownMenuItem
+                      data-testid="pm-discussion-menu-delete"
                       className="text-destructive focus:text-destructive"
                       onClick={handleDelete}
                     >
@@ -519,7 +521,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
         {comments.length > 0 && (
           <div className="space-y-4">
             {comments.map((c) => (
-              <div key={c.id} className="flex gap-3 group">
+              <div key={c.id} className="flex gap-3 group" data-testid="pm-comment">
                 <UserAvatar user={c.creator?.data} size="md" />
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 mb-1">
@@ -535,6 +537,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
                         {canEditComment(c) && (<>
                         <button
                           type="button"
+                          data-testid="pm-comment-edit"
                           className="p-1.5 rounded-md text-pm-text-muted hover:text-pm-accent hover:bg-pm-accent-light"
                           onClick={() => startEditComment(c)}
                           aria-label={__("Edit", 'wedevs-project-manager')}
@@ -543,6 +546,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
                         </button>
                         <button
                           type="button"
+                          data-testid="pm-comment-delete"
                           className="p-1.5 rounded-md text-pm-text-muted hover:text-destructive hover:bg-destructive/10"
                           onClick={() => handleDeleteComment(c.id)}
                           aria-label={__("Delete", 'wedevs-project-manager')}
@@ -556,6 +560,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
                   {editingCommentId === c.id ? (
                     <div className="space-y-1.5">
                       <RichTextEditor
+                        data-testid="pm-comment-edit-editor"
                         content={editCommentText}
                         onChange={setEditCommentText}
                         autofocus
@@ -581,6 +586,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
                           {__("Cancel", 'wedevs-project-manager')}
                         </Button>
                         <Button
+                          data-testid="pm-comment-save"
                           size="sm"
                           className="h-11 text-sm gap-1 px-3"
                           onClick={handleUpdateComment}
@@ -625,6 +631,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
         <div className="space-y-2 pt-1">
           <div className="relative rounded-xl border border-pm-border bg-card overflow-hidden focus-within:border-pm-accent/60 transition-colors">
             <RichTextEditor
+              data-testid="pm-comment-composer"
               content={newComment}
               onChange={setNewComment}
               placeholder={__("Write a comment...", 'wedevs-project-manager')}
@@ -633,6 +640,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
               users={projectUsers}
             />
             <Button
+              data-testid="pm-comment-submit"
               size="icon"
               className="absolute bottom-2 right-2 h-9 w-9 shrink-0 rounded-lg"
               onClick={handleAddComment}

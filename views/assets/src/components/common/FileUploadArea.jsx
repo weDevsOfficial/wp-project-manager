@@ -59,7 +59,7 @@ export default function FileUploadArea({ files = [], onFilesChange, compact = fa
           <Paperclip className="h-3.5 w-3.5" />
           {files.length > 0 ? __('More', 'wedevs-project-manager') : __('Attach', 'wedevs-project-manager')}
         </button>
-        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleSelect} />
+        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleSelect} data-testid="pm-file-upload-input" />
       </div>
     )
   }
@@ -75,7 +75,7 @@ export default function FileUploadArea({ files = [], onFilesChange, compact = fa
         <p className="text-sm text-pm-text-muted">{__('Click to attach files', 'wedevs-project-manager')}</p>
         <p className="text-[13px] text-muted-foreground/70 mt-0.5">{__('or drag and drop', 'wedevs-project-manager')}</p>
       </div>
-      <input ref={inputRef} type="file" multiple className="hidden" onChange={handleSelect} />
+      <input ref={inputRef} type="file" multiple className="hidden" onChange={handleSelect} data-testid="pm-file-upload-input" />
 
       {/* File list */}
       {files.length > 0 && (

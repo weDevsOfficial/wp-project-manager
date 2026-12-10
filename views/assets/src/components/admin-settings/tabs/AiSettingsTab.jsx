@@ -188,6 +188,7 @@ const AiSettingsTab = () => {
                       variant="outline"
                       size="icon"
                       className="h-11 w-11 shrink-0"
+                      data-testid="pm-settings-ai-change-key"
                       onClick={() => { setEditingKey(true); setLocalApiKey(''); setShowKey(false) }}
                       aria-label={__('Change API Key', 'wedevs-project-manager')}
                       title={__('Change API Key', 'wedevs-project-manager')}
@@ -203,6 +204,7 @@ const AiSettingsTab = () => {
               ) : (
                 <div className="flex items-center gap-2">
                   <Input
+                    data-testid="pm-settings-ai-key"
                     id="ai_api_key"
                     type={showKey ? 'text' : 'password'}
                     value={localApiKey}
@@ -289,7 +291,7 @@ const AiSettingsTab = () => {
           <Button className="h-11 px-5" type="button" variant="outline" disabled={aiTestingConn || aiSaving} onClick={handleTestConnection}>
             {aiTestingConn ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Testing...', 'wedevs-project-manager')}</> : __('Test Connection', 'wedevs-project-manager')}
           </Button>
-          <Button className="h-11 px-5" type="submit" disabled={aiSaving || aiTestingConn || !isDirty}>
+          <Button data-testid="pm-settings-save" className="h-11 px-5" type="submit" disabled={aiSaving || aiTestingConn || !isDirty}>
             {aiSaving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save Changes', 'wedevs-project-manager')}
           </Button>
           {isDirty && (

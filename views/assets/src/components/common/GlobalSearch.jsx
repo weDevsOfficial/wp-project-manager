@@ -107,6 +107,7 @@ export function GlobalSearch({ variant = 'topbar' }) {
           </Button>
           <button
             type="button"
+            data-testid="pm-search-trigger"
             onClick={() => setOpen(true)}
             className="hidden md:flex items-center gap-2 h-8 w-56 lg:w-64 px-3 rounded-md border border-pm-border bg-pm-surface-muted text-sm text-pm-text-muted hover:bg-muted/60 transition-colors"
           >
@@ -123,9 +124,11 @@ export function GlobalSearch({ variant = 'topbar' }) {
         <DialogContent
           className="max-w-[calc(100vw-2rem)] sm:max-w-[480px] p-0 gap-0 overflow-hidden"
           data-pm-dialog
+          data-testid="pm-search-dialog"
         >
           <Command shouldFilter={false} className="rounded-lg">
             <CommandInput
+              data-testid="pm-search-input"
               placeholder={__('Search projects and tasks...', 'wedevs-project-manager')}
               value={query}
               onValueChange={handleSearch}
@@ -138,12 +141,13 @@ export function GlobalSearch({ variant = 'topbar' }) {
                 </div>
               )}
               {!loading && query.trim().length >= 2 && !hasResults && (
-                <CommandEmpty>{__('No results found', 'wedevs-project-manager')}</CommandEmpty>
+                <CommandEmpty data-testid="pm-search-empty">{__('No results found', 'wedevs-project-manager')}</CommandEmpty>
               )}
               {results.projects.length > 0 && (
                 <CommandGroup heading={__('Projects', 'wedevs-project-manager')}>
                   {results.projects.map(p => (
                     <CommandItem
+                      data-testid="pm-search-result-project"
                       key={`p-${p.id}`}
                       value={`project-${p.id}`}
                       onSelect={() => { navigate(`/projects/${p.id}/task-lists`); close() }}
@@ -159,6 +163,7 @@ export function GlobalSearch({ variant = 'topbar' }) {
                 <CommandGroup heading={__('Task Lists', 'wedevs-project-manager')}>
                   {results.taskLists.map(l => (
                     <CommandItem
+                      data-testid="pm-search-result-list"
                       key={`tl-${l.id}`}
                       value={`tasklist-${l.id}`}
                       onSelect={() => { navigate(`/projects/${l.project_id}/task-lists/${l.id}`); close() }}
@@ -174,6 +179,7 @@ export function GlobalSearch({ variant = 'topbar' }) {
                 <CommandGroup heading={__('Tasks', 'wedevs-project-manager')}>
                   {results.tasks.map(t => (
                     <CommandItem
+                      data-testid="pm-search-result-task"
                       key={`t-${t.id}`}
                       value={`task-${t.id}`}
                       onSelect={() => {

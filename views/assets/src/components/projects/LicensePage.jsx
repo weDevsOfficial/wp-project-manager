@@ -74,7 +74,7 @@ export default function LicensePage() {
       <ConfirmDialog />
       <div className="flex items-center gap-3 mb-6">
         <Shield className="h-5 w-5 text-pm-accent" />
-        <h2 className="text-lg font-semibold text-pm-text-primary">{__('License', 'wedevs-project-manager')}</h2>
+        <h2 data-testid="pm-license-heading" className="text-lg font-semibold text-pm-text-primary">{__('License', 'wedevs-project-manager')}</h2>
       </div>
 
       <Card>

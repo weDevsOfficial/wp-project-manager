@@ -147,6 +147,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
 
   return (
     <div
+      data-testid="pm-task-row"
       className={cn(
         'group grid items-center gap-2 px-4 py-3.5 border-b border-pm-border/40 last:border-b-0',
         TASK_GRID,
@@ -170,6 +171,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
           onClick={handleToggle}
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
+          data-testid="pm-task-status"
           className="shrink-0 focus:outline-none"
           disabled={toggling}
           aria-pressed={isComplete}
@@ -181,6 +183,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
         </button>
         <button
           type="button"
+          data-testid="pm-task-title"
           className={cn(
             'min-w-0 text-left text-sm text-pm-text-primary truncate hover:text-pm-accent transition-colors',
             isComplete && 'line-through text-pm-text-muted',
@@ -219,7 +222,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
           <TooltipProvider delayDuration={200}>
             <Tooltip>
               <TooltipTrigger asChild>
-                <Lock className="h-4 w-4 text-amber-500 shrink-0" />
+                <Lock data-testid="pm-task-private-icon" className="h-4 w-4 text-amber-500 shrink-0" />
               </TooltipTrigger>
               <TooltipContent side="top" className="text-[12px]">
                 {__('Private task', 'wedevs-project-manager')}
@@ -311,29 +314,29 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
       <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity justify-self-end">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button aria-label={__('Task actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-6 w-6">
+            <Button data-testid="pm-task-actions" aria-label={__('Task actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-6 w-6">
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={handleOpen}>
+            <DropdownMenuItem data-testid="pm-task-menu-edit" onClick={handleOpen}>
               <Pencil className="h-4 w-4 mr-2" />
               {__('Edit', 'wedevs-project-manager')}
             </DropdownMenuItem>
             {mayEdit && (
-              <DropdownMenuItem onClick={handleDuplicate}>
+              <DropdownMenuItem data-testid="pm-task-menu-duplicate" onClick={handleDuplicate}>
                 <Copy className="h-4 w-4 mr-2" />
                 {__('Duplicate', 'wedevs-project-manager')}
               </DropdownMenuItem>
             )}
             {mayEdit && (
-              <DropdownMenuItem onClick={() => setMoveDialogOpen(true)}>
+              <DropdownMenuItem data-testid="pm-task-menu-move" onClick={() => setMoveDialogOpen(true)}>
                 <ArrowRightLeft className="h-4 w-4 mr-2" />
                 {__('Move', 'wedevs-project-manager')}
               </DropdownMenuItem>
             )}
             {mayEdit && (
-              <DropdownMenuItem onClick={() => isPro && handleTogglePrivacy()} disabled={!isPro}>
+              <DropdownMenuItem data-testid="pm-task-menu-privacy" onClick={() => isPro && handleTogglePrivacy()} disabled={!isPro}>
                 {taskIsPrivate ? (
                   <><Unlock className="h-4 w-4 mr-2" />{__('Make Public', 'wedevs-project-manager')}</>
                 ) : (
@@ -344,6 +347,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
             )}
             {mayEdit && (
               <DropdownMenuItem
+                data-testid="pm-task-menu-delete"
                 className="text-destructive focus:text-destructive"
                 onClick={handleDelete}
               >

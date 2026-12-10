@@ -339,7 +339,7 @@ export default function ProjectsPage({ archived = false }) {
           </Button>
         ) : (
           canCreate && (
-            <Button className="h-11 px-5" onClick={() => dispatch(setCreateSheetOpen(true))}>
+            <Button data-testid="pm-projects-empty-new" className="h-11 px-5" onClick={() => dispatch(setCreateSheetOpen(true))}>
               <Plus className="h-4 w-4 mr-2" />
               {__("New Project", 'wedevs-project-manager')}
             </Button>
@@ -423,16 +423,17 @@ export default function ProjectsPage({ archived = false }) {
       return (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button aria-label={__('Project actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-8 w-8 text-pm-text-primary">
+            <Button data-testid="pm-project-actions" aria-label={__('Project actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-8 w-8 text-pm-text-primary">
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => handleRestore(project)}>
+            <DropdownMenuItem data-testid="pm-project-menu-restore" onClick={() => handleRestore(project)}>
               <RotateCcw className="h-4 w-4 mr-2" />
               {__("Restore", 'wedevs-project-manager')}
             </DropdownMenuItem>
             <DropdownMenuItem
+              data-testid="pm-project-menu-delete"
               className="text-destructive focus:text-destructive"
               onClick={() => confirmDelete(project)}
             >
@@ -447,16 +448,16 @@ export default function ProjectsPage({ archived = false }) {
     return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button aria-label={__('Project actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-8 w-8 text-pm-text-primary">
+        <Button data-testid="pm-project-actions" aria-label={__('Project actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-8 w-8 text-pm-text-primary">
           <MoreHorizontal className="h-4 w-4" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => dispatch(openEditSheet(project))}>
+        <DropdownMenuItem data-testid="pm-project-menu-edit" onClick={() => dispatch(openEditSheet(project))}>
           <Pencil className="h-4 w-4 mr-2" />
           {__("Edit", 'wedevs-project-manager')}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleToggleStatus(project.id)}>
+        <DropdownMenuItem data-testid="pm-project-menu-status" onClick={() => handleToggleStatus(project.id)}>
           {isComplete(project) ? (
             <>
               <Undo2 className="h-4 w-4 mr-2" />
@@ -469,21 +470,22 @@ export default function ProjectsPage({ archived = false }) {
             </>
           )}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => isPro ? navigate(`/projects/${project.id}/settings`) : setProModalOpen(true)}>
+        <DropdownMenuItem data-testid="pm-project-menu-settings" onClick={() => isPro ? navigate(`/projects/${project.id}/settings`) : setProModalOpen(true)}>
           <Settings className="h-4 w-4 mr-2" />
           {__("Settings", 'wedevs-project-manager')}
           {!isPro && <Crown className="h-4 w-4 ml-auto text-pm-accent" />}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleDuplicate(project)}>
+        <DropdownMenuItem data-testid="pm-project-menu-duplicate" onClick={() => handleDuplicate(project)}>
           <Copy className="h-4 w-4 mr-2" />
           {__("Duplicate", 'wedevs-project-manager')}
           {!isPro && <Crown className="h-4 w-4 ml-auto text-pm-accent" />}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => handleArchive(project)}>
+        <DropdownMenuItem data-testid="pm-project-menu-archive" onClick={() => handleArchive(project)}>
           <Archive className="h-4 w-4 mr-2" />
           {__("Archive", 'wedevs-project-manager')}
         </DropdownMenuItem>
         <DropdownMenuItem
+          data-testid="pm-project-menu-delete"
           className="text-destructive focus:text-destructive"
           onClick={() => confirmDelete(project)}
         >
@@ -504,12 +506,14 @@ export default function ProjectsPage({ archived = false }) {
         return (
           <div
             key={project.id}
+            data-testid="pm-project-card"
             className="group relative flex flex-col rounded-xl border bg-card overflow-hidden hover:border-pm-border/80 transition-all duration-200"
           >
             <div className="flex flex-1 flex-col gap-3 p-5">
               {/* Header: title + actions */}
               <div className="flex items-start justify-between gap-2">
                 <h3
+                  data-testid="pm-project-title"
                   className="flex-1 min-w-0 text-[15px] font-semibold text-pm-text-primary line-clamp-2 leading-snug cursor-pointer hover:text-pm-accent transition-colors"
                   role="button"
                   tabIndex={0}
@@ -525,6 +529,7 @@ export default function ProjectsPage({ archived = false }) {
                 </h3>
                 <div className="flex items-center gap-0.5 shrink-0 -mr-1.5 -mt-1">
                   <Button
+                    data-testid="pm-project-star"
                     variant="ghost"
                     size="icon"
                     className={cn(
@@ -667,6 +672,7 @@ export default function ProjectsPage({ archived = false }) {
                   return (
                     <tr
                       key={project.id}
+                      data-testid="pm-project-row"
                       className="group border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors"
                     >
                       <td className="px-5 py-3 max-w-[260px]">
@@ -676,6 +682,7 @@ export default function ProjectsPage({ archived = false }) {
                             style={{ backgroundColor: projectColor }}
                           />
                           <span
+                            data-testid="pm-project-title"
                             className="font-medium text-pm-text-primary truncate cursor-pointer hover:text-pm-accent transition-colors"
                             role="button"
                             tabIndex={0}
@@ -692,6 +699,7 @@ export default function ProjectsPage({ archived = false }) {
                             {project.title}
                           </span>
                           <Button
+                            data-testid="pm-project-star"
                             variant="ghost"
                             size="icon"
                             className={cn(
@@ -811,6 +819,7 @@ export default function ProjectsPage({ archived = false }) {
             {/* Templates button — real picker when pro, upgrade teaser when free */}
             <TemplatesHeaderButton />
             <Button
+              data-testid="pm-projects-ai-create"
               size="sm"
               variant="outline"
               className="gap-1.5 h-11 px-5"
@@ -820,6 +829,7 @@ export default function ProjectsPage({ archived = false }) {
               {__("AI Create", 'wedevs-project-manager')}
             </Button>
             <Button
+              data-testid="pm-projects-new"
               size="sm"
               className="gap-1.5 h-11 px-5"
               onClick={() => dispatch(setCreateSheetOpen(true))}
@@ -881,6 +891,7 @@ export default function ProjectsPage({ archived = false }) {
           <div className="flex items-center gap-1.5 h-11 flex-1 min-w-[160px] max-w-[240px] rounded-md border border-input bg-background px-2.5 focus-within:ring-1 focus-within:ring-pm-accent/40 focus-within:border-pm-accent">
             <Search className="h-4 w-4 text-pm-text-muted shrink-0" />
             <input
+              data-testid="pm-projects-search"
               type="text"
               value={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
@@ -967,7 +978,7 @@ export default function ProjectsPage({ archived = false }) {
       {projects.length > 0 && renderPagination()}
 
       <Dialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
-        <DialogContent data-pm-dialog>
+        <DialogContent data-pm-dialog data-testid="pm-project-delete-dialog">
           <DialogHeader>
             <DialogTitle>{__("Delete Project", 'wedevs-project-manager')}</DialogTitle>
             <DialogDescription>
@@ -984,7 +995,7 @@ export default function ProjectsPage({ archived = false }) {
             >
               {__("Cancel", 'wedevs-project-manager')}
             </Button>
-            <Button variant="destructive" className="h-11 px-5" onClick={handleDelete}>
+            <Button data-testid="pm-project-delete-confirm" variant="destructive" className="h-11 px-5" onClick={handleDelete}>
               <Trash2 className="h-4 w-4 mr-2" />
               {__("Delete", 'wedevs-project-manager')}
             </Button>

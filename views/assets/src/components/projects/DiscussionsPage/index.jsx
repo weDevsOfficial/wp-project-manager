@@ -300,7 +300,7 @@ export default function DiscussionsPage() {
               </div>
 
               {canCreateDiscussion && (
-                <Button size="sm" className="gap-1.5 h-11 px-5" onClick={() => setShowForm((v) => !v)}>
+                <Button data-testid="pm-discussion-new" size="sm" className="gap-1.5 h-11 px-5" onClick={() => setShowForm((v) => !v)}>
                   <Plus className="h-5 w-5" />
                   {__("New", 'wedevs-project-manager')}
                 </Button>
@@ -309,8 +309,9 @@ export default function DiscussionsPage() {
           </div>
 
           {showForm && (
-            <form onSubmit={handleCreate} className="rounded-lg border bg-card p-4 space-y-3">
+            <form data-testid="pm-discussion-form" onSubmit={handleCreate} className="rounded-lg border bg-card p-4 space-y-3">
               <Input
+                data-testid="pm-discussion-form-title"
                 autoFocus
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
@@ -318,6 +319,7 @@ export default function DiscussionsPage() {
                 className="h-11 text-sm"
               />
               <RichTextEditor
+                data-testid="pm-discussion-form-body"
                 content={formDesc}
                 onChange={setFormDesc}
                 placeholder={__("Description...", 'wedevs-project-manager')}
@@ -360,7 +362,7 @@ export default function DiscussionsPage() {
                 >
                   {__("Cancel", 'wedevs-project-manager')}
                 </Button>
-                <Button size="sm" type="submit" className="h-11 px-5" disabled={!formTitle.trim() || creating}>
+                <Button data-testid="pm-discussion-form-submit" size="sm" type="submit" className="h-11 px-5" disabled={!formTitle.trim() || creating}>
                   {creating ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__("Creating...", 'wedevs-project-manager')}</> : __("Add Message", 'wedevs-project-manager')}
                 </Button>
               </div>
@@ -400,13 +402,14 @@ export default function DiscussionsPage() {
                 return (
                   <div
                     key={d.id}
+                    data-testid="pm-discussion-row"
                     className={`rounded-xl border transition-all cursor-pointer group ${active ? 'border-pm-accent bg-pm-accent-light/40 shadow-sm' : 'border-pm-border bg-card hover:border-pm-accent/40 hover:bg-muted/30'}`}
                     onClick={() => navigate(`/projects/${projectId}/discussions/${d.id}`)}
                   >
                     <div className="p-5">
                       <div className="flex items-start gap-2">
                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                          <h3 className={`min-w-0 truncate text-[15px] font-semibold transition-colors ${active ? 'text-pm-accent' : 'text-pm-text-primary group-hover:text-pm-accent'}`}>
+                          <h3 data-testid="pm-discussion-title" className={`min-w-0 truncate text-[15px] font-semibold transition-colors ${active ? 'text-pm-accent' : 'text-pm-text-primary group-hover:text-pm-accent'}`}>
                             {d.title}
                           </h3>
                           {isPrivate && <Lock className="h-3.5 w-3.5 text-pm-text-muted shrink-0" />}
@@ -415,12 +418,13 @@ export default function DiscussionsPage() {
                           <div className="shrink-0 -mr-1.5 -mt-1" onClick={(e) => e.stopPropagation()}>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted" aria-label={__('Discussion actions', 'wedevs-project-manager')}>
+                                <Button data-testid="pm-discussion-row-actions" variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted" aria-label={__('Discussion actions', 'wedevs-project-manager')}>
                                   <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 <DropdownMenuItem
+                                  data-testid="pm-discussion-menu-open"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     navigate(`/projects/${projectId}/discussions/${d.id}`);
@@ -431,6 +435,7 @@ export default function DiscussionsPage() {
                                 </DropdownMenuItem>
                                 {canViewPrivateDiscussion && (
                                   <DropdownMenuItem
+                                    data-testid="pm-discussion-menu-privacy"
                                     onClick={(e) => isPro && handleTogglePrivacy(e, d)}
                                     disabled={!isPro}
                                   >
@@ -443,6 +448,7 @@ export default function DiscussionsPage() {
                                   </DropdownMenuItem>
                                 )}
                                 <DropdownMenuItem
+                                  data-testid="pm-discussion-menu-delete"
                                   className="text-destructive focus:text-destructive"
                                   onClick={(e) => handleDelete(e, d.id)}
                                 >

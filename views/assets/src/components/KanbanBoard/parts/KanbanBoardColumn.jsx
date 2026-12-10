@@ -281,6 +281,7 @@ export default function KanbanBoardColumn({
                 />
               ) : (
                 <span
+                  data-testid="pm-kanban-column-title"
                   className="font-semibold text-sm truncate cursor-pointer select-none text-pm-text-primary"
                   onDoubleClick={handleTitleEdit}
                   title={canManage ? __("Double-click to rename", 'wedevs-project-manager') : ""}

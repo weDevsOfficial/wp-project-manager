@@ -39,6 +39,7 @@ export default function ChatComposer({ onSend, disabled, placeholder, model }) {
     <div className="px-4 pb-4 pt-1">
       <div className="rounded-2xl border border-pm-border bg-pm-surface shadow-sm transition-colors focus-within:border-pm-accent/50">
         <textarea
+          data-testid="pm-ai-prompt"
           ref={taRef}
           value={value}
           onChange={onChange}
@@ -60,6 +61,7 @@ export default function ChatComposer({ onSend, disabled, placeholder, model }) {
             type="button"
             onClick={submit}
             disabled={disabled || !value.trim()}
+            data-testid="pm-ai-send"
             aria-label={__('Send', 'wedevs-project-manager')}
             className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-pm-accent text-white shadow-sm transition-colors hover:bg-pm-accent/90 disabled:cursor-not-allowed disabled:opacity-40"
           >

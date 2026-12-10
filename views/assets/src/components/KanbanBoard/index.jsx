@@ -387,6 +387,7 @@ export default function KanbanBoard() {
       <ConfirmDialog />
       <div className="flex items-center justify-between mb-4 shrink-0">
         <h2
+          data-testid="pm-kanban-heading"
           className={cn(
             "text-xl font-bold text-pm-text-primary",
             boardBg && "rounded-lg bg-pm-surface/90 px-3 py-1.5 shadow-sm backdrop-blur",

@@ -542,6 +542,7 @@ export default function MyTasksPage() {
             <button
               key={tab.key}
               type="button"
+              data-testid={`pm-my-tasks-tab-${tab.key}`}
               onClick={() => {
                 if (tab.pro && !isPro) { if (canSeeUpgrade) setProModalOpen(true); return; }
                 setActiveTab(tab.key);
@@ -1022,6 +1023,7 @@ export default function MyTasksPage() {
             <div className="flex items-center gap-1.5 flex-1 min-w-[160px] max-w-[240px] h-11 rounded-md border border-input bg-background px-2.5 focus-within:ring-1 focus-within:ring-pm-accent/40 focus-within:border-pm-accent">
               <Search className="h-4 w-4 text-pm-text-muted shrink-0" />
               <input
+                data-testid="pm-my-tasks-search"
                 value={searchTitle}
                 onChange={(e) => setSearchTitle(e.target.value)}
                 placeholder={__("Search by Task Title", 'wedevs-project-manager')}
