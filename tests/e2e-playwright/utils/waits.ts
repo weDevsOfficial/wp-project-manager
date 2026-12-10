@@ -16,12 +16,10 @@ export async function waitForIdle(scope: Page | Locator): Promise<void> {
   await expect(scope.getByTestId(TestIds.loading)).toHaveCount(0, { timeout: API_TIMEOUT });
 }
 
-// Wait for the PM SPA to render its screen and finish loading it: the mount
-// node, then any visible pm-* test id inside it (the app has rendered), then
-// no loading placeholder left.
+// Wait for the PM SPA to render its screen and finish loading it: the app
+// shell's top bar (rendered on every screen, for every role), then no loading
+// placeholder left.
 export async function waitForPmSpa(page: Page): Promise<void> {
-  const root = page.locator('#wedevs-project-manager');
-  await root.waitFor({ timeout: API_TIMEOUT });
-  await root.getByTestId(/^pm-/).filter({ visible: true }).first().waitFor({ timeout: API_TIMEOUT });
+  await page.getByTestId(TestIds.topbar).waitFor({ timeout: API_TIMEOUT });
   await waitForIdle(page);
 }

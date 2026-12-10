@@ -9,6 +9,7 @@
 export const TestIds = {
   // Loading placeholder (shared Skeleton and hand-made loading blocks).
   loading: 'pm-loading',
+  topbar: 'pm-topbar',
 
   // Projects list + create/edit sheet
   projectsNew: 'pm-projects-new',

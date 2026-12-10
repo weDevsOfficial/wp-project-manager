@@ -20,7 +20,7 @@ export class ProjectPage extends Base {
 
   // The project list GET the search box fires (debounced) after typing.
   private isProjectListFetch(r: { url(): string; request(): { method(): string } }) {
-    return /\/pm\/v2\/projects(\?|$)/.test(r.url()) && r.request().method() === 'GET';
+    return /\/pm\/v2\/advanced\/projects\?/.test(r.url()) && r.request().method() === 'GET';
   }
 
   async createProject(title: string, description = '') {
