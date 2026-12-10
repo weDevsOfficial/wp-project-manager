@@ -66,7 +66,7 @@ function extractMentionedUsers(html) {
   return ids.join(',')
 }
 
-export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } = {}) {
+export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, syncedPrivacy } = {}) {
   const { projectId, discussionId } = useParams();
   const navigate = useNavigate();
   const api = useApi();
@@ -206,6 +206,8 @@ export default function DiscussionDetailPage({ onPrivacyChange, syncedPrivacy } 
     if (!ok) return;
     try {
       await api.post(`projects/${projectId}/discussion-boards/${discussionId}/delete`);
+      // The list stays mounted across the route change, so it must drop the item itself.
+      onDeleted?.(discussionId);
       toast.success(__("Discussion deleted", 'wedevs-project-manager'));
       navigate(`/projects/${projectId}/discussions`);
     } catch {
