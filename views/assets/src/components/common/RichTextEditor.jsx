@@ -193,6 +193,7 @@ const MentionList = forwardRef(({ items, command, clientRect, editorElement }, r
         <button
           key={user.id}
           type="button"
+          data-testid="pm-mention-option"
           style={{
             display: 'flex',
             alignItems: 'center',

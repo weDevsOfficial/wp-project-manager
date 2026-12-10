@@ -429,7 +429,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuContent align="end" className="w-48" data-testid="pm-tasklist-menu">
             {canEditTaskList && (
               <DropdownMenuItem data-testid="pm-tasklist-menu-rename" onClick={startRename}>
                 <Pencil className="h-4 w-4 mr-2" />
