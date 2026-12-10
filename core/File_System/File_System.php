@@ -69,7 +69,7 @@ Class File_System {
         if ( !$file_to_upload ) {
             return;
         }
-        $uploaded_file = wp_handle_sideload( $file_to_upload, array( 'test_form' => false ) );
+        $uploaded_file = self::sideload_temp( $file_to_upload );
         $attachment_id = self::attachment_id( $uploaded_file );
 
         return $attachment_id;
@@ -84,8 +84,12 @@ Class File_System {
         
         foreach( $files as $key => $file ) {
             $file_to_upload = self::decode_base64( $file );
-            
-            $uploaded_file    = wp_handle_sideload( $file_to_upload, array( 'test_form' => false ) );
+
+            if ( ! $file_to_upload ) {
+                continue;
+            }
+
+            $uploaded_file    = self::sideload_temp( $file_to_upload );
             $attachment_ids[] = self::attachment_id( $uploaded_file );
         }
 
@@ -95,17 +99,18 @@ Class File_System {
 
     public static function decode_base64( $file ) {
 
-        $upload_dir       = wp_upload_dir();
-        $upload_path      = str_replace( '/', DIRECTORY_SEPARATOR, $upload_dir['path'] ) . DIRECTORY_SEPARATOR;
-        $encode_explode   = explode( ',', $file['thumb'] );
+        $encode_explode   = explode( ',', isset( $file['thumb'] ) ? (string) $file['thumb'] : '' );
 
-        if ( empty( $encode_explode[1] ) ) {
+        if ( empty( $encode_explode[1] ) || empty( $file['name'] ) ) {
             return false;
         }
 
         $encodedData      = str_replace( ' ', '+' , $encode_explode[1] );
         $decoded          = base64_decode( $encodedData );
-        $filename         = $file['id'] .'-'. $file['name'];
+
+        if ( false === $decoded ) {
+            return false;
+        }
 
         // Initialize WP_Filesystem
         global $wp_filesystem;
@@ -114,21 +119,35 @@ Class File_System {
             WP_Filesystem();
         }
 
-        // Replace file_put_contents with WP_Filesystem method
-        $image_upload = $wp_filesystem->put_contents( $upload_path . $filename, $decoded, FS_CHMOD_FILE );
+        // A temp file outside uploads: the client's name never becomes a path,
+        // and wp_handle_sideload() checks the type before moving it in.
+        $tmp_name = wp_tempnam();
 
-        if ( $image_upload === false ) {
+        if ( ! $tmp_name || false === $wp_filesystem->put_contents( $tmp_name, $decoded, FS_CHMOD_FILE ) ) {
             return false;
         }
 
         $uploaded             = array();
         $uploaded['error']    = '';
-        $uploaded['tmp_name'] = $upload_path . $filename;
-        $uploaded['name']     = $file['name'];
-        $uploaded['type']     = $file['type'];
-        $uploaded['size']     = $wp_filesystem->size( $upload_path . $filename );
+        $uploaded['tmp_name'] = $tmp_name;
+        $uploaded['name']     = sanitize_file_name( wp_basename( (string) $file['name'] ) );
+        $uploaded['type']     = isset( $file['type'] ) ? $file['type'] : '';
+        $uploaded['size']     = strlen( $decoded );
 
         return $uploaded;
+    }
+
+    /**
+     * Move a decoded temp file into uploads; a refused file is deleted.
+     */
+    private static function sideload_temp( $file_to_upload ) {
+        $uploaded_file = wp_handle_sideload( $file_to_upload, array( 'test_form' => false ) );
+
+        if ( isset( $uploaded_file['error'] ) && file_exists( $file_to_upload['tmp_name'] ) ) {
+            wp_delete_file( $file_to_upload['tmp_name'] );
+        }
+
+        return $uploaded_file;
     }
 
     public static function multiple_upload( $file, &$errors = [] ) {
