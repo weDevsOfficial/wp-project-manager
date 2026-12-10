@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 // Drives the admin-only route guards (AdminRoute) from a NON-admin session.
 export class PermissionsPage extends Base {
@@ -34,6 +34,6 @@ export class PermissionsPage extends Base {
 
   async assertProjectNotVisible(title: string) {
     await this.page.waitForTimeout(1000);
-    await expect(this.page.locator(Selectors.project.cardByTitle(title))).toHaveCount(0);
+    await expect(this.byTestId(TestIds.projectTitle, title)).toHaveCount(0);
   }
 }

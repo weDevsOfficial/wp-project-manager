@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export class MyTasksPage extends Base {
   constructor(page: Page) {
@@ -12,13 +12,17 @@ export class MyTasksPage extends Base {
     await this.waitForPmSpa();
   }
 
+  taskRows(title: string) {
+    return this.byTestId(TestIds.myTaskRow, title);
+  }
+
   async assertTaskRowVisible(title: string) {
-    await expect(this.page.locator(`text=${title}`).first()).toBeVisible();
+    await expect(this.taskRows(title).first()).toBeVisible();
   }
 
   async assertTaskRowNotVisible(title: string) {
     await this.page.waitForTimeout(1000);
-    await expect(this.page.locator(`text=${title}`)).toHaveCount(0);
+    await expect(this.taskRows(title)).toHaveCount(0);
   }
 
   async assertEmpty() {

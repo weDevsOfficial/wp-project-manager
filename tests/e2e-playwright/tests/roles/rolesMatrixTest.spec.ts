@@ -4,7 +4,7 @@ import { ProjectPage } from '../../pages/project';
 import { TaskListPage } from '../../pages/taskList';
 import { TaskPage } from '../../pages/task';
 import { RolesPage } from '../../pages/roles';
-import { Selectors } from '../../pages/selectors';
+import { Selectors, TestIds } from '../../pages/selectors';
 import { ProjectData, TaskListData, TaskData, Users, AdminPaths, Urls } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 
@@ -90,14 +90,14 @@ test.describe('Role Authorization Matrix', () => {
       await page.waitForSelector(Selectors.pmRoot, { timeout: 60000 });
       await page.waitForTimeout(2500);
       // Blocked members never receive the project payload, so its list never renders.
-      await expect(page.locator(Selectors.taskList.byTitle(list.title))).toHaveCount(0);
+      await expect(page.getByTestId(TestIds.taskListTitle).filter({ hasText: list.title })).toHaveCount(0);
     }, Users.memberUsername, Users.memberPassword);
   });
 
   test('RMX0002 : Co-worker can access the project but not manager-only surfaces', async () => {
     await runAsRole(async (page, roles) => {
       await roles.gotoAndExpectAllowed(pmProjectListsUrl());
-      await expect(page.locator(Selectors.taskList.byTitle(list.title)).first()).toBeVisible();
+      await expect(page.getByTestId(TestIds.taskListTitle).filter({ hasText: list.title }).first()).toBeVisible();
       await roles.assertCannotDeleteList(list.title); // canDeleteTaskList = isManager
       await roles.gotoAndExpectForbidden(projectSettingsUrl()); // ProjectRoute managerOnly
       await roles.gotoAndExpectForbidden(globalSettingsUrl); // not a site admin
@@ -108,7 +108,7 @@ test.describe('Role Authorization Matrix', () => {
     test.skip(!clientAssigned, 'Client role not present (Free-only install)');
     await runAsRole(async (page, roles) => {
       await roles.gotoAndExpectAllowed(pmProjectListsUrl());
-      await expect(page.locator(Selectors.taskList.byTitle(list.title)).first()).toBeVisible();
+      await expect(page.getByTestId(TestIds.taskListTitle).filter({ hasText: list.title }).first()).toBeVisible();
       await roles.assertCannotDeleteList(list.title);
       await roles.gotoAndExpectForbidden(projectSettingsUrl());
       await roles.gotoAndExpectForbidden(globalSettingsUrl);

@@ -13,18 +13,19 @@ export class OverviewPage extends Base {
   }
 
   async assertRendered() {
-    await expect(this.page.locator(Selectors.overview.subtitle).first()).toBeVisible();
+    await expect(this.page.locator(Selectors.overview.root)).toBeVisible();
+    await expect(this.page.locator(Selectors.overview.progressChart)).toBeVisible();
   }
 
+  // The overall progress line in the header card.
   async assertProgressVisible() {
-    await expect(this.page.locator(Selectors.overview.progressHeading).first()).toBeVisible();
+    await expect(this.page.locator(Selectors.overview.progress)).toHaveText(
+      /Project progress · \d+ of \d+ tasks done/,
+    );
   }
 
+  // Members sit in the header card: avatars + "N member(s)".
   async assertTeamMembersVisible() {
-    await expect(this.page.locator(Selectors.overview.teamMembersHeading).first()).toBeVisible();
-  }
-
-  async assertStatVisible(label: string) {
-    await expect(this.page.locator(Selectors.overview.statByLabel(label)).first()).toBeVisible();
+    await expect(this.page.locator(Selectors.overview.members)).toHaveText(/^\d+ members?$/);
   }
 }

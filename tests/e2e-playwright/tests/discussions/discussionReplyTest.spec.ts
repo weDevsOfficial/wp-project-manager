@@ -4,6 +4,7 @@ import { CommentReplyPage } from '../../pages/commentReply';
 import { ProjectData, DiscussionData, Users, Urls, AdminPaths } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { TestIds } from '../../pages/selectors';
 
 // Comment replies on a discussion: reply, edit the parent without losing the
 // replies, delete the thread through the confirm.
@@ -62,7 +63,7 @@ test.beforeAll(async () => {
   );
 
   await page.goto(`${Urls.baseUrl}${AdminPaths.pm}#/projects/${projectId}/discussions/${discussionId}`);
-  await page.getByText(parent).first().waitFor({ timeout: 30000 });
+  await page.getByTestId(TestIds.comment).filter({ hasText: parent }).first().waitFor({ timeout: 30000 });
 });
 
 test.afterAll(async () => {
@@ -85,19 +86,15 @@ test.describe('Discussion comment replies', () => {
   test('DR0002 : Editing the parent keeps its replies', async () => {
     // Pin the comment row by position: while it is being edited its replies
     // block is hidden and its text is replaced, so text matching breaks.
-    const rows = page.locator('.group').filter({ has: page.locator('button[aria-label="Edit"]') });
+    const rows = page.getByTestId(TestIds.comment);
     const texts = await rows.allInnerTexts();
-    // Innermost match: ancestors come first in document order.
-    let index = -1;
-    texts.forEach((t, i) => { if (t.includes(parent)) index = i; });
+    const index = texts.findIndex((t) => t.includes(parent));
     expect(index, 'parent comment row').toBeGreaterThanOrEqual(0);
     const thread = rows.nth(index);
     await thread.hover();
-    await thread.locator('button[aria-label="Edit"]').first().click();
-    // Edit mode swaps the row's actions for an editor, so the row locator no
-    // longer matches; the inline editor is the first one on the page (the
-    // comment composer is the last).
-    const editor = page.locator('.ProseMirror').first();
+    await thread.getByTestId(TestIds.commentEdit).click();
+    // The row stays put while editing, but its text is swapped for the editor.
+    const editor = thread.getByTestId(TestIds.commentEditEditor).locator('[contenteditable="true"]');
     await expect(editor).toContainText(parent);
     await editor.click();
     await page.keyboard.press('ControlOrMeta+a');
@@ -105,7 +102,7 @@ test.describe('Discussion comment replies', () => {
     await page.keyboard.type(parentEdited);
     const [response] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/comments/') && !r.url().includes('/delete') && r.request().method() === 'POST'),
-      page.locator('button:has-text("Save")').first().click(),
+      thread.getByTestId(TestIds.commentSave).click(),
     ]);
     expect(response.ok()).toBeTruthy();
 

@@ -1,3 +1,218 @@
+// Every PM element the harness touches is located by a `data-testid` from the
+// app (Free JSX). The ids live in TestIds; Selectors maps them to CSS so the
+// Base helpers (validateAndClick etc.) can keep taking string locators.
+// Rows that repeat (tasks, lists, projects, ...) carry a row id; scope them by
+// the row's visible text with getByTestId(row).filter({ hasText }).
+// Only WordPress core screens (login form, admin menu) and the PHP mount node
+// keep their own ids, since the app does not render them.
+
+export const TestIds = {
+  // Projects list + create/edit sheet
+  projectsNew: 'pm-projects-new',
+  projectsAiCreate: 'pm-projects-ai-create',
+  projectsSearch: 'pm-projects-search',
+  projectCard: 'pm-project-card',
+  projectRow: 'pm-project-row',
+  projectTitle: 'pm-project-title',
+  projectStar: 'pm-project-star',
+  projectActions: 'pm-project-actions',
+  projectMenuEdit: 'pm-project-menu-edit',
+  projectMenuStatus: 'pm-project-menu-status',
+  projectMenuDelete: 'pm-project-menu-delete',
+  projectDeleteDialog: 'pm-project-delete-dialog',
+  projectDeleteConfirm: 'pm-project-delete-confirm',
+  projectSheet: 'pm-project-sheet',
+  projectSheetTitle: 'pm-project-sheet-title',
+  projectSheetCategory: 'pm-project-sheet-category',
+  projectSheetCategoryOption: 'pm-project-sheet-category-option',
+  projectSheetSubmit: 'pm-project-sheet-submit',
+  projectNav: (key: string) => `pm-project-nav-${key}`,
+
+  // Shared confirm dialog (useConfirm)
+  confirmDialog: 'pm-confirm-dialog',
+  confirmOk: 'pm-confirm-ok',
+  confirmCancel: 'pm-confirm-cancel',
+
+  // Task lists
+  taskListNew: 'pm-tasklist-new',
+  taskListForm: 'pm-tasklist-form',
+  taskListFormTitle: 'pm-tasklist-form-title',
+  taskListFormDescription: 'pm-tasklist-form-description',
+  taskListFormPrivate: 'pm-tasklist-form-private',
+  taskListFormSubmit: 'pm-tasklist-form-submit',
+  taskList: 'pm-tasklist',
+  taskListHeader: 'pm-tasklist-header',
+  taskListTitle: 'pm-tasklist-title',
+  taskListPrivateIcon: 'pm-tasklist-private-icon',
+  taskListOptions: 'pm-tasklist-options',
+  taskListMenuRename: 'pm-tasklist-menu-rename',
+  taskListMenuPrivacy: 'pm-tasklist-menu-privacy',
+  taskListMenuDelete: 'pm-tasklist-menu-delete',
+  taskListRenameInput: 'pm-tasklist-rename-input',
+  taskListRenameSave: 'pm-tasklist-rename-save',
+
+  // Task rows + quick add
+  taskAddReveal: 'pm-task-add-reveal',
+  taskQuickAdd: 'pm-task-quick-add',
+  taskQuickAddInput: 'pm-task-quick-add-input',
+  taskQuickAddMore: 'pm-task-quick-add-more',
+  taskQuickAddPrivate: 'pm-task-quick-add-private',
+  taskQuickAddSubmit: 'pm-task-quick-add-submit',
+  taskRow: 'pm-task-row',
+  taskStatus: 'pm-task-status',
+  taskTitle: 'pm-task-title',
+  taskPrivateIcon: 'pm-task-private-icon',
+  taskActions: 'pm-task-actions',
+  taskMenuDuplicate: 'pm-task-menu-duplicate',
+  taskMenuDelete: 'pm-task-menu-delete',
+
+  // Task detail sheet
+  taskSheet: 'pm-task-sheet',
+  taskSheetDatesEdit: 'pm-task-sheet-dates-edit',
+  taskSheetDueDate: 'pm-task-sheet-due-date',
+  taskSheetDatesSave: 'pm-task-sheet-dates-save',
+  datePickerToday: 'pm-date-picker-today',
+  taskSheetAssignees: 'pm-task-sheet-assignees',
+  taskSheetAssigneeAdd: 'pm-task-sheet-assignee-add',
+  taskSheetMemberSearch: 'pm-task-sheet-member-search',
+  taskSheetMemberOption: 'pm-task-sheet-member-option',
+  taskSheetDescriptionEdit: 'pm-task-sheet-description-edit',
+  taskSheetDescriptionEditor: 'pm-task-sheet-description-editor',
+  taskSheetDescriptionSave: 'pm-task-sheet-description-save',
+  taskSheetMilestone: 'pm-task-sheet-milestone',
+  attributePickerTrigger: 'pm-attribute-picker-trigger',
+  attributePickerOption: 'pm-attribute-picker-option',
+  taskSheetPrivacy: 'pm-task-sheet-privacy',
+
+  // Comments (task sheet, single list page, discussion detail share these)
+  comment: 'pm-comment',
+  commentEdit: 'pm-comment-edit',
+  commentDelete: 'pm-comment-delete',
+  commentEditEditor: 'pm-comment-edit-editor',
+  commentSave: 'pm-comment-save',
+  commentComposer: 'pm-comment-composer',
+  commentSubmit: 'pm-comment-submit',
+  commentAttachmentImage: 'pm-comment-attachment-image',
+  fileUploadInput: 'pm-file-upload-input',
+  commentReplies: 'pm-comment-replies',
+  commentReply: 'pm-comment-reply',
+  replyLink: 'pm-reply-link',
+  replyCount: 'pm-reply-count',
+  replyComposer: 'pm-reply-composer',
+  replySend: 'pm-reply-send',
+  replyEdit: 'pm-comment-reply-edit',
+  replyDelete: 'pm-comment-reply-delete',
+  replyEditor: 'pm-comment-reply-editor',
+  replySave: 'pm-comment-reply-save',
+
+  // Milestones
+  milestoneNew: 'pm-milestone-new',
+  milestoneDialog: 'pm-milestone-dialog',
+  milestoneFormTitle: 'pm-milestone-form-title',
+  milestoneFormDescription: 'pm-milestone-form-description',
+  milestoneFormSubmit: 'pm-milestone-form-submit',
+  milestoneCard: 'pm-milestone-card',
+  milestoneTitle: 'pm-milestone-title',
+  milestoneActions: 'pm-milestone-actions',
+  milestoneMenuEdit: 'pm-milestone-menu-edit',
+  milestoneMenuStatus: 'pm-milestone-menu-status',
+  milestoneMenuPrivacy: 'pm-milestone-menu-privacy',
+  milestoneMenuDelete: 'pm-milestone-menu-delete',
+
+  // Discussions
+  discussionNew: 'pm-discussion-new',
+  discussionFormTitle: 'pm-discussion-form-title',
+  discussionFormBody: 'pm-discussion-form-body',
+  discussionFormSubmit: 'pm-discussion-form-submit',
+  discussionRow: 'pm-discussion-row',
+  discussionTitle: 'pm-discussion-title',
+  discussionDetailTitle: 'pm-discussion-detail-title',
+  discussionDetailActions: 'pm-discussion-detail-actions',
+  discussionMenuPrivacy: 'pm-discussion-menu-privacy',
+  discussionMenuDelete: 'pm-discussion-menu-delete',
+
+  // Categories
+  categoryNew: 'pm-category-new',
+  categorySheet: 'pm-category-sheet',
+  categorySheetName: 'pm-category-sheet-name',
+  categorySheetSubmit: 'pm-category-sheet-submit',
+  categoryRow: 'pm-category-row',
+  categoryName: 'pm-category-name',
+  categoryActions: 'pm-category-actions',
+  categoryMenuEdit: 'pm-category-menu-edit',
+  categoryMenuDelete: 'pm-category-menu-delete',
+
+  // Settings
+  settingsTab: (key: string) => `pm-settings-tab-${key}`,
+  settingsSave: 'pm-settings-save',
+  settingsProjectPerPage: 'pm-settings-project-per-page',
+  settingsTaskStartField: 'pm-settings-task-start-field',
+  settingsAiKey: 'pm-settings-ai-key',
+  settingsAiChangeKey: 'pm-settings-ai-change-key',
+  taskTypeNew: 'pm-task-type-new',
+  taskTypeFormTitle: 'pm-task-type-form-title',
+  taskTypeFormSubmit: 'pm-task-type-form-submit',
+  taskTypeRow: 'pm-task-type-row',
+  taskTypeTitle: 'pm-task-type-title',
+  taskTypeEdit: 'pm-task-type-edit',
+  taskTypeEditTitle: 'pm-task-type-edit-title',
+  taskTypeSave: 'pm-task-type-save',
+  taskTypeDelete: 'pm-task-type-delete',
+
+  // My Tasks
+  myTasksTab: (key: string) => `pm-my-tasks-tab-${key}`,
+  myTasksSearch: 'pm-my-tasks-search',
+  myTaskRow: 'pm-my-task-row',
+  myTaskTitle: 'pm-my-task-title',
+
+  // Project overview
+  overview: 'pm-overview',
+  overviewTitle: 'pm-overview-title',
+  overviewProgress: 'pm-overview-progress',
+  overviewMembers: 'pm-overview-members',
+  overviewProgressChart: 'pm-overview-progress-chart',
+
+  // Kanban
+  kanbanHeading: 'pm-kanban-heading',
+  kanbanAddSection: 'pm-kanban-add-section',
+  kanbanColumnTitle: 'pm-kanban-column-title',
+
+  // Activities
+  activitiesHeading: 'pm-activities-heading',
+  activitiesUpsell: 'pm-activities-upsell',
+  activitiesUpsellHeading: 'pm-activities-upsell-heading',
+  activitiesEmpty: 'pm-activities-empty',
+  activitiesStat: 'pm-activities-stat',
+  licenseHeading: 'pm-license-heading',
+
+  // Global search
+  searchTrigger: 'pm-search-trigger',
+  searchDialog: 'pm-search-dialog',
+  searchInput: 'pm-search-input',
+  searchEmpty: 'pm-search-empty',
+  searchResultProject: 'pm-search-result-project',
+  searchResultList: 'pm-search-result-list',
+  searchResultTask: 'pm-search-result-task',
+
+  // Route guard + upsell + AI generator
+  forbidden: 'pm-forbidden',
+  forbiddenHeading: 'pm-forbidden-heading',
+  premiumUpgrade: 'pm-premium-upgrade',
+  proUpgradeModal: 'pm-pro-upgrade-modal',
+  aiDialog: 'pm-ai-dialog',
+  aiPrompt: 'pm-ai-prompt',
+  aiSend: 'pm-ai-send',
+  aiPreviewListTitle: 'pm-ai-preview-list-title',
+  aiPreviewTaskTitle: 'pm-ai-preview-task-title',
+};
+
+// CSS form of a test id, for the string-based Base helpers.
+export const tid = (id: string) => `[data-testid="${id}"]`;
+
+// The editable surface inside a RichTextEditor (Tiptap renders it as a
+// contenteditable element, which is the attribute users actually type into).
+export const editable = (editorId: string) => `${tid(editorId)} [contenteditable="true"]`;
+
 export const Selectors = {
   login: {
     basicLogin: {
@@ -13,254 +228,162 @@ export const Selectors = {
 
   wpAdmin: {
     adminMenuPM: '#toplevel_page_pm_projects',
-    adminMenuPMLabel: '#toplevel_page_pm_projects .wp-menu-name',
   },
 
+  // PHP-rendered mount node of the SPA.
   pmRoot: '#wedevs-project-manager',
 
   pmProjectList: {
-    appReady: '#wedevs-project-manager',
-    projectsPageTitle: 'text=Projects',
-    newProjectButton: 'button:has-text("New Project"), [data-test="new-project"]',
-    myTasksLink: 'a:has-text("My Tasks")',
+    newProjectButton: tid(TestIds.projectsNew),
   },
 
   project: {
-    modalRoot: '[role="dialog"], .pm-modal',
-    titleInput: 'input[placeholder="Enter project name"], input[name="title"], input[placeholder*="Project" i]',
-    descriptionInput: 'textarea[name="description"], textarea[placeholder*="Description" i]',
-    createSubmit: 'button:has-text("Create Project"), button:has-text("Save")',
-    cardByTitle: (title: string) => `text=${title}`,
-    // Each project card is a `.group` container whose h3 carries the title.
-    cardRoot: (title: string) => `div.group:has(h3:has-text("${title}"))`,
-    starButton: (title: string) =>
-      `div.group:has(h3:has-text("${title}")) button:has(svg.lucide-star)`,
-    menuTrigger: (title: string) =>
-      `div.group:has(h3:has-text("${title}")) button:has(svg.lucide-ellipsis)`,
-    // Radix menu content is portaled; scope to it so WP admin-bar menuitems don't collide.
-    menuItem: (label: string) => `[data-radix-menu-content] [role="menuitem"]:has-text("${label}")`,
-    confirmDelete: '[role="dialog"] button:has-text("Delete")',
-    searchInput: 'input[placeholder*="Search" i]',
-    // Create sheet — Category is the only shadcn Select (combobox) in the form.
-    categoryTrigger: '[role="dialog"] button[role="combobox"]',
-    categoryOption: (name: string) => `[role="option"]:has-text("${name}")`,
+    titleInput: tid(TestIds.projectSheetTitle),
+    createSubmit: tid(TestIds.projectSheetSubmit),
+    searchInput: tid(TestIds.projectsSearch),
+    categoryTrigger: tid(TestIds.projectSheetCategory),
+    confirmDelete: tid(TestIds.projectDeleteConfirm),
   },
 
   taskList: {
-    newButton: 'button:has-text("New List"), button:has-text("New Task List"), button:has-text("Add Task List")',
-    titleInput: 'input[placeholder="Task list name"], input[placeholder*="list name" i], input[name="list_title"]',
-    descriptionInput: 'textarea[placeholder*="Description" i]',
-    saveButton: 'button:has-text("Add List"):not([disabled]), button:has-text("Save List"), button:has-text("Save")',
-    byTitle: (title: string) => `text=${title}`,
-    // A list section header is a flex div whose direct-child h3 carries the title.
-    menuTrigger: (title: string) =>
-      `div:has(> h3:has-text("${title}")) button:has(svg.lucide-ellipsis)`,
-    deleteMenuItem: '[data-radix-menu-content] [role="menuitem"]:has-text("Delete")',
-    // Delete goes through a useConfirm AlertDialog with a "Confirm" action.
-    confirmDelete: '[role="alertdialog"] button:has-text("Confirm")',
-    // Rename replaces the h3 with an inline input (border-pm-accent) + a Save (check) button.
-    renameMenuItem: '[data-radix-menu-content] [role="menuitem"]:has-text("Rename")',
-    renameInput: 'input.border-pm-accent',
-    renameSave: 'button[title="Save"]:has(svg.lucide-check)',
+    newButton: tid(TestIds.taskListNew),
+    titleInput: tid(TestIds.taskListFormTitle),
+    saveButton: tid(TestIds.taskListFormSubmit),
+    deleteMenuItem: tid(TestIds.taskListMenuDelete),
+    renameMenuItem: tid(TestIds.taskListMenuRename),
+    renameInput: tid(TestIds.taskListRenameInput),
+    renameSave: tid(TestIds.taskListRenameSave),
+    confirmDelete: tid(TestIds.confirmOk),
   },
 
   task: {
-    quickAddReveal: 'button:has-text("Add a task")',
-    quickAddInput: 'input[placeholder*="Task name" i]',
-    quickAddSubmit: 'button:has-text("Add Task")',
-    byTitle: (title: string) => `text=${title}`,
-    // A task row is a `.group` flex div whose direct-child title button carries the title.
-    rowByTitle: (title: string) => `div.group:has(> button:has-text("${title}"))`,
-    rowTitleButton: (title: string) => `div.group > button:has-text("${title}")`,
-    detailSheet: '[role="dialog"]',
-    // Detail sheet — Dates: click "Set dates", pick a Due date, Save (no native date input)
-    setDatesButton: '[role="dialog"] button:has-text("Set dates"), [role="dialog"] button:has-text("→")',
-    dueDateTrigger: '[role="dialog"] button:has-text("Due")',
-    calendarToday: 'button:has-text("Today")',
-    datesSaveButton: '[role="dialog"] button:has-text("Save")',
-    // Detail sheet — Assignees: click "Add", search, pick member from dropdown
-    addAssigneeButton: '[role="dialog"] button:has-text("Add")',
-    assigneeSearchInput: '[role="dialog"] input[placeholder*="Search members" i]',
-    assigneeOption: (name: string) =>
-      `[role="dialog"] [class*="overflow-y-auto"] button:has-text("${name}")`,
-    // Detail sheet — Description: Add/Edit button beside the Description heading, then Tiptap editor
-    descEditButton: '[role="dialog"] div:has(> h4:has-text("Description")) > button',
-    descEditor: '[role="dialog"] .ProseMirror',
-    descSaveButton: '[role="dialog"] button:has-text("Save")',
-    // Detail sheet — Milestone field: label row anchored on the milestone icon.
-    // Dropdown is inline (not portaled); options live inside the same row.
-    milestoneRow: '[role="dialog"] div.flex.items-center:has(> div:has(svg.lucide-milestone))',
-    milestoneTrigger:
-      '[role="dialog"] div.flex.items-center:has(> div:has(svg.lucide-milestone)) button',
-    milestoneOption: (title: string) =>
-      `[role="dialog"] div.flex.items-center:has(> div:has(svg.lucide-milestone)) button:has-text("${title}")`,
-    // Row dropdown menu items — scope to the Radix menu portal so a stray
-    // [role="menuitem"] elsewhere on the page can't match (matches project.menuItem).
-    menuItem: (label: string) => `[data-radix-menu-content] [role="menuitem"]:has-text("${label}")`,
-    // Privacy toggle (TaskPrivacyField): a single button reading Public / Private.
-    privacyToggle: '[role="dialog"] button:has-text("Public"), [role="dialog"] button:has-text("Private")',
-    privacyPrivate: '[role="dialog"] button:has-text("Private")',
-    privacyPublic: '[role="dialog"] button:has-text("Public")',
-    // Legacy aliases kept for other specs
-    checkbox: 'input[type="checkbox"]',
-    detailModal: '[role="dialog"]',
-    descriptionEditor: '[role="dialog"] .ProseMirror, .ProseMirror, [contenteditable="true"]',
-    saveButton: 'button:has-text("Save")',
-    attachFileInput: 'input[type="file"]',
+    quickAddReveal: tid(TestIds.taskAddReveal),
+    quickAddInput: tid(TestIds.taskQuickAddInput),
+    quickAddSubmit: tid(TestIds.taskQuickAddSubmit),
+    detailSheet: tid(TestIds.taskSheet),
+    setDatesButton: tid(TestIds.taskSheetDatesEdit),
+    dueDateTrigger: tid(TestIds.taskSheetDueDate),
+    calendarToday: tid(TestIds.datePickerToday),
+    datesSaveButton: tid(TestIds.taskSheetDatesSave),
+    addAssigneeButton: tid(TestIds.taskSheetAssigneeAdd),
+    assigneeSearchInput: tid(TestIds.taskSheetMemberSearch),
+    descEditButton: tid(TestIds.taskSheetDescriptionEdit),
+    descEditor: editable(TestIds.taskSheetDescriptionEditor),
+    descSaveButton: tid(TestIds.taskSheetDescriptionSave),
+    milestoneTrigger: `${tid(TestIds.taskSheetMilestone)} ${tid(TestIds.attributePickerTrigger)}`,
+    privacyToggle: tid(TestIds.taskSheetPrivacy),
+    attachFileInput: `${tid(TestIds.taskSheet)} ${tid(TestIds.fileUploadInput)}`,
   },
 
   milestone: {
-    newButton: 'button:has-text("New Milestone"), button:has-text("Add Milestone")',
-    titleInput: 'input[placeholder*="Milestone title" i], input[placeholder*="Milestone" i]',
-    // Description is a Tiptap RichTextEditor inside the create dialog, not a textarea.
-    descriptionEditor: '[role="dialog"] .ProseMirror',
-    saveButton:
-      'button:has-text("Create Milestone"), button:has-text("Save Milestone"), button:has-text("Save")',
-    byTitle: (title: string) => `text=${title}`,
-    menuTrigger: 'button[aria-label="More actions"]',
-    markComplete: '[data-radix-menu-content] [role="menuitem"]:has-text("Mark Complete")',
-    // Card scoped by its h4 title, so the right card's "More actions" is clicked.
-    menuTriggerByTitle: (title: string) =>
-      `div:has(> div h4:has-text("${title}")) button[aria-label="More actions"], div:has(h4:has-text("${title}")) button[aria-label="More actions"]`,
-    editItem: '[data-radix-menu-content] [role="menuitem"]:has-text("Edit")',
-    deleteItem: '[data-radix-menu-content] [role="menuitem"]:has-text("Delete")',
-    confirmDelete: '[role="alertdialog"] button:has-text("Confirm")',
-    editSaveButton:
-      '[role="dialog"] button:has-text("Update"), [role="dialog"] button:has-text("Save Milestone"), [role="dialog"] button:has-text("Save")',
+    newButton: tid(TestIds.milestoneNew),
+    titleInput: tid(TestIds.milestoneFormTitle),
+    descriptionEditor: editable(TestIds.milestoneFormDescription),
+    saveButton: tid(TestIds.milestoneFormSubmit),
+    editItem: tid(TestIds.milestoneMenuEdit),
+    deleteItem: tid(TestIds.milestoneMenuDelete),
+    markComplete: tid(TestIds.milestoneMenuStatus),
+    confirmDelete: tid(TestIds.confirmOk),
+    editSaveButton: tid(TestIds.milestoneFormSubmit),
   },
 
   discussionCrud: {
-    // Detail page has a single "…" actions menu for the discussion.
-    menuTrigger: 'button:has(svg.lucide-ellipsis)',
-    deleteItem: '[data-radix-menu-content] [role="menuitem"]:has-text("Delete")',
-    confirmDelete: '[role="alertdialog"] button:has-text("Confirm")',
+    menuTrigger: tid(TestIds.discussionDetailActions),
+    deleteItem: tid(TestIds.discussionMenuDelete),
+    confirmDelete: tid(TestIds.confirmOk),
   },
 
   discussion: {
-    newButton: 'button:has-text("New Discussion"), button:has-text("New Message")',
-    titleInput:
-      'input[placeholder*="message title" i], input[placeholder*="discussion" i], input[placeholder*="Title" i]',
-    bodyEditor: '.ProseMirror, [contenteditable="true"]',
-    submitButton:
-      'button:has-text("Add Message"), button:has-text("Post"), button:has-text("Submit")',
-    byTitle: (title: string) => `text=${title}`,
-    // Comment box on the discussion detail page: Tiptap editor + a Send icon button.
-    commentInput: '.ProseMirror, [contenteditable="true"]',
-    commentSubmit: 'button:has(svg.lucide-send)',
-    mentionTrigger: '@',
+    newButton: tid(TestIds.discussionNew),
+    titleInput: tid(TestIds.discussionFormTitle),
+    bodyEditor: editable(TestIds.discussionFormBody),
+    submitButton: tid(TestIds.discussionFormSubmit),
+    commentInput: editable(TestIds.commentComposer),
+    commentSubmit: tid(TestIds.commentSubmit),
   },
 
   category: {
-    newButton: 'button:has-text("New Category"), button:has-text("Add Category")',
-    newInput:
-      '[role="dialog"] input[placeholder*="Category name" i], input[placeholder*="Category name" i], input[name="category"]',
-    submit:
-      '[role="dialog"] button:has-text("Create Category"), [role="dialog"] button:has-text("Save")',
-    byName: (name: string) => `text=${name}`,
+    newButton: tid(TestIds.categoryNew),
+    newInput: tid(TestIds.categorySheetName),
+    submit: tid(TestIds.categorySheetSubmit),
   },
 
   categoryCrud: {
-    // Row = grid-cols-12 with the name span; the "…" trigger reveals on hover.
-    rowMenu: (name: string) =>
-      `div.grid.grid-cols-12:has(span:has-text("${name}")) button:has(svg.lucide-ellipsis)`,
-    editItem: '[data-radix-menu-content] [role="menuitem"]:has-text("Edit")',
-    deleteItem: '[data-radix-menu-content] [role="menuitem"]:has-text("Delete")',
-    confirmDelete: '[role="alertdialog"] button:has-text("Confirm")',
+    editItem: tid(TestIds.categoryMenuEdit),
+    deleteItem: tid(TestIds.categoryMenuDelete),
+    confirmDelete: tid(TestIds.confirmOk),
   },
 
   settings: {
-    emailTab: 'button:has-text("Email")',
-    taskTypesTab: 'button:has-text("Task Types")',
-    aiTab: 'button:has-text("AI Settings")',
-    saveButton: 'button:has-text("Save Changes"), button:has-text("Save")',
-    // General tab Save is disabled until the form is dirty — a Switch makes it dirty.
-    generalSwitch: '[role="switch"]',
+    aiTab: tid(TestIds.settingsTab('ai-settings')),
+    saveButton: tid(TestIds.settingsSave),
+    generalSwitch: tid(TestIds.settingsTaskStartField),
     // Free General tab has no switch (those are Pro); a number field dirties the form.
-    generalNumberField: '#project_per_page, input[type="number"]',
-    // AI tab uses a shadcn Select (not native) and a Tiptap-free Input#ai_api_key.
-    aiApiKeyInput: '#ai_api_key',
-    aiChangeKeyButton: 'button[title="Change API Key"]',
+    generalNumberField: tid(TestIds.settingsProjectPerPage),
+    aiApiKeyInput: tid(TestIds.settingsAiKey),
+    aiChangeKeyButton: tid(TestIds.settingsAiChangeKey),
   },
 
   myTasks: {
-    badge: '.update-plugins, span.count',
-    taskRow: '[data-test="my-task-row"], .pm-task-row',
-    searchInput: 'input[placeholder*="Search by Task Title" i]',
+    taskRow: tid(TestIds.myTaskRow),
+    searchInput: tid(TestIds.myTasksSearch),
   },
 
   taskTypes: {
-    tab: 'button:has-text("Task Types")',
-    addButton: 'button:has-text("New Type")',
-    titleInput: 'input[placeholder*="Bug" i], input[placeholder*="Feature" i]',
-    createButton: 'button:has-text("Create")',
-    rowByTitle: (t: string) => `tr:has(td:has-text("${t}"))`,
-    editButton: (t: string) => `tr:has(td:has-text("${t}")) button[title="Edit"]`,
-    deleteButton: (t: string) => `tr:has(td:has-text("${t}")) button[title="Delete"]`,
-    editInput: 'tr input',
-    editSave: 'button[title="Save"]',
-    confirmDelete: '[role="alertdialog"] button:has-text("Confirm")',
+    tab: tid(TestIds.settingsTab('task-types')),
+    addButton: tid(TestIds.taskTypeNew),
+    titleInput: tid(TestIds.taskTypeFormTitle),
+    createButton: tid(TestIds.taskTypeFormSubmit),
+    editInput: tid(TestIds.taskTypeEditTitle),
+    editSave: tid(TestIds.taskTypeSave),
+    confirmDelete: tid(TestIds.confirmOk),
   },
 
-  // AdminRoute Forbidden card — shown when a non-admin/non-manager hits an
+  // AdminRoute Forbidden card: shown when a non-admin/non-manager hits an
   // admin-only route (/settings, /categories, /importtools, /modules).
   permissions: {
-    forbiddenHeading: '#wedevs-project-manager :text("Access denied")',
-    forbiddenBody: '#wedevs-project-manager :text("You do not have permission")',
+    forbiddenHeading: tid(TestIds.forbiddenHeading),
   },
 
   proTeaser: {
-    upgradeBanner: 'text=/Upgrade to Pro|Go Premium|Pro Version|Unlock Premium/i',
-    upgradeModal: '[role="dialog"]:has-text("Pro"), .pm-upgrade-modal, [class*="premium" i][role="dialog"]',
-    premiumMenuLink: 'a[href*="#/premium"]',
+    upgradeBanner: tid(TestIds.premiumUpgrade),
+    upgradeModal: tid(TestIds.proUpgradeModal),
+    // WordPress admin submenu entry registered in PHP (not app markup).
+    premiumMenuLink: '#toplevel_page_pm_projects a[href*="#/premium"]',
   },
 
   kanban: {
-    boardHeading: 'h2:has-text("Kanban Board")',
-    addSectionInput: 'input[placeholder*="Add new section" i]',
-    columnTitle: 'input[placeholder*="Add new section" i]',
-    columnByTitle: (title: string) => `text=${title}`,
-    addTaskButton: 'button:has-text("Add task")',
-    addTaskInput: 'textarea[placeholder*="needs to be done" i]',
+    boardHeading: tid(TestIds.kanbanHeading),
+    addSectionInput: tid(TestIds.kanbanAddSection),
   },
 
   overview: {
-    subtitle: 'text=Project Overview',
-    progressHeading: 'h3:has-text("Overall Progress")',
-    teamMembersHeading: 'h3:has-text("Team Members")',
-    statByLabel: (label: string) => `text=${label}`,
+    root: tid(TestIds.overview),
+    progressChart: tid(TestIds.overviewProgressChart),
+    progress: tid(TestIds.overviewProgress),
+    members: tid(TestIds.overviewMembers),
   },
 
   activity: {
-    heading: 'h1:has-text("Activities")',
-    // NB: these feed into validateAny() which comma-joins them into ONE CSS
-    // locator, so every entry must be valid CSS — Playwright's `text=` engine
-    // syntax is not (it throws mid-list). Use the `:text()` CSS pseudo instead.
-    subtitle: ':text("All changes and updates in this project")',
-    proBadge: ':text("Pro Required")',
-    upsellHeading: ':text("Project Activities")',
-    emptyState: 'h3:has-text("No activities yet")',
-    // Licensed feed renders stat cards (Total/Today/Created/Updated) + rows;
-    // the stat card class is the stable "content region rendered" marker.
-    item: '.rounded-xl.border.bg-card, [data-test="activity-item"], .pm-activity-item',
+    heading: tid(TestIds.activitiesHeading),
+    upsellHeading: tid(TestIds.activitiesUpsellHeading),
+    emptyState: tid(TestIds.activitiesEmpty),
+    // Licensed feed renders stat cards (Total/Today/Created/Updated) + rows.
+    item: tid(TestIds.activitiesStat),
     // Pro active + unlicensed gates the activity feed behind the License page.
-    licenseGate: 'h2:has-text("License"), h1:has-text("License")',
+    licenseGate: tid(TestIds.licenseHeading),
   },
 
   search: {
-    trigger:
-      'button:has-text("Search projects and tasks"), button:has-text("Search..."), button:has-text("Search")',
-    input: '[role="dialog"] input[placeholder*="Search projects" i]',
-    dialog: '[role="dialog"]:has(input[placeholder*="Search projects" i])',
-    groupHeading: (name: string) => `[role="dialog"] :text("${name}")`,
-    resultByTitle: (title: string) =>
-      `[role="dialog"] [cmdk-item]:has-text("${title}"), [role="dialog"] [role="option"]:has-text("${title}")`,
-    empty: '[role="dialog"] :text("No results found")',
+    trigger: tid(TestIds.searchTrigger),
+    input: `${tid(TestIds.searchDialog)} ${tid(TestIds.searchInput)}`,
+    dialog: tid(TestIds.searchDialog),
+    empty: tid(TestIds.searchEmpty),
   },
 
   taskComment: {
-    sheet: '[role="dialog"]',
-    editor: '[role="dialog"] .ProseMirror, [role="dialog"] [contenteditable="true"]',
-    submitButton: '[role="dialog"] button:has-text("Add Comment")',
-    byText: (text: string) => `[role="dialog"] :text("${text}")`,
+    sheet: tid(TestIds.taskSheet),
+    editor: `${tid(TestIds.taskSheet)} ${editable(TestIds.commentComposer)}`,
+    submitButton: `${tid(TestIds.taskSheet)} ${tid(TestIds.commentSubmit)}`,
   },
 };

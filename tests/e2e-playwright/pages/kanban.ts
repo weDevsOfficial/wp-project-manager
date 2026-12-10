@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export class KanbanPage extends Base {
   constructor(page: Page) {
@@ -35,6 +35,6 @@ export class KanbanPage extends Base {
   }
 
   async assertColumnVisible(title: string) {
-    await expect(this.page.locator(Selectors.kanban.columnByTitle(title)).first()).toBeVisible();
+    await expect(this.byTestId(TestIds.kanbanColumnTitle, title).first()).toBeVisible();
   }
 }

@@ -66,8 +66,9 @@ test.describe('My Tasks — title filter', () => {
     await search.waitFor();
     await search.fill(taskA.title);
     await page.waitForTimeout(2000); // debounced re-fetch
-    await expect(page.locator(`text=${taskA.title}`).first()).toBeVisible();
-    await expect(page.locator(`text=${taskB.title}`)).toHaveCount(0);
+    const my = new MyTasksPage(page);
+    await my.assertTaskRowVisible(taskA.title);
+    await expect(my.taskRows(taskB.title)).toHaveCount(0);
   });
 
   test('MTF0003 : Clearing the search restores both', async () => {

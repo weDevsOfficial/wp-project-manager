@@ -2,7 +2,7 @@ import { Browser, BrowserContext, Page, test, chromium, expect } from '@playwrig
 import { faker } from '@faker-js/faker';
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { ProjectPage } from '../../pages/project';
-import { Selectors } from '../../pages/selectors';
+import { Selectors, TestIds } from '../../pages/selectors';
 import { Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
@@ -66,7 +66,7 @@ test.describe('Project — category assignment', () => {
     // Category is a shadcn Select — open it and pick the seeded option.
     await page.locator(Selectors.project.categoryTrigger).first().click();
     await page.waitForTimeout(300);
-    await page.locator(Selectors.project.categoryOption(category)).first().click();
+    await page.getByTestId(TestIds.projectSheetCategoryOption).filter({ hasText: category }).first().click();
     const [res] = await Promise.all([
       page.waitForResponse(
         (r) => /\/pm\/v2\/projects(\?|$)/.test(r.url()) && r.request().method() === 'POST',

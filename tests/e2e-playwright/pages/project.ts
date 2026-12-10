@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export class ProjectPage extends Base {
   constructor(page: Page) {
@@ -8,19 +8,25 @@ export class ProjectPage extends Base {
   }
 
   // PM opens on the Dashboard since 4.1.0, so go to the project list itself.
+  // The list keeps its search text across in-app navigation, so clear it to
+  // start from the unfiltered list.
   async openProjectsList() {
     await this.navigateToURL(`${this.pmHome}#/projects`);
     await this.waitForPmSpa();
+    const search = this.page.locator(Selectors.project.searchInput).first();
+    await search.waitFor();
+    if (await search.inputValue()) {
+      await search.fill('');
+      await this.page.waitForTimeout(800);
+    }
   }
 
   async createProject(title: string, description = '') {
     await this.openProjectsList();
     await this.validateAndClick(Selectors.pmProjectList.newProjectButton);
+    // The create sheet has no description field; `description` is kept for callers.
+    void description;
     await this.validateAndFillStrings(Selectors.project.titleInput, title);
-    if (description) {
-      const desc = this.page.locator(Selectors.project.descriptionInput).first();
-      if (await desc.count()) await desc.fill(description);
-    }
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => r.url().includes('/pm/v2/projects') && r.request().method() === 'POST',
@@ -32,15 +38,15 @@ export class ProjectPage extends Base {
   }
 
   async assertProjectVisible(title: string) {
-    await expect(this.page.locator(Selectors.project.cardByTitle(title)).first()).toBeVisible();
+    await expect(this.byTestId(TestIds.projectTitle, title).first()).toBeVisible();
   }
 
   async assertProjectNotVisible(title: string) {
-    await expect(this.page.locator(Selectors.project.cardByTitle(title)).first()).toHaveCount(0);
+    await expect(this.byTestId(TestIds.projectTitle, title)).toHaveCount(0);
   }
 
   async openProject(title: string) {
-    await this.validateAndClick(Selectors.project.cardByTitle(title));
+    await this.byTestId(TestIds.projectTitle, title).first().click();
     await this.waitForLoading();
   }
 
@@ -66,16 +72,16 @@ export class ProjectPage extends Base {
 
   // Open the per-card action dropdown (star/complete/delete live on the list card).
   async openProjectMenu(title: string) {
-    const card = this.page.locator(Selectors.project.cardRoot(title)).first();
+    const card = this.byTestId(TestIds.projectCard, title).first();
     await card.waitFor();
     await card.hover();
-    await card.locator('button:has(svg.lucide-ellipsis)').first().click();
+    await card.getByTestId(TestIds.projectActions).click();
     await this.page.waitForTimeout(300);
   }
 
   async edit(oldTitle: string, newTitle: string) {
     await this.openProjectMenu(oldTitle);
-    await this.page.locator(Selectors.project.menuItem('Edit')).first().click();
+    await this.page.getByTestId(TestIds.projectMenuEdit).click();
     const input = this.page.locator(Selectors.project.titleInput).first();
     await input.waitFor();
     await input.fill(newTitle);
@@ -83,32 +89,34 @@ export class ProjectPage extends Base {
       this.page.waitForResponse(
         (r) => /\/projects\/\d+\/update/.test(r.url()) && r.request().method() === 'POST',
       ),
-      this.page.locator('[role="dialog"] button:has-text("Update Project")').first().click(),
+      this.page.locator(Selectors.project.createSubmit).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
   }
 
   async starProject(title: string) {
-    const card = this.page.locator(Selectors.project.cardRoot(title)).first();
+    const card = this.byTestId(TestIds.projectCard, title).first();
     await card.waitFor();
     await card.hover();
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => r.url().includes('/favourite') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.project.starButton(title)).first().click(),
+      card.getByTestId(TestIds.projectStar).click(),
     ]);
     expect(response.ok()).toBeTruthy();
   }
 
   async markComplete(title: string) {
     await this.openProjectMenu(title);
+    // The same item reads "Restore" on a completed project.
+    await expect(this.page.getByTestId(TestIds.projectMenuStatus)).toHaveText('Complete');
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => r.url().includes('/update') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.project.menuItem('Complete')).first().click(),
+      this.page.getByTestId(TestIds.projectMenuStatus).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
@@ -116,13 +124,13 @@ export class ProjectPage extends Base {
 
   async deleteProject(title: string) {
     await this.openProjectMenu(title);
-    await this.page.locator(Selectors.project.menuItem('Delete')).first().click();
+    await this.page.getByTestId(TestIds.projectMenuDelete).click();
     await this.page.waitForTimeout(400);
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => r.url().includes('/delete') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.project.confirmDelete).last().click(),
+      this.page.locator(Selectors.project.confirmDelete).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();

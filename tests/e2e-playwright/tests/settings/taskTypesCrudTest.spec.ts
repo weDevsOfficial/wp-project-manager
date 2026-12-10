@@ -1,7 +1,7 @@
 import { Browser, BrowserContext, Page, test, chromium, expect } from '@playwright/test';
 import { faker } from '@faker-js/faker';
 import { BasicLoginPage } from '../../pages/basicLogin';
-import { Selectors } from '../../pages/selectors';
+import { Selectors, TestIds } from '../../pages/selectors';
 import { Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
@@ -13,6 +13,10 @@ let page: Page;
 
 const type = `Type ${faker.string.alphanumeric(5)}`;
 const renamed = `Type ${faker.string.alphanumeric(5)}`;
+
+// Task type title cells / rows, scoped by the type's visible title.
+const titleCell = (t: string) => page.getByTestId(TestIds.taskTypeTitle).filter({ hasText: t });
+const typeRow = (t: string) => page.getByTestId(TestIds.taskTypeRow).filter({ has: titleCell(t) }).first();
 
 test.beforeAll(async () => {
   browser = await chromium.launch();
@@ -46,11 +50,11 @@ test.describe('Settings — Task Types CRUD', () => {
       page.locator(Selectors.taskTypes.createButton).first().click(),
     ]);
     expect(res.ok()).toBeTruthy();
-    await expect(page.locator(Selectors.taskTypes.rowByTitle(type)).first()).toBeVisible();
+    await expect(titleCell(type).first()).toBeVisible();
   });
 
   test('TT0002 : Edit (rename) the task type', async () => {
-    await page.locator(Selectors.taskTypes.editButton(type)).first().click();
+    await typeRow(type).getByTestId(TestIds.taskTypeEdit).click();
     const input = page.locator(Selectors.taskTypes.editInput).first();
     await input.waitFor();
     await input.fill(renamed);
@@ -61,18 +65,18 @@ test.describe('Settings — Task Types CRUD', () => {
       page.locator(Selectors.taskTypes.editSave).first().click(),
     ]);
     expect(res.ok()).toBeTruthy();
-    await expect(page.locator(Selectors.taskTypes.rowByTitle(renamed)).first()).toBeVisible();
-    await expect(page.locator(Selectors.taskTypes.rowByTitle(type))).toHaveCount(0);
+    await expect(titleCell(renamed).first()).toBeVisible();
+    await expect(titleCell(type)).toHaveCount(0);
   });
 
   test('TT0003 : Delete the task type', async () => {
-    await page.locator(Selectors.taskTypes.deleteButton(renamed)).first().click();
+    await typeRow(renamed).getByTestId(TestIds.taskTypeDelete).click();
     await page.waitForTimeout(300);
     const [res] = await Promise.all([
       page.waitForResponse((r) => r.url().includes('/task-types/') && r.url().includes('/delete')),
       page.locator(Selectors.taskTypes.confirmDelete).first().click(),
     ]);
     expect(res.ok()).toBeTruthy();
-    await expect(page.locator(Selectors.taskTypes.rowByTitle(renamed))).toHaveCount(0);
+    await expect(titleCell(renamed)).toHaveCount(0);
   });
 });

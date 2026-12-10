@@ -46,7 +46,9 @@ export class SettingsPage extends Base {
     } else {
       const numInput = this.page.locator(Selectors.settings.generalNumberField).first();
       await numInput.waitFor();
-      await numInput.fill('15');
+      // Re-saving the stored value leaves the form clean (Save stays disabled), so
+      // always pick a value that differs from the current one.
+      await numInput.fill((await numInput.inputValue()) === '15' ? '16' : '15');
     }
     await this.page.waitForTimeout(200);
     const [response] = await Promise.all([

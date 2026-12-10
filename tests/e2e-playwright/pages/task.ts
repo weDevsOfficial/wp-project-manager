@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export class TaskPage extends Base {
   constructor(page: Page) {
@@ -20,8 +20,13 @@ export class TaskPage extends Base {
     expect(response.ok()).toBeTruthy();
   }
 
+  // The task row whose title contains `title`.
+  taskRow(title: string) {
+    return this.byTestId(TestIds.taskRow, title).first();
+  }
+
   async openTask(title: string) {
-    await this.validateAndClick(Selectors.task.rowTitleButton(title));
+    await this.taskRow(title).getByTestId(TestIds.taskTitle).click();
     await this.page.locator(Selectors.task.detailSheet).first().waitFor();
     await this.page.waitForTimeout(500);
   }
@@ -42,7 +47,7 @@ export class TaskPage extends Base {
     await this.validateAndClick(Selectors.task.setDatesButton);
     await this.page.locator(Selectors.task.dueDateTrigger).first().click();
     await this.page.waitForTimeout(300);
-    await this.page.locator(Selectors.task.calendarToday).last().click();
+    await this.page.locator(Selectors.task.calendarToday).click();
     await this.page.waitForTimeout(300);
     const [response] = await Promise.all([
       this.page.waitForResponse(
@@ -64,7 +69,7 @@ export class TaskPage extends Base {
       this.page.waitForResponse(
         (r) => r.url().includes('/update') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.task.assigneeOption(username)).first().click(),
+      this.byTestId(TestIds.taskSheetMemberOption, username).first().click(),
     ]);
     expect(response.ok()).toBeTruthy();
   }
@@ -87,28 +92,28 @@ export class TaskPage extends Base {
   // Duplicate lives in the row's action dropdown, not in the detail sheet.
   async duplicate(title: string) {
     await this.closeSheetIfOpen();
-    const row = this.page.locator(Selectors.task.rowByTitle(title)).first();
+    const row = this.taskRow(title);
     await row.hover();
-    await row.locator('button').last().click();
+    await row.getByTestId(TestIds.taskActions).click();
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => r.url().includes('/duplicate') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.task.menuItem('Duplicate')).first().click(),
+      this.page.getByTestId(TestIds.taskMenuDuplicate).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
   }
 
-  // Status is a circle button (first button in the row), not a checkbox input.
+  // Status is a circle button, not a checkbox input.
   async toggleComplete(title: string) {
     await this.closeSheetIfOpen();
-    const row = this.page.locator(Selectors.task.rowByTitle(title)).first();
+    const row = this.taskRow(title);
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => r.url().includes('/change-status') && r.request().method() === 'POST',
       ),
-      row.locator('button').first().click(),
+      row.getByTestId(TestIds.taskStatus).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
@@ -116,14 +121,14 @@ export class TaskPage extends Base {
 
   async deleteTask(title: string) {
     await this.closeSheetIfOpen();
-    const row = this.page.locator(Selectors.task.rowByTitle(title)).first();
+    const row = this.taskRow(title);
     await row.hover();
-    await row.locator('button').last().click();
+    await row.getByTestId(TestIds.taskActions).click();
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => r.url().includes('/delete') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.task.menuItem('Delete')).first().click(),
+      this.page.getByTestId(TestIds.taskMenuDelete).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
@@ -138,37 +143,37 @@ export class TaskPage extends Base {
       this.page.waitForResponse(
         (r) => r.url().includes('/attach-tasks') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.task.milestoneOption(title)).first().click(),
+      this.byTestId(TestIds.attributePickerOption, title).first().click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
   }
 
   async assertMilestoneAssigned(title: string) {
-    await expect(
-      this.page.locator(Selectors.task.milestoneRow).locator('button', { hasText: title }).first(),
-    ).toBeVisible();
+    await expect(this.page.locator(Selectors.task.milestoneTrigger)).toContainText(title);
   }
 
-  // Detail sheet must be open. Flips the privacy toggle and waits for the
-  // tasks/privacy POST that persists it.
+  // Detail sheet must be open. Flips the Public privacy toggle and waits for
+  // the tasks/privacy POST that persists it.
   async makePrivate() {
+    const toggle = this.page.locator(Selectors.task.privacyToggle);
+    await expect(toggle).toHaveText('Public');
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => r.url().includes('/tasks/privacy/') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.task.privacyPublic).first().click(),
+      toggle.click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
   }
 
   async assertPrivate() {
-    await expect(this.page.locator(Selectors.task.privacyPrivate).first()).toBeVisible();
+    await expect(this.page.locator(Selectors.task.privacyToggle)).toHaveText('Private');
   }
 
   async assertTaskVisible(title: string) {
-    await expect(this.page.locator(Selectors.task.byTitle(title)).first()).toBeVisible();
+    await expect(this.byTestId(TestIds.taskTitle, title).first()).toBeVisible();
   }
 
   async attachFile(localPath: string) {

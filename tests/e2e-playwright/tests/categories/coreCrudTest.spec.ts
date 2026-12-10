@@ -17,7 +17,7 @@ let page: Page;
 const proj = ProjectData.randomProject();
 const list = TaskListData.random();
 const cat = CategoryData.random();
-// Renamed value must NOT contain the original — byName uses substring (text=)
+// Renamed value must NOT contain the original — the name filter uses substring
 // matching, so an "-edited" suffix would still match the old name.
 const renamedCat = CategoryData.random().name;
 

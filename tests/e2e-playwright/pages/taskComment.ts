@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { TaskPage } from './task';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 // Extends TaskPage to reuse openTask; the comment editor lives inside the
 // TaskDetailSheet, below the description editor (hence .last()).
@@ -10,7 +10,7 @@ export class TaskCommentPage extends TaskPage {
   }
 
   async addComment(text: string) {
-    const editor = this.page.locator(Selectors.taskComment.editor).last();
+    const editor = this.page.locator(Selectors.taskComment.editor);
     await editor.waitFor();
     await editor.click();
     await editor.fill(text);
@@ -24,35 +24,38 @@ export class TaskCommentPage extends TaskPage {
     await this.waitForLoading();
   }
 
+  // Comment rows of the task sheet (the activity feed echoes comment text, so
+  // never match on the whole sheet).
+  comments() {
+    return this.page.getByTestId(TestIds.taskSheet).getByTestId(TestIds.comment);
+  }
+
   async assertCommentVisible(text: string) {
-    await expect(this.page.locator(Selectors.taskComment.byText(text)).first()).toBeVisible();
+    await expect(this.comments().filter({ hasText: text }).first()).toBeVisible();
   }
 
   async assertCommentNotVisible(text: string) {
-    await expect(this.page.locator(Selectors.taskComment.byText(text))).toHaveCount(0);
+    await expect(this.comments().filter({ hasText: text })).toHaveCount(0);
   }
 
-  // Comment rows only (excludes the activity feed, which echoes comment text).
   async assertNoComments() {
     await this.page.waitForTimeout(600);
-    await expect(this.page.locator('[role="dialog"] .group\\/comment')).toHaveCount(0);
+    await expect(this.comments()).toHaveCount(0);
   }
 
   async assertEditedCommentVisible(text: string) {
-    await expect(
-      this.page.locator(`[role="dialog"] .group\\/comment :text("${text}")`).first(),
-    ).toBeVisible();
+    await expect(this.comments().filter({ hasText: text }).first()).toBeVisible();
   }
 
-  // Comment action buttons live in a per-comment `.group/comment` row and reveal
-  // on hover; scope to that row so the task's own Edit button isn't hit.
+  // Comment action buttons reveal on hover; scope to the comment row so the
+  // task's own Edit button isn't hit.
   async editComment(newText: string) {
-    const row = this.page.locator('[role="dialog"] .group\\/comment').first();
+    const row = this.comments().first();
     await row.hover();
-    await row.locator('button[title="Edit"]').first().click();
+    await row.getByTestId(TestIds.commentEdit).click();
     // The inline edit editor lives INSIDE the comment row (not the bottom
     // composer). Clear its existing content, then type the replacement.
-    const editor = row.locator('.ProseMirror').first();
+    const editor = row.getByTestId(TestIds.commentEditEditor).locator('[contenteditable="true"]');
     await editor.waitFor();
     await editor.click();
     await this.page.keyboard.press('ControlOrMeta+a');
@@ -65,20 +68,20 @@ export class TaskCommentPage extends TaskPage {
           !r.url().includes('/delete') &&
           r.request().method() === 'POST',
       ),
-      row.locator('button:has-text("Save")').first().click(),
+      row.getByTestId(TestIds.commentSave).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
   }
 
   async deleteComment() {
-    const row = this.page.locator('[role="dialog"] .group\\/comment').first();
+    const row = this.comments().first();
     await row.hover();
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) => r.url().includes('/comments/') && r.url().includes('/delete'),
       ),
-      row.locator('button[title="Delete"]').first().click(),
+      row.getByTestId(TestIds.commentDelete).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();

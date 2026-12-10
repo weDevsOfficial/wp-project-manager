@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export class MilestonePage extends Base {
   constructor(page: Page) {
@@ -36,15 +36,23 @@ export class MilestonePage extends Base {
   }
 
   async assertVisible(title: string) {
-    await expect(this.page.locator(Selectors.milestone.byTitle(title)).first()).toBeVisible();
+    await expect(this.byTestId(TestIds.milestoneTitle, title).first()).toBeVisible();
   }
 
   async assertNotVisible(title: string) {
-    await expect(this.page.locator(Selectors.milestone.byTitle(title))).toHaveCount(0);
+    await expect(this.byTestId(TestIds.milestoneTitle, title)).toHaveCount(0);
+  }
+
+  // The milestone card whose title contains `title`.
+  card(title: string) {
+    return this.page
+      .getByTestId(TestIds.milestoneCard)
+      .filter({ has: this.byTestId(TestIds.milestoneTitle, title) })
+      .first();
   }
 
   private async openMenu(title: string) {
-    await this.page.locator(Selectors.milestone.menuTriggerByTitle(title)).first().click();
+    await this.card(title).getByTestId(TestIds.milestoneActions).click();
     await this.page.waitForTimeout(400);
   }
 
@@ -61,7 +69,7 @@ export class MilestonePage extends Base {
           r.url().includes('/update') &&
           r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.milestone.editSaveButton).first().click(),
+      this.page.locator(Selectors.milestone.editSaveButton).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
@@ -83,13 +91,10 @@ export class MilestonePage extends Base {
 
   // Complete toggle lives in the milestone card's action dropdown ("Mark Complete").
   async toggleComplete(title: string) {
-    const card = this.page
-      .locator('div')
-      .filter({ has: this.page.locator(`h4:has-text("${title}")`) })
-      .filter({ has: this.page.locator(Selectors.milestone.menuTrigger) })
-      .last();
-    await card.locator(Selectors.milestone.menuTrigger).first().click();
+    await this.card(title).getByTestId(TestIds.milestoneActions).click();
     await this.page.waitForTimeout(300);
+    // The same item reads "Mark Incomplete" on a done milestone.
+    await expect(this.page.locator(Selectors.milestone.markComplete)).toHaveText('Mark Complete');
     const [response] = await Promise.all([
       this.page.waitForResponse(
         (r) =>
@@ -97,7 +102,7 @@ export class MilestonePage extends Base {
           r.url().includes('/update') &&
           r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.milestone.markComplete).first().click(),
+      this.page.locator(Selectors.milestone.markComplete).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();

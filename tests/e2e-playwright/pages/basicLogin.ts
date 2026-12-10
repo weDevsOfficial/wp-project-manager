@@ -37,6 +37,9 @@ export class BasicLoginPage extends Base {
     await this.validateAndFillStrings(Selectors.login.basicLogin.loginPasswordField, password);
     await this.page.waitForTimeout(300);
     await this.validateAndClick(Selectors.login.basicLogin.loginButton);
+    // Wait for the post-login admin page: navigating on before the login POST
+    // lands drops its auth cookie and bounces back to wp-login.php.
+    await this.page.waitForSelector(Selectors.login.validateBasicLogin.dashboardLoaded, { timeout: 60000 });
     await this.waitForLoading();
   }
 }

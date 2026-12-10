@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export class CategoryPage extends Base {
   constructor(page: Page) {
@@ -29,25 +29,20 @@ export class CategoryPage extends Base {
   }
 
   async assertVisible(name: string) {
-    await expect(this.page.locator(Selectors.category.byName(name)).first()).toBeVisible();
+    await expect(this.byTestId(TestIds.categoryName, name).first()).toBeVisible();
   }
 
   async assertNotVisible(name: string) {
-    await expect(this.page.locator(Selectors.category.byName(name))).toHaveCount(0);
+    await expect(this.byTestId(TestIds.categoryName, name)).toHaveCount(0);
   }
 
   private async openRowMenu(name: string) {
     // The "…" trigger is opacity-0 until the row is hovered — hover first.
-    const row = this.page
-      .locator(`div.grid.grid-cols-12:has(span:has-text("${name}"))`)
-      .first();
+    const row = this.byTestId(TestIds.categoryRow, name).first();
     await row.scrollIntoViewIfNeeded();
     await row.hover();
     await this.page.waitForTimeout(200);
-    await this.page
-      .locator(Selectors.categoryCrud.rowMenu(name))
-      .first()
-      .click({ force: true, timeout: 10000 });
+    await row.getByTestId(TestIds.categoryActions).click({ force: true, timeout: 10000 });
     await this.page.waitForTimeout(400);
   }
 

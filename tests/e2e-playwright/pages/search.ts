@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export class SearchPage extends Base {
   constructor(page: Page) {
@@ -29,12 +29,23 @@ export class SearchPage extends Base {
     await this.page.waitForTimeout(500);
   }
 
+  // Any result row (project, list or task) whose text contains `title`.
+  result(title: string) {
+    const dialog = this.page.getByTestId(TestIds.searchDialog);
+    return dialog
+      .getByTestId(TestIds.searchResultProject)
+      .or(dialog.getByTestId(TestIds.searchResultList))
+      .or(dialog.getByTestId(TestIds.searchResultTask))
+      .filter({ hasText: title })
+      .first();
+  }
+
   async assertResultVisible(title: string) {
-    await expect(this.page.locator(Selectors.search.resultByTitle(title)).first()).toBeVisible();
+    await expect(this.result(title)).toBeVisible();
   }
 
   async selectResult(title: string) {
-    await this.validateAndClick(Selectors.search.resultByTitle(title));
+    await this.result(title).click();
     await this.waitForLoading();
   }
 }

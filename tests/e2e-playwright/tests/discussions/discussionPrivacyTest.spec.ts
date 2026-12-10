@@ -2,7 +2,7 @@ import { Browser, BrowserContext, Page, test, chromium, expect } from '@playwrig
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { ProjectPage } from '../../pages/project';
 import { DiscussionPage } from '../../pages/discussion';
-import { Selectors } from '../../pages/selectors';
+import { Selectors, TestIds } from '../../pages/selectors';
 import { ProjectData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
@@ -44,10 +44,11 @@ async function discussionPrivacy(title: string): Promise<number | null> {
 
 async function toggleDetailMenu(label: string) {
   await page.locator(Selectors.discussionCrud.menuTrigger).first().click();
-  const item = page.locator(`[data-radix-menu-content] [role="menuitem"]:has-text("${label}")`);
+  const item = page.getByTestId(TestIds.discussionMenuPrivacy);
+  await expect(item).toHaveText(label);
   await Promise.all([
     page.waitForResponse((r) => r.url().includes('/discussion-boards') && r.request().method() === 'POST'),
-    item.first().click(),
+    item.click(),
   ]);
   await page.waitForTimeout(500);
 }
@@ -64,7 +65,7 @@ test.beforeAll(async () => {
   isPro = await page.evaluate(() => !!window.PM_Pro_Vars?.is_license_active);
 
   const d = new DiscussionPage(page);
-  await page.locator('a:has-text("Discussions"), button:has-text("Discussions")').first().click();
+  await page.getByTestId(TestIds.projectNav('discussions')).click();
   await page.waitForTimeout(600);
   await d.create(dTitle, 'privacy discussion body');
   await d.open(dTitle);

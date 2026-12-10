@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export interface RoleAssignee {
   userId: number;
@@ -129,7 +129,10 @@ export class RolesPage extends Base {
   // inside is gated by canDeleteTaskList = isManager. Open the menu and check
   // the item — that is the real manager vs member signal.
   private async openListMenu(listTitle: string) {
-    await this.page.locator(Selectors.taskList.menuTrigger(listTitle)).first().click();
+    await this.byTestId(TestIds.taskListHeader, listTitle)
+      .first()
+      .getByTestId(TestIds.taskListOptions)
+      .click();
     await this.page.waitForTimeout(400);
   }
 

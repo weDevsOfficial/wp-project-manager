@@ -1,10 +1,11 @@
 import { type Page, type Locator, type Response, expect } from '@playwright/test';
 import { Base } from './base';
+import { TestIds } from './selectors';
 
 // Comment replies (one level), shared by the task sheet and the discussion page.
-// A "thread" is the column holding a top-level comment's text and its
-// `pm-comment-replies` block; the parent's own actions come before the replies
-// in the DOM, so `.first()` on a button inside the thread is the parent's.
+// A "thread" is a top-level comment row (pm-comment) holding the parent's text
+// and its pm-comment-replies block; replies use their own pm-comment-reply-*
+// ids, so the parent's pm-comment-* controls inside a thread are unambiguous.
 export class CommentReplyPage extends Base {
   constructor(page: Page) {
     super(page);
@@ -12,13 +13,14 @@ export class CommentReplyPage extends Base {
 
   thread(parentText: string): Locator {
     return this.page
-      .locator('div', { has: this.page.getByText(parentText, { exact: false }) })
-      .filter({ has: this.page.locator('[data-testid="pm-comment-replies"]') })
-      .last();
+      .getByTestId(TestIds.comment)
+      .filter({ hasText: parentText })
+      .filter({ has: this.page.getByTestId(TestIds.commentReplies) })
+      .first();
   }
 
   replies(parentText: string): Locator {
-    return this.thread(parentText).locator('[data-testid="pm-comment-reply"]');
+    return this.thread(parentText).getByTestId(TestIds.commentReply);
   }
 
   reply(parentText: string, replyText: string): Locator {
@@ -26,13 +28,13 @@ export class CommentReplyPage extends Base {
   }
 
   composer(parentText: string): Locator {
-    return this.thread(parentText).locator('[data-testid="pm-reply-composer"] .ProseMirror').first();
+    return this.thread(parentText).getByTestId(TestIds.replyComposer).locator('[contenteditable="true"]');
   }
 
   // Opens the composer from the parent's Reply link, or from a reply's.
   async openComposer(parentText: string, fromReplyText?: string) {
     const scope = fromReplyText ? this.reply(parentText, fromReplyText) : this.thread(parentText);
-    await scope.locator('[data-testid="pm-reply-link"]').first().click();
+    await scope.getByTestId(TestIds.replyLink).first().click();
     await this.composer(parentText).waitFor();
   }
 
@@ -43,7 +45,7 @@ export class CommentReplyPage extends Base {
       this.page.waitForResponse(
         (r) => /\/comments$/.test(new URL(r.url()).pathname) && r.request().method() === 'POST',
       ),
-      this.thread(parentText).locator('[data-testid="pm-reply-send"]').click(),
+      this.thread(parentText).getByTestId(TestIds.replySend).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
@@ -61,8 +63,8 @@ export class CommentReplyPage extends Base {
   async editReply(parentText: string, replyText: string, newText: string) {
     const row = await this.pinnedReply(parentText, replyText);
     await row.hover();
-    await row.locator('button[title="Edit"]').first().click();
-    const editor = row.locator('.ProseMirror').first();
+    await row.getByTestId(TestIds.replyEdit).click();
+    const editor = row.getByTestId(TestIds.replyEditor).locator('[contenteditable="true"]');
     await editor.waitFor();
     await editor.click();
     await this.page.keyboard.press('ControlOrMeta+a');
@@ -72,7 +74,7 @@ export class CommentReplyPage extends Base {
       this.page.waitForResponse(
         (r) => r.url().includes('/comments/') && !r.url().includes('/delete') && r.request().method() === 'POST',
       ),
-      row.locator('button:has-text("Save")').first().click(),
+      row.getByTestId(TestIds.replySave).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
@@ -83,7 +85,7 @@ export class CommentReplyPage extends Base {
     await row.hover();
     const [response] = await Promise.all([
       this.page.waitForResponse((r) => r.url().includes('/comments/') && r.url().includes('/delete')),
-      row.locator('button[title="Delete"]').first().click(),
+      row.getByTestId(TestIds.replyDelete).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();
@@ -93,23 +95,23 @@ export class CommentReplyPage extends Base {
   async clickDeleteParent(parentText: string) {
     const thread = this.thread(parentText);
     await thread.hover();
-    await thread.locator('button[title="Delete"], button[aria-label="Delete"]').first().click();
-    await this.page.getByRole('alertdialog').waitFor();
+    await thread.getByTestId(TestIds.commentDelete).click();
+    await this.page.getByTestId(TestIds.confirmDialog).waitFor();
   }
 
   async confirmDialogText(): Promise<string> {
-    return this.page.getByRole('alertdialog').innerText();
+    return this.page.getByTestId(TestIds.confirmDialog).innerText();
   }
 
   async cancelDialog() {
-    await this.page.getByRole('alertdialog').getByRole('button', { name: 'Cancel' }).click();
-    await expect(this.page.getByRole('alertdialog')).toHaveCount(0);
+    await this.page.getByTestId(TestIds.confirmCancel).click();
+    await expect(this.page.getByTestId(TestIds.confirmDialog)).toHaveCount(0);
   }
 
   async confirmDialog() {
     const [response] = await Promise.all([
       this.page.waitForResponse((r) => r.url().includes('/comments/') && r.url().includes('/delete')),
-      this.page.getByRole('alertdialog').getByRole('button', { name: 'Confirm' }).click(),
+      this.page.getByTestId(TestIds.confirmOk).click(),
     ]);
     expect(response.ok()).toBeTruthy();
     await this.waitForLoading();

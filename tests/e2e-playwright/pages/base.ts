@@ -1,6 +1,6 @@
 import * as dotenv from 'dotenv';
 dotenv.config({ quiet: true });
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { Urls, AdminPaths } from '../utils/testData';
 import { faker } from '@faker-js/faker';
 
@@ -29,6 +29,13 @@ export class Base {
 
   constructor(page: Page) {
     this.page = page;
+  }
+
+  // Locate by data-testid; with `text`, keep only the matches whose visible text
+  // contains it (rows that repeat, scoped by their title).
+  byTestId(id: string, text?: string): Locator {
+    const loc = this.page.getByTestId(id);
+    return text === undefined ? loc : loc.filter({ hasText: text });
   }
 
   async navigateToURL(url: string) {

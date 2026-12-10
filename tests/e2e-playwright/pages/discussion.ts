@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export class DiscussionPage extends Base {
   constructor(page: Page) {
@@ -23,15 +23,15 @@ export class DiscussionPage extends Base {
   }
 
   async assertVisible(title: string) {
-    await expect(this.page.locator(Selectors.discussion.byTitle(title)).first()).toBeVisible();
+    await expect(this.byTestId(TestIds.discussionTitle, title).first()).toBeVisible();
   }
 
   async assertNotVisible(title: string) {
-    await expect(this.page.locator(Selectors.discussion.byTitle(title))).toHaveCount(0);
+    await expect(this.byTestId(TestIds.discussionTitle, title)).toHaveCount(0);
   }
 
   async open(title: string) {
-    await this.page.locator(Selectors.discussion.byTitle(title)).first().click();
+    await this.byTestId(TestIds.discussionRow, title).first().click();
     await this.waitForLoading();
     await this.page.waitForTimeout(800);
   }

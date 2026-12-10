@@ -7,6 +7,7 @@ import { DiscussionPage } from '../../pages/discussion';
 import { ProjectData, TaskListData, TaskData, DiscussionData, Users, AdminPaths, Urls } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { TestIds } from '../../pages/selectors';
 
 // Task privacy toggle + discussion delete — both were untested (audit gaps).
 let browser: Browser;
@@ -33,7 +34,7 @@ test.beforeAll(async () => {
   await new TaskListPage(page).createList(list.title, list.description);
   await new TaskPage(page).quickAdd(task.title);
   // Create a discussion (lands on its detail page).
-  await page.locator('a:has-text("Discussions"), button:has-text("Discussions")').first().click();
+  await page.getByTestId(TestIds.projectNav('discussions')).click();
   await page.waitForTimeout(800);
   await new DiscussionPage(page).create(disc.title, disc.body);
 });
