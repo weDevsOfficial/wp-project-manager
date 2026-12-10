@@ -29,7 +29,16 @@ function buildQueryString(obj, prefix) {
   return parts.filter(Boolean).join('&')
 }
 
+// Route params are interpolated into endpoints: refuse anything that could add
+// query args (rest_route, _method) to this nonce-bearing request or leave the namespace.
+// The URL parser also reads %2e as a dot and drops tabs and newlines, so
+// ".%2e", "%2e%2e" and ".<tab>." are dot segments too.
+function assertEndpoint(endpoint) {
+  if (/[?#&\\\t\n\r]|\.\.|%2e/i.test(String(endpoint))) throw new Error('Invalid API endpoint')
+}
+
 async function request(method, endpoint, data) {
+  assertEndpoint(endpoint)
   let url = PM_Vars.rest_url_pro + endpoint
 
   const payload = {
@@ -80,6 +89,7 @@ async function request(method, endpoint, data) {
 }
 
 async function uploadFormData(endpoint, formData) {
+  assertEndpoint(endpoint)
   const url = PM_Vars.rest_url_pro + endpoint
   formData.append('is_admin', PM_Vars.is_admin)
 
