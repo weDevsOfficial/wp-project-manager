@@ -180,7 +180,21 @@ function wedevs_pm_clean_svg() {
             return $reject;
         }
 
-        $clean_svg = ( new Sanitizer() )->sanitize( $dirty_svg );
+        // .svgz is gzip: sanitize the document inside, then compress it again.
+        $is_gzip = "\x1f\x8b" === substr( $dirty_svg, 0, 2 );
+
+        if ( $is_gzip ) {
+            // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- malformed gzip is rejected below; a warning would corrupt the JSON response.
+            $dirty_svg = function_exists( 'gzdecode' ) ? @gzdecode( $dirty_svg ) : false;
+
+            if ( false === $dirty_svg ) {
+                return $reject;
+            }
+        }
+
+        $sanitizer = new Sanitizer();
+        $sanitizer->removeRemoteReferences( true );
+        $clean_svg = $sanitizer->sanitize( $dirty_svg );
 
         // svg-sanitize returns false for a document it refuses (e.g. one that
         // defines DTD entities); keeping the raw file then would store it unsanitized.
@@ -188,7 +202,11 @@ function wedevs_pm_clean_svg() {
             return $reject;
         }
 
-        if ( ! $wp_filesystem->put_contents( $file, $clean_svg, FS_CHMOD_FILE ) ) {
+        if ( $is_gzip ) {
+            $clean_svg = gzencode( $clean_svg );
+        }
+
+        if ( false === $clean_svg || ! $wp_filesystem->put_contents( $file, $clean_svg, FS_CHMOD_FILE ) ) {
             return $reject;
         }
 
