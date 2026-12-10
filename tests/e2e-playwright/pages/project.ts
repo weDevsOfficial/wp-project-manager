@@ -46,7 +46,18 @@ export class ProjectPage extends Base {
   }
 
   async openProject(title: string) {
-    await this.byTestId(TestIds.projectTitle, title).first().click();
+    const card = this.byTestId(TestIds.projectTitle, title).first();
+    // The list shows 10 projects a page and earlier runs leave many behind, so a
+    // new project can sit past page one: find it through the server-side search.
+    if (!(await card.waitFor({ timeout: 5000 }).then(() => true).catch(() => false))) {
+      await Promise.all([
+        this.page.waitForResponse(
+          (r) => r.url().includes('/pm/v2/projects') && r.url().includes('title=') && r.request().method() === 'GET',
+        ),
+        this.page.getByTestId(TestIds.projectsSearch).fill(title),
+      ]);
+    }
+    await card.click();
     await this.waitForLoading();
   }
 
