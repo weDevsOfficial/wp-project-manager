@@ -137,7 +137,8 @@ export const fetchCategories = createAsyncThunk(
     const state = getState().projects
     if (state.categoriesLoaded) return state.categories
     try {
-      const res = await api.get('categories')
+      // The endpoint pages at 20 by default; pickers and filters need every category.
+      const res = await api.get('categories', { per_page: -1 })
       return res.data ?? []
     } catch (e) {
       return rejectWithValue(e.message)
