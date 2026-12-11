@@ -1,7 +1,8 @@
 import * as dotenv from 'dotenv';
 dotenv.config({ quiet: true });
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page, type Response } from '@playwright/test';
 import { Urls, AdminPaths } from '../utils/testData';
+import { API_TIMEOUT, waitForApi, waitForIdle, waitForPmSpa } from '../utils/waits';
 import { faker } from '@faker-js/faker';
 
 export class Base {
@@ -29,6 +30,23 @@ export class Base {
 
   constructor(page: Page) {
     this.page = page;
+  }
+
+  // Locate by data-testid; with `text`, keep only the matches whose visible text
+  // contains it (rows that repeat, scoped by their title).
+  byTestId(id: string, text?: string): Locator {
+    const loc = this.page.getByTestId(id);
+    return text === undefined ? loc : loc.filter({ hasText: text });
+  }
+
+  // REST response wait with the shared server round-trip budget.
+  waitForApi(predicate: (r: Response) => boolean): Promise<Response> {
+    return waitForApi(this.page, predicate);
+  }
+
+  // Wait until the page (or `scope`) shows no loading placeholder.
+  async waitForIdle(scope?: Locator) {
+    await waitForIdle(scope ?? this.page);
   }
 
   async navigateToURL(url: string) {
@@ -72,35 +90,21 @@ export class Base {
     }
   }
 
+  // Clicks the first match that becomes visible (waits for one to render).
   async validateAndClickAny(locator: string) {
     try {
-      const elements = this.page.locator(locator);
-      const count = await elements.count();
-      for (let i = 0; i < count; i++) {
-        const element = elements.nth(i);
-        if (await element.isVisible()) {
-          await element.click();
-          console.log('\x1b[35m%s\x1b[0m', `✅ Clicked visible: ${locator}`);
-          return;
-        }
-      }
-      throw new Error(`No visible elements for locator: ${locator}`);
+      await this.page.locator(locator).filter({ visible: true }).first().click({ timeout: API_TIMEOUT });
+      console.log('\x1b[35m%s\x1b[0m', `✅ Clicked visible: ${locator}`);
     } catch (error) {
       console.log('\x1b[31m%s\x1b[0m', `❌ Failed clickAny ${locator}: ${error}`);
       throw error;
     }
   }
 
+  // Passes once any match is visible (waits for one to render).
   async validateAny(locator: string) {
-    const elements = this.page.locator(locator);
-    const count = await elements.count();
-    for (let i = 0; i < count; i++) {
-      if (await elements.nth(i).isVisible()) {
-        console.log('\x1b[34m%s\x1b[0m', `✅ Found visible: ${locator}`);
-        return;
-      }
-    }
-    throw new Error(`No visible elements for locator: ${locator}`);
+    await this.page.locator(locator).filter({ visible: true }).first().waitFor({ timeout: API_TIMEOUT });
+    console.log('\x1b[34m%s\x1b[0m', `✅ Found visible: ${locator}`);
   }
 
   async validateAndFillStrings(locator: string, value: string) {
@@ -155,7 +159,7 @@ export class Base {
   // Read PM_Vars.is_pro global exposed by the plugin SPA bootstrap
   async isProActive(): Promise<boolean> {
     try {
-      await this.page.waitForSelector('#wedevs-project-manager', { timeout: 15000 });
+      await this.page.waitForSelector('#wedevs-project-manager', { timeout: API_TIMEOUT });
       const result = await this.page.evaluate(() => {
         const pm = window.PM_Vars;
         return Boolean(pm?.is_pro);
@@ -166,20 +170,10 @@ export class Base {
     }
   }
 
-  // Wait for PM SPA to hydrate and first /pm/v2/projects response to settle
+  // See utils/waits.ts waitForPmSpa.
   async waitForPmSpa() {
     try {
-      // 60s: under sustained suite load the admin bundle can take >30s to hydrate.
-      await this.page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-      await this.page
-        .waitForResponse(
-          (r) => r.url().includes('/wp-json/pm/v2/projects') && r.status() < 500,
-          { timeout: 20000 },
-        )
-        .catch(() => {
-          /* first load may not trigger if cached */
-        });
-      await this.waitForLoading();
+      await waitForPmSpa(this.page);
     } catch (error) {
       console.log('\x1b[31m%s\x1b[0m', `❌ PM SPA failed to hydrate: ${error}`);
       throw error;

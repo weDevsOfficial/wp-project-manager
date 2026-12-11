@@ -7,9 +7,10 @@ import { cn } from '@lib/utils'
  * default size inside a bordered card; tabs and panels use `compact`.
  * Pro reaches it through `window.PM.components.EmptyState`.
  */
-export function EmptyState({ icon: Icon, title, description, action, compact = false, bordered = false, className }) {
+export function EmptyState({ icon: Icon, title, description, action, compact = false, bordered = false, className, 'data-testid': testId }) {
   return (
     <div
+      data-testid={testId}
       className={cn(
         'flex flex-col items-center justify-center text-center',
         compact ? 'py-8 px-4' : 'py-16 px-6',

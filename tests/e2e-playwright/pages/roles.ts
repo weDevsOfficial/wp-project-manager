@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export interface RoleAssignee {
   userId: number;
@@ -112,16 +112,14 @@ export class RolesPage extends Base {
 
   async gotoAndExpectForbidden(url: string) {
     await this.navigateToURL(url);
-    await this.page.waitForSelector(Selectors.pmRoot, { timeout: 60000 });
-    await expect(this.page.locator(Selectors.permissions.forbiddenHeading).first()).toBeVisible({
-      timeout: 30000,
-    });
+    await this.waitForPmSpa();
+    await expect(this.page.locator(Selectors.permissions.forbiddenHeading).first()).toBeVisible();
   }
 
   async gotoAndExpectAllowed(url: string) {
     await this.navigateToURL(url);
-    await this.page.waitForSelector(Selectors.pmRoot, { timeout: 60000 });
-    await this.page.waitForTimeout(1500);
+    // Rendered and done loading, so a missing Forbidden card is a real absence.
+    await this.waitForPmSpa();
     await expect(this.page.locator(Selectors.permissions.forbiddenHeading)).toHaveCount(0);
   }
 
@@ -129,8 +127,12 @@ export class RolesPage extends Base {
   // inside is gated by canDeleteTaskList = isManager. Open the menu and check
   // the item — that is the real manager vs member signal.
   private async openListMenu(listTitle: string) {
-    await this.page.locator(Selectors.taskList.menuTrigger(listTitle)).first().click();
-    await this.page.waitForTimeout(400);
+    await this.byTestId(TestIds.taskListHeader, listTitle)
+      .first()
+      .getByTestId(TestIds.taskListOptions)
+      .click();
+    // The Delete check below is a presence/absence check, so the menu must be open.
+    await this.page.getByTestId(TestIds.taskListMenu).waitFor();
   }
 
   async assertCanDeleteList(listTitle: string) {

@@ -4,6 +4,8 @@ import { ProjectPage } from '../../pages/project';
 import { ProjectData, Users, RestPaths } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForApi } from '../../utils/waits';
+import { TestIds } from '../../pages/selectors';
 
 let browser: Browser;
 let context: BrowserContext;
@@ -58,24 +60,21 @@ test.describe('AI Task Generation', () => {
 
     const proj = new ProjectPage(page);
     await proj.openProjectsList();
-    await page.locator('button:has-text("AI Create")').first().click();
-    const dialog = page.locator('[role="dialog"]').first();
+    await page.getByTestId(TestIds.projectsAiCreate).click();
+    const dialog = page.getByTestId(TestIds.aiDialog);
     await dialog.waitFor();
-    await dialog
-      .locator('textarea')
-      .first()
-      .fill('Build a QA plan for weekly regression runs');
+    await dialog.getByTestId(TestIds.aiPrompt).fill('Build a QA plan for weekly regression runs');
 
     const [response] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/projects/ai/generate')),
-      dialog.locator('button:has-text("Generate")').first().click(),
+      waitForApi(page, (r) => r.url().includes('/projects/ai/generate')),
+      dialog.getByTestId(TestIds.aiSend).click(),
     ]);
     expect(response.ok()).toBeTruthy();
   });
 
   test('AI0002 : Generated list appears in preview', async () => {
     // Preview renders list/task titles as editable inputs, not static text.
-    await expect(page.locator('input[value="AI-Generated List"]').first()).toBeVisible();
-    await expect(page.locator('input[value="AI task one"]').first()).toBeVisible();
+    await expect(page.getByTestId(TestIds.aiPreviewListTitle).first()).toHaveValue('AI-Generated List');
+    await expect(page.getByTestId(TestIds.aiPreviewTaskTitle).first()).toHaveValue('AI task one');
   });
 });

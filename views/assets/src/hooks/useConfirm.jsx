@@ -52,7 +52,7 @@ export function useConfirm() {
           if (!open) handleResult(false)
         }}
       >
-        <AlertDialogContent>
+        <AlertDialogContent data-testid="pm-confirm-dialog">
           <AlertDialogHeader>
             {state.title ? (
               <AlertDialogTitle>{state.title}</AlertDialogTitle>
@@ -60,10 +60,10 @@ export function useConfirm() {
             <AlertDialogDescription>{state.message}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel onClick={(e) => { e.stopPropagation(); handleResult(false) }}>
+            <AlertDialogCancel data-testid="pm-confirm-cancel" onClick={(e) => { e.stopPropagation(); handleResult(false) }}>
               {__('Cancel', 'wedevs-project-manager')}
             </AlertDialogCancel>
-            <AlertDialogAction onClick={(e) => { e.stopPropagation(); handleResult(true) }}>
+            <AlertDialogAction data-testid="pm-confirm-ok" onClick={(e) => { e.stopPropagation(); handleResult(true) }}>
               {__('Confirm', 'wedevs-project-manager')}
             </AlertDialogAction>
           </AlertDialogFooter>

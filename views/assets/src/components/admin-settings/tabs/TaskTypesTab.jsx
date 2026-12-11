@@ -112,7 +112,7 @@ const TaskTypesTab = () => {
           <h2 className="text-lg font-semibold text-pm-text-primary mb-1">{__('Task Types', 'wedevs-project-manager')}</h2>
           <p className="text-sm text-pm-text-muted mt-0.5">{__('Define custom task types for your projects.', 'wedevs-project-manager')}</p>
         </div>
-        <Button size="sm" className="gap-1.5 h-11 px-5" onClick={() => setShowNewForm(!showNewForm)}>
+        <Button data-testid="pm-task-type-new" size="sm" className="gap-1.5 h-11 px-5" onClick={() => setShowNewForm(!showNewForm)}>
           <Plus className="w-4 h-4" />
           {__('New Type', 'wedevs-project-manager')}
         </Button>
@@ -126,7 +126,7 @@ const TaskTypesTab = () => {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="flex-1">
                   <Label className="text-sm mb-1 block">{__('Name', 'wedevs-project-manager')}</Label>
-                  <Input value={newForm.title} onChange={(e) => setNewForm((f) => ({ ...f, title: e.target.value }))} placeholder={__('e.g. Bug, Feature, Story...', 'wedevs-project-manager')} />
+                  <Input data-testid="pm-task-type-form-title" value={newForm.title} onChange={(e) => setNewForm((f) => ({ ...f, title: e.target.value }))} placeholder={__('e.g. Bug, Feature, Story...', 'wedevs-project-manager')} />
                 </div>
                 <div className="flex-1">
                   <Label className="text-sm mb-1 block">{__('Description', 'wedevs-project-manager')}<span className="text-pm-text-muted font-normal"> ({__('optional', 'wedevs-project-manager')})</span></Label>
@@ -134,7 +134,7 @@ const TaskTypesTab = () => {
                 </div>
                 <div className="flex gap-2 pb-0.5">
                   <Button className="h-11 px-5 text-sm" size="sm" variant="outline" disabled={newFormBusy} onClick={() => setShowNewForm(false)}>{__('Cancel', 'wedevs-project-manager')}</Button>
-                  <Button className="h-11 px-5 text-sm" size="sm" disabled={newFormBusy} onClick={submitNew}>{newFormBusy ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Creating...', 'wedevs-project-manager')}</> : __('Create', 'wedevs-project-manager')}</Button>
+                  <Button data-testid="pm-task-type-form-submit" className="h-11 px-5 text-sm" size="sm" disabled={newFormBusy} onClick={submitNew}>{newFormBusy ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Creating...', 'wedevs-project-manager')}</> : __('Create', 'wedevs-project-manager')}</Button>
                 </div>
               </div>
             </div>
@@ -143,7 +143,7 @@ const TaskTypesTab = () => {
         )}
 
         {taskTypesLoading && (
-          <div className="px-5 py-4 space-y-2">
+          <div data-testid="pm-loading" className="px-5 py-4 space-y-2">
             {[1, 2, 3].map((i) => (<div key={i} className="h-10 w-full bg-pm-border/50 rounded animate-pulse" />))}
           </div>
         )}
@@ -159,26 +159,26 @@ const TaskTypesTab = () => {
             </thead>
             <tbody>
               {taskTypes.map((type) => (
-                <tr key={type.id} className={`group border-b border-pm-border/40 last:border-b-0 transition-colors ${editingId === type.id ? 'bg-pm-surface-muted' : 'hover:bg-muted/40'}`}>
+                <tr key={type.id} data-testid="pm-task-type-row" className={`group border-b border-pm-border/40 last:border-b-0 transition-colors ${editingId === type.id ? 'bg-pm-surface-muted' : 'hover:bg-muted/40'}`}>
                   {editingId === type.id ? (
                     <>
-                      <td className="px-5 py-3"><Input value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))} className="h-11 text-sm" /></td>
+                      <td className="px-5 py-3"><Input data-testid="pm-task-type-edit-title" value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))} className="h-11 text-sm" /></td>
                       <td className="px-5 py-3"><Input value={editForm.description} onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))} className="h-11 text-sm" placeholder={__('optional', 'wedevs-project-manager')} /></td>
                       <td className="px-5 py-3 text-right">
                         <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon" className="h-7 w-7 text-pm-status-done hover:bg-green-50" disabled={editBusy} aria-label={__('Save', 'wedevs-project-manager')} title={__('Save', 'wedevs-project-manager')} onClick={() => submitEdit(type.id)}><Check className="w-4 h-4" /></Button>
+                          <Button data-testid="pm-task-type-save" variant="ghost" size="icon" className="h-7 w-7 text-pm-status-done hover:bg-green-50" disabled={editBusy} aria-label={__('Save', 'wedevs-project-manager')} title={__('Save', 'wedevs-project-manager')} onClick={() => submitEdit(type.id)}><Check className="w-4 h-4" /></Button>
                           <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={__('Cancel', 'wedevs-project-manager')} title={__('Cancel', 'wedevs-project-manager')} onClick={cancelEdit}><X className="w-4 h-4" /></Button>
                         </div>
                       </td>
                     </>
                   ) : (
                     <>
-                      <td className="px-5 py-3 font-medium text-pm-text">{type.title}</td>
+                      <td data-testid="pm-task-type-title" className="px-5 py-3 font-medium text-pm-text">{type.title}</td>
                       <td className="px-5 py-3 text-pm-text-muted">{type.description}</td>
                       <td className="px-5 py-3 text-right">
                         <div className="flex justify-end gap-1">
-                          <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted" aria-label={__('Edit', 'wedevs-project-manager')} title={__('Edit', 'wedevs-project-manager')} onClick={() => startEdit(type)}><Pencil className="w-4 h-4" /></Button>
-                          <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:text-destructive hover:bg-destructive/10" disabled={deletingId === type.id} aria-label={__('Delete', 'wedevs-project-manager')} title={__('Delete', 'wedevs-project-manager')} onClick={() => handleDelete(type.id)}><Trash2 className="w-4 h-4" /></Button>
+                          <Button data-testid="pm-task-type-edit" variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted" aria-label={__('Edit', 'wedevs-project-manager')} title={__('Edit', 'wedevs-project-manager')} onClick={() => startEdit(type)}><Pencil className="w-4 h-4" /></Button>
+                          <Button data-testid="pm-task-type-delete" variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:text-destructive hover:bg-destructive/10" disabled={deletingId === type.id} aria-label={__('Delete', 'wedevs-project-manager')} title={__('Delete', 'wedevs-project-manager')} onClick={() => handleDelete(type.id)}><Trash2 className="w-4 h-4" /></Button>
                         </div>
                       </td>
                     </>

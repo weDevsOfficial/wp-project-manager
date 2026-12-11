@@ -193,6 +193,7 @@ const MentionList = forwardRef(({ items, command, clientRect, editorElement }, r
         <button
           key={user.id}
           type="button"
+          data-testid="pm-mention-option"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -297,6 +298,7 @@ export default function RichTextEditor({
   minHeight = '120px',
   className,
   users,
+  'data-testid': testId,
 }) {
   const placeholder = placeholderProp || __('Write something...', 'wedevs-project-manager')
 
@@ -401,7 +403,7 @@ export default function RichTextEditor({
   const currentHighlight = editor.getAttributes('highlight').color || ''
 
   return (
-    <div className={cn('rounded-lg border bg-background', className)}>
+    <div data-testid={testId} className={cn('rounded-lg border bg-background', className)}>
       {editable && (
         <div className="flex items-center gap-0.5 px-1.5 py-1 border-b bg-pm-surface-muted rounded-t-lg flex-wrap">
           <ToolbarBtn

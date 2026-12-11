@@ -121,7 +121,7 @@ const AiSettingsTab = () => {
             </h2>
           </div>
         </div>
-        <div className="mt-5 space-y-4">
+        <div data-testid="pm-loading" className="mt-5 space-y-4">
           {[1, 2, 3, 4].map((i) => (
             <div key={i} className="h-9 w-full max-w-sm bg-pm-border/50 rounded animate-pulse" />
           ))}
@@ -188,6 +188,7 @@ const AiSettingsTab = () => {
                       variant="outline"
                       size="icon"
                       className="h-11 w-11 shrink-0"
+                      data-testid="pm-settings-ai-change-key"
                       onClick={() => { setEditingKey(true); setLocalApiKey(''); setShowKey(false) }}
                       aria-label={__('Change API Key', 'wedevs-project-manager')}
                       title={__('Change API Key', 'wedevs-project-manager')}
@@ -203,6 +204,7 @@ const AiSettingsTab = () => {
               ) : (
                 <div className="flex items-center gap-2">
                   <Input
+                    data-testid="pm-settings-ai-key"
                     id="ai_api_key"
                     type={showKey ? 'text' : 'password'}
                     value={localApiKey}
@@ -241,7 +243,7 @@ const AiSettingsTab = () => {
             <>
               <div className="border-t border-pm-border" />
               {aiLoading ? (
-                <div className="flex items-center gap-2 px-5 py-4 text-sm text-pm-text-muted">
+                <div data-testid="pm-loading" className="flex items-center gap-2 px-5 py-4 text-sm text-pm-text-muted">
                   <Loader2 className="w-5 h-5 animate-spin" />
                   {__('Fetching models...', 'wedevs-project-manager')}
                 </div>
@@ -289,7 +291,7 @@ const AiSettingsTab = () => {
           <Button className="h-11 px-5" type="button" variant="outline" disabled={aiTestingConn || aiSaving} onClick={handleTestConnection}>
             {aiTestingConn ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Testing...', 'wedevs-project-manager')}</> : __('Test Connection', 'wedevs-project-manager')}
           </Button>
-          <Button className="h-11 px-5" type="submit" disabled={aiSaving || aiTestingConn || !isDirty}>
+          <Button data-testid="pm-settings-save" className="h-11 px-5" type="submit" disabled={aiSaving || aiTestingConn || !isDirty}>
             {aiSaving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save Changes', 'wedevs-project-manager')}
           </Button>
           {isDirty && (

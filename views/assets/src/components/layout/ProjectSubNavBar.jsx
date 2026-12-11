@@ -94,6 +94,7 @@ export function ProjectSubNavBar() {
           return (
             <button
               key={item.key}
+              data-testid={`pm-project-nav-${item.key}`}
               onClick={() => navigate(item.path(activeProjectId))}
               aria-current={isActive ? 'page' : undefined}
               className={cn(

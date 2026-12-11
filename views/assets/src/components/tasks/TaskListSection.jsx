@@ -343,10 +343,10 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
   }, [api, projectId, list.id, incompleteTasks, completeTasks, dispatch, toast, __])
 
   return (
-    <div className="rounded-xl border bg-card">
+    <div className="rounded-xl border bg-card" data-testid="pm-tasklist">
       <ConfirmDialog />
       {/* Section header */}
-      <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/30 border-b">
+      <div className="flex items-center gap-2 px-4 py-2.5 bg-muted/30 border-b" data-testid="pm-tasklist-header">
         <button
           type="button"
           onClick={handleToggle}
@@ -365,21 +365,22 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
         {renaming ? (
           <div className="flex items-center gap-1.5 flex-1">
             <input
+              data-testid="pm-tasklist-rename-input"
               autoFocus
               value={renameTitle}
               onChange={(e) => setRenameTitle(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') setRenaming(false); }}
               className="text-sm font-medium text-pm-text-primary flex-1 bg-transparent border-b border-pm-accent outline-none px-0 py-0"
             />
-            <button type="button" onClick={handleRename} className="text-pm-accent hover:text-pm-accent/80 p-1 rounded hover:bg-muted transition-colors" title={__('Save', 'wedevs-project-manager')} aria-label={__('Save', 'wedevs-project-manager')}><Check className="h-4 w-4" /></button>
+            <button type="button" data-testid="pm-tasklist-rename-save" onClick={handleRename} className="text-pm-accent hover:text-pm-accent/80 p-1 rounded hover:bg-muted transition-colors" title={__('Save', 'wedevs-project-manager')} aria-label={__('Save', 'wedevs-project-manager')}><Check className="h-4 w-4" /></button>
             <button type="button" onClick={() => setRenaming(false)} className="text-pm-text-muted hover:text-pm-text p-1 rounded hover:bg-muted transition-colors" title={__('Cancel', 'wedevs-project-manager')} aria-label={__('Cancel', 'wedevs-project-manager')}><X className="h-4 w-4" /></button>
           </div>
         ) : (
-          <h3 className="text-sm font-medium text-pm-text-primary flex-1 truncate" dangerouslySetInnerHTML={{ __html: sanitizeHtml(list.title) }} />
+          <h3 data-testid="pm-tasklist-title" className="text-sm font-medium text-pm-text-primary flex-1 truncate" dangerouslySetInnerHTML={{ __html: sanitizeHtml(list.title) }} />
         )}
 
         {!renaming && isPrivate(list.meta?.privacy) && (
-          <Lock className="h-3.5 w-3.5 text-pm-text-muted shrink-0" title={__('Private', 'wedevs-project-manager')} />
+          <Lock data-testid="pm-tasklist-private-icon" className="h-3.5 w-3.5 text-pm-text-muted shrink-0" title={__('Private', 'wedevs-project-manager')} />
         )}
 
         {/* Counts */}
@@ -409,6 +410,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
         {/* Add task */}
         {canCreateTask && (
           <Button
+            data-testid="pm-tasklist-add-task"
             variant="ghost"
             size="icon"
             className="h-6 w-6"
@@ -423,13 +425,13 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
         {/* Menu */}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="h-6 w-6" title={__('List options', 'wedevs-project-manager')} aria-label={__('List options', 'wedevs-project-manager')}>
+            <Button data-testid="pm-tasklist-options" variant="ghost" size="icon" className="h-6 w-6" title={__('List options', 'wedevs-project-manager')} aria-label={__('List options', 'wedevs-project-manager')}>
               <MoreHorizontal className="h-4 w-4" />
             </Button>
           </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
+          <DropdownMenuContent align="end" className="w-48" data-testid="pm-tasklist-menu">
             {canEditTaskList && (
-              <DropdownMenuItem onClick={startRename}>
+              <DropdownMenuItem data-testid="pm-tasklist-menu-rename" onClick={startRename}>
                 <Pencil className="h-4 w-4 mr-2" />
                 {__('Rename', 'wedevs-project-manager')}
               </DropdownMenuItem>
@@ -437,7 +439,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
 
             {/* Privacy toggle (Pro, capability-gated) */}
             {isPro && userCan('view_private_list') && canEditTaskList && (
-              <DropdownMenuItem onClick={handleToggleListPrivacy}>
+              <DropdownMenuItem data-testid="pm-tasklist-menu-privacy" onClick={handleToggleListPrivacy}>
                 {isPrivate(list.meta?.privacy) ? (
                   <><Unlock className="h-4 w-4 mr-2" />{__('Make Public', 'wedevs-project-manager')}</>
                 ) : (
@@ -480,7 +482,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
             )}
 
             {!isInbox && canDeleteTaskList && (
-              <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={handleDeleteList}>
+              <DropdownMenuItem data-testid="pm-tasklist-menu-delete" className="text-destructive focus:text-destructive" onClick={handleDeleteList}>
                 <Trash2 className="h-4 w-4 mr-2" />
                 {__('Delete', 'wedevs-project-manager')}
               </DropdownMenuItem>
@@ -554,6 +556,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
               description={canCreateTask ? __('Add a task to start tracking work in this list.', 'wedevs-project-manager') : undefined}
               action={canCreateTask ? (
                 <Button
+                  data-testid="pm-task-add-reveal"
                   size="sm"
                   className="gap-1.5 h-11 px-5"
                   onClick={() => setShowNewTask(true)}
@@ -568,6 +571,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
           {/* Inline add task */}
           {showNewTask && canCreateTask && (
             <form
+              data-testid="pm-task-quick-add"
               onSubmit={handleCreateTask}
               className="px-3 py-3 border-b border-border/40 bg-muted/5 space-y-2"
             >
@@ -575,6 +579,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
               <div className="flex items-center gap-2">
                 <TaskStatusCircle className="shrink-0" />
                 <Input
+                  data-testid="pm-task-quick-add-input"
                   autoFocus
                   value={newTitle}
                   onChange={e => setNewTitle(e.target.value)}
@@ -583,6 +588,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                   onKeyDown={e => { if (e.key === 'Escape') resetForm() }}
                 />
                 <Button
+                  data-testid="pm-task-quick-add-more"
                   type="button"
                   variant="ghost"
                   size="sm"
@@ -701,6 +707,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                   {userCan('view_private_task') && (
                     <div className="flex items-center gap-2">
                       <Checkbox
+                        data-testid="pm-task-quick-add-private"
                         id={`new-task-private-${list.id}`}
                         checked={newTaskPrivate}
                         onCheckedChange={(v) => setNewTaskPrivate(!!v)}
@@ -730,6 +737,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                   {__('Cancel', 'wedevs-project-manager')}
                 </Button>
                 <Button
+                  data-testid="pm-task-quick-add-submit"
                   type="submit"
                   size="sm"
                   className="h-11 text-sm"

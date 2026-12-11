@@ -104,6 +104,7 @@ export default function CommentAttachment({ file: rawFile, onRemove, className, 
   const defaultContent = isImage && !imageFailed ? (
     <span className="inline-flex h-24 w-32 items-center justify-center overflow-hidden rounded-md bg-background p-1">
       <img
+        data-testid="pm-comment-attachment-image"
         src={imageUrl}
         alt={fileName}
         className="block max-h-20 max-w-28 object-contain"

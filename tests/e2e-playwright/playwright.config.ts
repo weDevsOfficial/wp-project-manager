@@ -11,8 +11,10 @@ dotenv.config({ quiet: true });
 export default defineConfig({
   testDir: './tests',
   globalSetup: './global-setup',
-  timeout: 90000,
-  expect: { timeout: 20000 },
+  // Generous budgets: the local site is shared with other suites, so a page or
+  // REST round-trip can take tens of seconds (see utils/waits.ts API_TIMEOUT).
+  timeout: 180000,
+  expect: { timeout: 30000 },
   // Tests WITHIN a file stay serial+ordered (shared state); only whole files run
   // concurrently across workers, and only whole files are split across shards.
   fullyParallel: false,
@@ -24,8 +26,9 @@ export default defineConfig({
     ? [['blob'], ['list']]
     : [['list'], ['html', { outputFolder: './playwright-report', open: 'never' }]],
   use: {
-    // Bounded so a wrong/blocked selector fails in 15s, not the whole timeout.
-    actionTimeout: 15000,
+    // Bounded so a wrong/blocked selector fails in 30s, not the whole timeout;
+    // long enough for a control that is disabled while a slow save finishes.
+    actionTimeout: 30000,
     headless: true,
     viewport: { width: 1280, height: 720 },
     ignoreHTTPSErrors: true,

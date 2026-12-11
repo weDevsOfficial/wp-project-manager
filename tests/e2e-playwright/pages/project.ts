@@ -1,6 +1,6 @@
 import { type Page, expect } from '@playwright/test';
 import { Base } from './base';
-import { Selectors } from './selectors';
+import { Selectors, TestIds } from './selectors';
 
 export class ProjectPage extends Base {
   constructor(page: Page) {
@@ -8,40 +8,50 @@ export class ProjectPage extends Base {
   }
 
   // PM opens on the Dashboard since 4.1.0, so go to the project list itself.
+  // The list keeps its search text across in-app navigation, so clear it to
+  // start from the unfiltered list.
   async openProjectsList() {
     await this.navigateToURL(`${this.pmHome}#/projects`);
     await this.waitForPmSpa();
+    const search = this.page.locator(Selectors.project.searchInput).first();
+    await search.waitFor();
+    if (await search.inputValue()) await this.searchProject('');
+  }
+
+  // The project list GET the search box fires (debounced) after typing.
+  private isProjectListFetch(r: { url(): string; request(): { method(): string } }) {
+    return /\/pm\/v2\/advanced\/projects\?/.test(r.url()) && r.request().method() === 'GET';
   }
 
   async createProject(title: string, description = '') {
     await this.openProjectsList();
     await this.validateAndClick(Selectors.pmProjectList.newProjectButton);
+    // The create sheet has no description field; `description` is kept for callers.
+    void description;
     await this.validateAndFillStrings(Selectors.project.titleInput, title);
-    if (description) {
-      const desc = this.page.locator(Selectors.project.descriptionInput).first();
-      if (await desc.count()) await desc.fill(description);
-    }
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/pm/v2/projects') && r.request().method() === 'POST',
       ),
       this.validateAndClick(Selectors.project.createSubmit),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
+    await expect(this.page.locator(Selectors.project.titleInput)).toBeHidden();
+    await this.waitForIdle();
   }
 
   async assertProjectVisible(title: string) {
-    await expect(this.page.locator(Selectors.project.cardByTitle(title)).first()).toBeVisible();
+    await expect(this.byTestId(TestIds.projectTitle, title).first()).toBeVisible();
   }
 
   async assertProjectNotVisible(title: string) {
-    await expect(this.page.locator(Selectors.project.cardByTitle(title)).first()).toHaveCount(0);
+    await expect(this.byTestId(TestIds.projectTitle, title)).toHaveCount(0);
   }
 
   async openProject(title: string) {
-    await this.validateAndClick(Selectors.project.cardByTitle(title));
-    await this.waitForLoading();
+    await this.byTestId(TestIds.projectTitle, title).first().click();
+    await this.page.waitForURL(/#\/projects\/\d+/);
+    await this.waitForIdle();
   }
 
   // Returns the numeric project id from the current URL (after openProject).
@@ -54,77 +64,81 @@ export class ProjectPage extends Base {
   // Switch directly to a project by id via the hash router (no list re-click).
   async switchToProjectById(id: string) {
     await this.navigateToURL(`${this.pmHome}#/projects/${id}/task-lists`);
-    await this.page.waitForSelector(Selectors.pmRoot, { timeout: 60000 });
-    await this.waitForLoading();
-    await this.page.waitForTimeout(1200);
+    await this.waitForPmSpa();
   }
 
+  // Types into the search box and waits for the list it re-fetches.
   async searchProject(text: string) {
-    await this.validateAndFillStrings(Selectors.project.searchInput, text);
-    await this.page.waitForTimeout(500);
+    await Promise.all([
+      this.waitForApi((r) => this.isProjectListFetch(r)),
+      this.validateAndFillStrings(Selectors.project.searchInput, text),
+    ]);
+    await this.waitForIdle();
   }
 
   // Open the per-card action dropdown (star/complete/delete live on the list card).
   async openProjectMenu(title: string) {
-    const card = this.page.locator(Selectors.project.cardRoot(title)).first();
+    const card = this.byTestId(TestIds.projectCard, title).first();
     await card.waitFor();
     await card.hover();
-    await card.locator('button:has(svg.lucide-ellipsis)').first().click();
-    await this.page.waitForTimeout(300);
+    await card.getByTestId(TestIds.projectActions).click();
+    await this.page.getByTestId(TestIds.projectMenuEdit).waitFor();
   }
 
   async edit(oldTitle: string, newTitle: string) {
     await this.openProjectMenu(oldTitle);
-    await this.page.locator(Selectors.project.menuItem('Edit')).first().click();
+    await this.page.getByTestId(TestIds.projectMenuEdit).click();
     const input = this.page.locator(Selectors.project.titleInput).first();
     await input.waitFor();
     await input.fill(newTitle);
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => /\/projects\/\d+\/update/.test(r.url()) && r.request().method() === 'POST',
       ),
-      this.page.locator('[role="dialog"] button:has-text("Update Project")').first().click(),
+      this.page.locator(Selectors.project.createSubmit).click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
+    await expect(this.page.locator(Selectors.project.titleInput)).toBeHidden();
   }
 
   async starProject(title: string) {
-    const card = this.page.locator(Selectors.project.cardRoot(title)).first();
+    const card = this.byTestId(TestIds.projectCard, title).first();
     await card.waitFor();
     await card.hover();
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/favourite') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.project.starButton(title)).first().click(),
+      card.getByTestId(TestIds.projectStar).click(),
     ]);
     expect(response.ok()).toBeTruthy();
   }
 
   async markComplete(title: string) {
     await this.openProjectMenu(title);
+    // The same item reads "Restore" on a completed project.
+    await expect(this.page.getByTestId(TestIds.projectMenuStatus)).toHaveText('Complete');
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/update') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.project.menuItem('Complete')).first().click(),
+      this.page.getByTestId(TestIds.projectMenuStatus).click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
+    await this.waitForIdle();
   }
 
   async deleteProject(title: string) {
     await this.openProjectMenu(title);
-    await this.page.locator(Selectors.project.menuItem('Delete')).first().click();
-    await this.page.waitForTimeout(400);
+    await this.page.getByTestId(TestIds.projectMenuDelete).click();
     const [response] = await Promise.all([
-      this.page.waitForResponse(
+      this.waitForApi(
         (r) => r.url().includes('/delete') && r.request().method() === 'POST',
       ),
-      this.page.locator(Selectors.project.confirmDelete).last().click(),
+      this.page.locator(Selectors.project.confirmDelete).click(),
     ]);
     expect(response.ok()).toBeTruthy();
-    await this.waitForLoading();
+    await expect(this.page.getByTestId(TestIds.projectDeleteDialog)).toBeHidden();
+    await this.waitForIdle();
   }
 }

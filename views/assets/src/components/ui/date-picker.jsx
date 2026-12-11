@@ -101,6 +101,7 @@ function DatePicker({
           </button>
           <button
             type="button"
+            data-testid="pm-date-picker-today"
             className="text-sm font-medium text-pm-accent hover:underline"
             onClick={() => emit(new Date())}
           >

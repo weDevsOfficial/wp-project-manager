@@ -680,6 +680,7 @@ export default function TaskDetailSheet() {
     <Dialog open={taskSheetOpen} onOpenChange={handleClose}>
       <DialogContent
         data-pm-dialog
+        data-testid="pm-task-sheet"
         className={cn(
           'flex flex-col gap-0 overflow-hidden p-0 border-pm-border transition-all duration-200',
           fullscreen ? 'w-[98vw] max-w-[98vw] h-[96vh]' : 'w-[95vw] max-w-6xl h-[88vh]',
@@ -728,7 +729,7 @@ export default function TaskDetailSheet() {
               </button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button aria-label={__('Task actions', 'wedevs-project-manager')} className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary transition-colors">
+                  <button data-testid="pm-task-sheet-actions" aria-label={__('Task actions', 'wedevs-project-manager')} className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary transition-colors">
                     <MoreHorizontal className="h-4 w-4" />
                   </button>
                 </DropdownMenuTrigger>
@@ -807,7 +808,7 @@ export default function TaskDetailSheet() {
                   </span>
                 </div>
 
-                <div className={cn('flex min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors', editingDates ? 'items-start py-2' : 'items-center')}>
+                <div data-testid="pm-task-sheet-dates" className={cn('flex min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors', editingDates ? 'items-start py-2' : 'items-center')}>
                   {/* While editing, the label lines up with the Start row instead of the middle of the block. */}
                   <div className={cn('flex items-center gap-2 text-pm-text-muted w-28 shrink-0', editingDates && 'h-7')}>
                     <CalendarRange className="h-4 w-4" /><span className="text-sm">{__('Dates', 'wedevs-project-manager')}</span>
@@ -817,6 +818,7 @@ export default function TaskDetailSheet() {
                       <div className="flex items-center gap-2">
                         <span className="w-9 shrink-0 text-[12px] text-pm-text-muted">{__('Start', 'wedevs-project-manager')}</span>
                         <DatePicker
+                          data-testid="pm-task-sheet-start-date"
                           value={startDate}
                           onChange={(v) => setStartDate(v)}
                           max={dueDate || undefined}
@@ -827,6 +829,7 @@ export default function TaskDetailSheet() {
                       <div className="flex items-center gap-2">
                         <span className="w-9 shrink-0 text-[12px] text-pm-text-muted">{__('Due', 'wedevs-project-manager')}</span>
                         <DatePicker
+                          data-testid="pm-task-sheet-due-date"
                           value={dueDate}
                           onChange={(v) => setDueDate(v)}
                           min={startDate || undefined}
@@ -835,7 +838,7 @@ export default function TaskDetailSheet() {
                         />
                       </div>
                       <div className="flex items-center gap-2 pl-11">
-                        <Button size="sm" className="h-8 text-[14px] px-3" onClick={handleDateSave}>{__('Save', 'wedevs-project-manager')}</Button>
+                        <Button data-testid="pm-task-sheet-dates-save" size="sm" className="h-8 text-[14px] px-3" onClick={handleDateSave}>{__('Save', 'wedevs-project-manager')}</Button>
                         <Button variant="ghost" size="sm" className="h-8 text-[14px] px-3" onClick={() => setEditingDates(false)}>{__('Cancel', 'wedevs-project-manager')}</Button>
                       </div>
                     </div>
@@ -848,7 +851,7 @@ export default function TaskDetailSheet() {
                           ? formatPmDate(currentTask.due_date)
                           : __('Add dates', 'wedevs-project-manager')
                       return canEditCurrentTask ? (
-                        <button type="button" onClick={() => setEditingDates(true)} className={attributeChipClass(hasDates)}>
+                        <button type="button" data-testid="pm-task-sheet-dates-edit" onClick={() => setEditingDates(true)} className={attributeChipClass(hasDates)}>
                           <CalendarRange className="h-3.5 w-3.5 shrink-0" />
                           <span className="truncate">{text}</span>
                         </button>
@@ -863,7 +866,7 @@ export default function TaskDetailSheet() {
                   <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
                     <Users className="h-4 w-4" /><span className="text-sm">{__('Assignees', 'wedevs-project-manager')}</span>
                   </div>
-                  <div className="flex-1" ref={assigneeBoxRef} data-pm-inline-menu={showAssigneeSearch ? 'open' : undefined}>
+                  <div className="flex-1" data-testid="pm-task-sheet-assignees" ref={assigneeBoxRef} data-pm-inline-menu={showAssigneeSearch ? 'open' : undefined}>
                     {canEditTask(currentTask) && showAssigneeSearch ? (
                       <div className="flex items-center gap-1.5 flex-wrap">
                         {assignees.map(user => (
@@ -909,7 +912,7 @@ export default function TaskDetailSheet() {
                           )
                         })()}
                         {canEditTask(currentTask) && (
-                          <button type="button" onClick={() => setShowAssigneeSearch(true)} className={attributeChipClass(false)}>
+                          <button type="button" data-testid="pm-task-sheet-assignee-add" onClick={() => setShowAssigneeSearch(true)} className={attributeChipClass(false)}>
                             <UserPlus className="h-3.5 w-3.5 shrink-0" />{assignees.length ? __('Add', 'wedevs-project-manager') : __('Add assignee', 'wedevs-project-manager')}
                           </button>
                         )}
@@ -917,7 +920,7 @@ export default function TaskDetailSheet() {
                     )}
                     {canEditTask(currentTask) && showAssigneeSearch && (
                       <div className="relative mt-1.5">
-                        <Input autoFocus value={assigneeQuery} onChange={e => setAssigneeQuery(e.target.value)}
+                        <Input data-testid="pm-task-sheet-member-search" autoFocus value={assigneeQuery} onChange={e => setAssigneeQuery(e.target.value)}
                           placeholder={__('Search members...', 'wedevs-project-manager')} className="h-7 text-sm pr-7"
                         />
                         <button
@@ -930,7 +933,7 @@ export default function TaskDetailSheet() {
                         </button>
                         <div className="absolute top-full left-0 right-0 mt-1 bg-background border rounded-lg shadow-lg z-50 max-h-72 overflow-y-auto p-1">
                           {membersLoading && (
-                            <div className="flex items-center justify-center py-4">
+                            <div data-testid="pm-loading" className="flex items-center justify-center py-4">
                               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
                             </div>
                           )}
@@ -940,7 +943,7 @@ export default function TaskDetailSheet() {
                           {filteredMembers.map(u => {
                             const isAssigned = assignees.some(a => parseInt(a.id || a.assigned_to) === parseInt(u.id))
                             return (
-                              <button key={u.id} type="button"
+                              <button key={u.id} type="button" data-testid="pm-task-sheet-member-option"
                                 className={cn("w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors", isAssigned ? "bg-pm-accent/5" : "hover:bg-muted/60")}
                                 onClick={() => isAssigned ? handleRemoveAssignee(u.id) : handleAddAssignee(u)}
                               >
@@ -1026,6 +1029,7 @@ export default function TaskDetailSheet() {
                 )}
                 {!editingDesc && canEditTask(currentTask) && (
                   <Button
+                    data-testid="pm-task-sheet-description-edit"
                     size="sm"
                     className="h-11 px-4 text-sm gap-1.5"
                     onClick={() => { setDescription(currentTask.description?.html || currentTask.description?.content || ''); setEditingDesc(true) }}
@@ -1041,9 +1045,9 @@ export default function TaskDetailSheet() {
               </div>
               {editingDesc ? (
                 <div className="space-y-3">
-                  <RichTextEditor content={description} placeholder={__('Write a description...', 'wedevs-project-manager')} onChange={html => setDescription(html)} autofocus minHeight="100px" users={project?.assignees?.data ?? []} />
+                  <RichTextEditor data-testid="pm-task-sheet-description-editor" content={description} placeholder={__('Write a description...', 'wedevs-project-manager')} onChange={html => setDescription(html)} autofocus minHeight="100px" users={project?.assignees?.data ?? []} />
                   <div className="flex items-center gap-2">
-                    <Button size="sm" className="h-11 text-sm" onClick={handleDescSave} disabled={savingDesc}>{savingDesc ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save', 'wedevs-project-manager')}</Button>
+                    <Button data-testid="pm-task-sheet-description-save" size="sm" className="h-11 text-sm" onClick={handleDescSave} disabled={savingDesc}>{savingDesc ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save', 'wedevs-project-manager')}</Button>
                     <Button variant="ghost" size="sm" className="h-11 text-sm" onClick={handleDescCancel}>{__('Cancel', 'wedevs-project-manager')}</Button>
                   </div>
                 </div>
@@ -1090,6 +1094,7 @@ export default function TaskDetailSheet() {
                 ].map(t => (
                   <button
                     key={t.key}
+                    data-testid={`pm-task-sheet-tab-${t.key}`}
                     type="button"
                     onClick={() => { setDetailTab(t.key); if (t.key === 'activities' && !showActivities) handleLoadActivities() }}
                     className={cn('relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200', detailTab === t.key ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary')}
@@ -1127,7 +1132,7 @@ export default function TaskDetailSheet() {
                     const canEdit = canEditComment(comment)
                     const isEditing = editingCommentId === comment.id
                     return (
-                      <div key={comment.id} className="flex gap-2.5 group/comment">
+                      <div key={comment.id} className="flex gap-2.5 group/comment" data-testid="pm-comment">
                         <UserAvatar user={comment.creator?.data} size="md" />
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center gap-2 mb-0.5">
@@ -1143,10 +1148,10 @@ export default function TaskDetailSheet() {
                               <span className="opacity-0 group-hover/comment:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1 ml-auto">
                                 <CopyMarkdownButton html={comment.content} className="p-0.5" />
                                 {canEdit && (<>
-                                <button type="button" onClick={() => startEditComment(comment)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')}>
+                                <button type="button" data-testid="pm-comment-edit" onClick={() => startEditComment(comment)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')}>
                                   <Pencil className="h-4 w-4" />
                                 </button>
-                                <button type="button" onClick={() => handleDeleteComment(comment.id)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-destructive" title={__('Delete', 'wedevs-project-manager')}>
+                                <button type="button" data-testid="pm-comment-delete" onClick={() => handleDeleteComment(comment.id)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-destructive" title={__('Delete', 'wedevs-project-manager')}>
                                   <Trash2 className="h-4 w-4" />
                                 </button>
                                 </>)}
@@ -1155,7 +1160,7 @@ export default function TaskDetailSheet() {
                           </div>
                           {isEditing ? (
                             <div className="space-y-2">
-                              <RichTextEditor content={editCommentText} onChange={setEditCommentText} minHeight="60px" autofocus users={project?.assignees?.data ?? []} />
+                              <RichTextEditor data-testid="pm-comment-edit-editor" content={editCommentText} onChange={setEditCommentText} minHeight="60px" autofocus users={project?.assignees?.data ?? []} />
                               {comment.files?.data?.filter(f => !editCommentDeletedFileIds.includes(f.id)).length > 0 && (
                                 <div className="flex gap-2 flex-wrap">
                                   {comment.files.data.filter(f => !editCommentDeletedFileIds.includes(f.id)).map(f => (
@@ -1165,7 +1170,7 @@ export default function TaskDetailSheet() {
                               )}
                               <FileUploadArea files={editCommentNewFiles} onFilesChange={setEditCommentNewFiles} compact />
                               <div className="flex items-center gap-2">
-                                <Button size="sm" className="h-11 text-[15px]" onClick={handleUpdateComment} disabled={savingEditComment || !editCommentText.trim()}>
+                                <Button data-testid="pm-comment-save" size="sm" className="h-11 text-[15px]" onClick={handleUpdateComment} disabled={savingEditComment || !editCommentText.trim()}>
                                   {savingEditComment ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save', 'wedevs-project-manager')}
                                 </Button>
                                 <Button size="sm" variant="ghost" className="h-11 text-[15px]" onClick={cancelEditComment} disabled={savingEditComment}>{__('Cancel', 'wedevs-project-manager')}</Button>
@@ -1205,6 +1210,7 @@ export default function TaskDetailSheet() {
 
               <div className="space-y-2">
                 <RichTextEditor
+                  data-testid="pm-comment-composer"
                   content={newComment}
                   placeholder={__('Write a comment...', 'wedevs-project-manager')}
                   onChange={(html) => setNewComment(html)}
@@ -1218,7 +1224,7 @@ export default function TaskDetailSheet() {
                     value={commentNotifyUsers}
                     onChange={setCommentNotifyUsers}
                   />
-                  <Button size="sm" className="h-11 text-sm gap-1" onClick={handleSubmitComment} disabled={!newComment.trim() || submittingComment}>
+                  <Button data-testid="pm-comment-submit" size="sm" className="h-11 text-sm gap-1" onClick={handleSubmitComment} disabled={!newComment.trim() || submittingComment}>
                     <Plus className="h-4 w-4" />{submittingComment ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Sending...', 'wedevs-project-manager')}</> : __('Add Comment', 'wedevs-project-manager')}
                   </Button>
                   <CommentLinkActions projectId={projectId} onInsert={(html) => setNewComment(prev => (prev || '') + html)} />
