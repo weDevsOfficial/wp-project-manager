@@ -86,6 +86,7 @@ export function GlobalSearch({ variant = 'topbar' }) {
           <Button
             variant="outline"
             size="sm"
+            data-testid="pm-search-trigger"
             className="h-11 text-sm gap-1.5 text-pm-text-muted font-normal hidden md:flex"
             onClick={() => setOpen(true)}
           >
