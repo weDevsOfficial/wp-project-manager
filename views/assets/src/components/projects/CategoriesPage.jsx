@@ -74,10 +74,13 @@ export default function CategoriesPage() {
           setTotalPages(res.meta.pagination.total_pages || 1);
           setPage(pg);
         }
+        setLoading(false);
+        return res.meta?.pagination?.total_pages || 1;
       } catch {
         setLoadFailed(true);
       }
       setLoading(false);
+      return 0;
     },
     [api],
   );
@@ -127,7 +130,9 @@ export default function CategoriesPage() {
         toast.success(__("Category updated", 'wedevs-project-manager'));
       }
       setSheetOpen(false);
-      fetchCategories(page);
+      const pages = await fetchCategories(page);
+      // Categories are listed oldest first, so a new one lands on the last page.
+      if (sheetMode === "create" && pages > page) fetchCategories(pages);
       dispatch(invalidateCategories());
     } catch {
       toast.error(
