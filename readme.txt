@@ -4,9 +4,9 @@ Contributors: tareq1988, nizamuddinbabu, wedevs
 Donate Link: https://tareq.co/donate/
 Tags: kanban, project, project management, task management, project manager
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 4.1.2
+Stable tag: 4.1.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -252,6 +252,16 @@ A. Please report security bugs found in the source code of the WP Project Manage
 14. Manage projects from the frontend
 
 == Changelog ==
+
+= v4.1.3 – Dec 14, 2026 =
+
+**Security:** Fixed three security issues reported through Patchstack: SVG uploads that could not be cleaned are now rejected (including .svgz), project files are kept out of the public media library, and API requests can no longer smuggle extra parameters through a link. We recommend updating right away.
+**Fixed:** The task sheet can clear a task's start and due dates.
+**Fixed:** A discussion deleted from its detail pane now leaves the list right away.
+**Fixed:** A project created while the Projects list is still loading stays in the list.
+**Fixed:** A new category shows on the page it lands on, and category pickers and filters list every category, not only the first 20.
+**Fixed:** A milestone picked in the task sheet no longer flips back to "Add milestone".
+**Update:** Tested up to WordPress 7.2. Requires PHP 7.4 or later.
 
 = v4.1.2 – Oct 29, 2026 =
 
