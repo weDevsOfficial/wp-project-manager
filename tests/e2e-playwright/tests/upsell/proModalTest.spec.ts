@@ -2,7 +2,7 @@ import { Browser, BrowserContext, Page, test, chromium, expect } from '@playwrig
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { PmProjectListPage } from '../../pages/pmProjectList';
 import { Users } from '../../utils/testData';
-import { Selectors } from '../../pages/selectors';
+import { Selectors, TestIds } from '../../pages/selectors';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
 
@@ -50,8 +50,7 @@ test.describe('Pro Upsell (only when Pro plugin inactive)', () => {
     // it in free mode calls setProModalOpen(true) → the upgrade modal. The sidebar
     // "Upgrade to Pro" only navigates to /premium, so it is not a modal trigger.
     await dash.openMyTasks();
-    await page.waitForTimeout(1000);
-    await page.locator('button:has-text("Reports")').first().click();
+    await page.getByTestId(TestIds.myTasksTab('reports')).click();
     await expect(page.locator(Selectors.proTeaser.upgradeModal).first()).toBeVisible();
   });
 });

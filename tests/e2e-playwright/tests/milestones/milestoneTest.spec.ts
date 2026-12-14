@@ -2,6 +2,7 @@ import { Browser, BrowserContext, Page, test, chromium } from '@playwright/test'
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { ProjectPage } from '../../pages/project';
 import { MilestonePage } from '../../pages/milestone';
+import { TestIds } from '../../pages/selectors';
 import { ProjectData, MilestoneData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
@@ -34,7 +35,7 @@ test.describe('Milestones CRUD', () => {
 
   test('MS0001 : Create milestone', async () => {
     const m = new MilestonePage(page);
-    await page.locator('a:has-text("Milestones"), button:has-text("Milestones")').first().click();
+    await page.getByTestId(TestIds.projectNav('milestones')).click();
     await m.create(ms.title, ms.description);
     await m.assertVisible(ms.title);
   });

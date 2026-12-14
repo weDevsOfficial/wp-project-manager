@@ -435,7 +435,7 @@ export default function SingleTaskListPage() {
               const isOwn = comment.creator?.data?.id === currentUserId
               const isEditing = editingCommentId === comment.id
               return (
-                <div key={comment.id} className="flex gap-2.5 group/comment">
+                <div key={comment.id} className="flex gap-2.5 group/comment" data-testid="pm-comment">
                   <UserAvatar user={comment.creator?.data} size="md" />
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-0.5">
@@ -445,10 +445,10 @@ export default function SingleTaskListPage() {
                         <span className="opacity-0 group-hover/comment:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1 ml-auto">
                           <CopyMarkdownButton html={comment.content} className="p-0.5" />
                           {isOwn && (<>
-                          <button type="button" onClick={() => startEditComment(comment)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')} aria-label={__('Edit', 'wedevs-project-manager')}>
+                          <button type="button" data-testid="pm-comment-edit" onClick={() => startEditComment(comment)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')} aria-label={__('Edit', 'wedevs-project-manager')}>
                             <Pencil className="h-4 w-4" />
                           </button>
-                          <button type="button" onClick={() => handleDeleteComment(comment.id)} className="p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10" title={__('Delete', 'wedevs-project-manager')} aria-label={__('Delete', 'wedevs-project-manager')}>
+                          <button type="button" data-testid="pm-comment-delete" onClick={() => handleDeleteComment(comment.id)} className="p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10" title={__('Delete', 'wedevs-project-manager')} aria-label={__('Delete', 'wedevs-project-manager')}>
                             <Trash2 className="h-4 w-4" />
                           </button>
                           </>)}
@@ -457,7 +457,7 @@ export default function SingleTaskListPage() {
                     </div>
                     {isEditing ? (
                       <div className="space-y-2">
-                        <RichTextEditor content={editCommentText} onChange={setEditCommentText} minHeight="60px" autofocus users={projectUsers} />
+                        <RichTextEditor data-testid="pm-comment-edit-editor" content={editCommentText} onChange={setEditCommentText} minHeight="60px" autofocus users={projectUsers} />
                         {comment.files?.data?.filter(f => !editCommentDeletedFileIds.includes(f.id)).length > 0 && (
                           <div className="flex gap-2 flex-wrap">
                             {comment.files.data.filter(f => !editCommentDeletedFileIds.includes(f.id)).map(f => (
@@ -468,7 +468,7 @@ export default function SingleTaskListPage() {
                         <FileUploadArea files={editCommentNewFiles} onFilesChange={setEditCommentNewFiles} compact />
                         <div className="flex items-center gap-2">
                           <Button size="sm" variant="outline" className="h-11 text-sm" onClick={cancelEditComment} disabled={savingEditComment}>{__('Cancel', 'wedevs-project-manager')}</Button>
-                          <Button size="sm" className="h-11 text-sm" onClick={handleUpdateComment} disabled={savingEditComment || !editCommentText.trim()}>
+                          <Button data-testid="pm-comment-save" size="sm" className="h-11 text-sm" onClick={handleUpdateComment} disabled={savingEditComment || !editCommentText.trim()}>
                             {savingEditComment ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save', 'wedevs-project-manager')}
                           </Button>
                         </div>
@@ -494,6 +494,7 @@ export default function SingleTaskListPage() {
         {/* Add comment form */}
         <div className="space-y-2">
           <RichTextEditor
+            data-testid="pm-comment-composer"
             content={newComment}
             placeholder={__('Write a comment...', 'wedevs-project-manager')}
             onChange={(html) => setNewComment(html)}
@@ -507,7 +508,7 @@ export default function SingleTaskListPage() {
               value={commentNotifyUsers}
               onChange={setCommentNotifyUsers}
             />
-            <Button size="sm" className="h-11 text-sm" onClick={handleSubmitComment} disabled={!newComment.trim() || submittingComment}>
+            <Button data-testid="pm-comment-submit" size="sm" className="h-11 text-sm" onClick={handleSubmitComment} disabled={!newComment.trim() || submittingComment}>
               {submittingComment ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Sending...', 'wedevs-project-manager')}</> : __('Post Comment', 'wedevs-project-manager')}
             </Button>
           </div>

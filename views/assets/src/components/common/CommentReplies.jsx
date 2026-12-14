@@ -199,10 +199,10 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
                       <span className="opacity-0 group-hover/reply:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1 ml-auto">
                         <CopyMarkdownButton html={reply.content} className="p-0.5" />
                         {canEdit && (<>
-                          <button type="button" onClick={() => startEdit(reply)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')} aria-label={__('Edit', 'wedevs-project-manager')}>
+                          <button type="button" data-testid="pm-comment-reply-edit" onClick={() => startEdit(reply)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')} aria-label={__('Edit', 'wedevs-project-manager')}>
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
-                          <button type="button" onClick={() => handleDelete(reply.id)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-destructive" title={__('Delete', 'wedevs-project-manager')} aria-label={__('Delete', 'wedevs-project-manager')}>
+                          <button type="button" data-testid="pm-comment-reply-delete" onClick={() => handleDelete(reply.id)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-destructive" title={__('Delete', 'wedevs-project-manager')} aria-label={__('Delete', 'wedevs-project-manager')}>
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </>)}
@@ -212,7 +212,7 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
 
                   {isEditing ? (
                     <div className="space-y-2">
-                      <RichTextEditor content={editText} onChange={setEditText} minHeight="48px" autofocus="end" users={users} />
+                      <RichTextEditor data-testid="pm-comment-reply-editor" content={editText} onChange={setEditText} minHeight="48px" autofocus="end" users={users} />
                       {files.filter((f) => !editDeletedIds.includes(f.id)).length > 0 && (
                         <div className="flex gap-2 flex-wrap">
                           {files.filter((f) => !editDeletedIds.includes(f.id)).map((f) => (
@@ -222,7 +222,7 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
                       )}
                       <FileUploadArea files={editNewFiles} onFilesChange={setEditNewFiles} compact />
                       <div className="flex items-center gap-2">
-                        <Button size="sm" className="h-9 text-sm" onClick={handleSave} disabled={saving || !editText.trim()}>
+                        <Button data-testid="pm-comment-reply-save" size="sm" className="h-9 text-sm" onClick={handleSave} disabled={saving || !editText.trim()}>
                           {saving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save', 'wedevs-project-manager')}
                         </Button>
                         <Button size="sm" variant="ghost" className="h-9 text-sm" onClick={cancelEdit} disabled={saving}>{__('Cancel', 'wedevs-project-manager')}</Button>

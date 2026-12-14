@@ -4,7 +4,6 @@ import { BasicLogoutPage } from '../../pages/basicLogout';
 import { Selectors } from '../../pages/selectors';
 import { Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
-import { pmContextOptions } from '../../utils/auth';
 
 let browser: Browser;
 let context: BrowserContext;
@@ -12,7 +11,10 @@ let page: Page;
 
 test.beforeAll(async () => {
   browser = await chromium.launch();
-  context = await browser.newContext(pmContextOptions());
+  // Own session, not the shared admin storageState: AU0003 logs out, and WP
+  // logout destroys the session token, which would sign out every spec that
+  // runs in parallel on the shared cookie (their REST calls then fail the nonce check).
+  context = await browser.newContext();
   page = await context.newPage();
 });
 

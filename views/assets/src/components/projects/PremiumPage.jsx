@@ -161,6 +161,7 @@ export default function PremiumPage() {
             )}
           </p>
           <a
+            data-testid="pm-premium-upgrade"
             href={UPGRADE_URL}
             target="_blank"
             rel="noopener noreferrer"

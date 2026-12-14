@@ -9,11 +9,11 @@ import { LoadFailed } from '@components/common/LoadFailed'
 function Forbidden({ message }) {
   return (
     <div className="w-full p-8 sm:p-12">
-      <div className="rounded-lg border bg-card p-10 text-center">
+      <div className="rounded-lg border bg-card p-10 text-center" data-testid="pm-forbidden">
         <div className="mx-auto h-12 w-12 rounded-full bg-muted flex items-center justify-center mb-4">
           <Lock className="h-6 w-6 text-muted-foreground" />
         </div>
-        <h2 className="text-lg font-semibold text-pm-text-primary mb-1">
+        <h2 data-testid="pm-forbidden-heading" className="text-lg font-semibold text-pm-text-primary mb-1">
           {__('Access denied', 'wedevs-project-manager')}
         </h2>
         <p className="text-sm text-pm-text-muted">

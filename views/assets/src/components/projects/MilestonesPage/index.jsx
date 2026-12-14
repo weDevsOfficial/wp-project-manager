@@ -221,6 +221,7 @@ export default function MilestonesPage() {
         </div>
         {canCreateMilestone && (
           <Button
+            data-testid="pm-milestone-new"
             size="sm"
             className="gap-1.5 h-11 px-5"
             onClick={() => dispatch(openForm())}
@@ -260,6 +261,7 @@ export default function MilestonesPage() {
           description={__("Track your project progress with milestones.", 'wedevs-project-manager')}
           action={canCreateMilestone && (
             <Button
+              data-testid="pm-milestone-empty-new"
               size="sm"
               className="gap-1.5 h-11 px-5"
               onClick={() => dispatch(openForm())}
@@ -308,7 +310,7 @@ export default function MilestonesPage() {
         open={formOpen}
         onOpenChange={(open) => !open && dispatch(closeForm())}
       >
-        <DialogContent className="sm:max-w-[500px]" data-pm-dialog>
+        <DialogContent className="sm:max-w-[500px]" data-pm-dialog data-testid="pm-milestone-dialog">
           <DialogHeader>
             <DialogTitle>
               {editingMilestone

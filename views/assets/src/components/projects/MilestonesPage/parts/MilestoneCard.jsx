@@ -164,7 +164,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
   return (
     <>
     <ConfirmDialog />
-    <Card className="overflow-hidden rounded-xl hover:shadow-sm transition-shadow">
+    <Card data-testid="pm-milestone-card" className="overflow-hidden rounded-xl hover:shadow-sm transition-shadow">
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
           <button
@@ -187,6 +187,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
           <div className="flex-1 min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
               <h4
+                data-testid="pm-milestone-title"
                 className={cn(
                   "text-sm font-medium",
                   isComplete
@@ -240,31 +241,32 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
 
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={__("More actions", 'wedevs-project-manager')}>
+              <Button data-testid="pm-milestone-actions" variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label={__("More actions", 'wedevs-project-manager')}>
                 <MoreHorizontal className="h-4 w-4" />
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {canEditMilestone && (
-                <DropdownMenuItem onClick={() => onEdit(milestone)}>
+                <DropdownMenuItem data-testid="pm-milestone-menu-edit" onClick={() => onEdit(milestone)}>
                   <Pencil className="h-4 w-4 mr-2" />
                   {__("Edit", 'wedevs-project-manager')}
                 </DropdownMenuItem>
               )}
               {canEditMilestone && (
-                <DropdownMenuItem onClick={() => onImportTasks(milestone)}>
+                <DropdownMenuItem data-testid="pm-milestone-menu-link-tasks" onClick={() => onImportTasks(milestone)}>
                   <ListChecks className="h-4 w-4 mr-2" />
                   {__("Link Tasks", 'wedevs-project-manager')}
                 </DropdownMenuItem>
               )}
               {canEditMilestone && (
-                <DropdownMenuItem onClick={handleToggleStatus}>
+                <DropdownMenuItem data-testid="pm-milestone-menu-status" onClick={handleToggleStatus}>
                   <CheckCircle className="h-4 w-4 mr-2" />
                   {isComplete ? __("Mark Incomplete", 'wedevs-project-manager') : __("Mark Complete", 'wedevs-project-manager')}
                 </DropdownMenuItem>
               )}
               {canEditMilestone && userCan('view_private_milestone') && (
                 <DropdownMenuItem
+                  data-testid="pm-milestone-menu-privacy"
                   onClick={() => isPro && handleTogglePrivacy()}
                   disabled={!isPro}
                 >
@@ -285,6 +287,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
               {canDeleteMilestone && <DropdownMenuSeparator />}
               {canDeleteMilestone && (
                 <DropdownMenuItem
+                  data-testid="pm-milestone-menu-delete"
                   className="text-destructive focus:text-destructive"
                   onClick={handleDelete}
                 >

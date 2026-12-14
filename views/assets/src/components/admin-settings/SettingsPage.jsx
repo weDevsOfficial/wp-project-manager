@@ -179,6 +179,7 @@ const SettingsPage = () => {
                     <button
                       key={tab.key}
                       type="button"
+                      data-testid={`pm-settings-tab-${tab.key}`}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
                         'group/tab w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-left transition-colors',
@@ -233,14 +234,14 @@ const SettingsPage = () => {
           <Suspense
             fallback={
               activeTab === 'woo-project' ? (
-                <div className="w-full p-6 space-y-5">
+                <div data-testid="pm-loading" className="w-full p-6 space-y-5">
                   <div className="h-7 w-64 bg-pm-border/30 rounded-lg animate-pulse" />
                   <div className="h-4 w-96 bg-pm-border/30 rounded-lg animate-pulse" />
                   <div className="h-32 w-full bg-pm-border/30 rounded-lg animate-pulse" />
                   <div className="h-32 w-full bg-pm-border/30 rounded-lg animate-pulse" />
                 </div>
               ) : (
-                <div className="w-full p-4 sm:p-6 space-y-4">
+                <div data-testid="pm-loading" className="w-full p-4 sm:p-6 space-y-4">
                   {[1, 2, 3, 4].map((i) => (
                     <div key={i} className="h-14 w-full bg-pm-border/30 rounded-lg animate-pulse" />
                   ))}

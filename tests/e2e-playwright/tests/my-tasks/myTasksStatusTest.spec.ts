@@ -4,9 +4,11 @@ import { ProjectPage } from '../../pages/project';
 import { TaskListPage } from '../../pages/taskList';
 import { TaskPage } from '../../pages/task';
 import { MyTasksPage } from '../../pages/myTasks';
+import { TestIds } from '../../pages/selectors';
 import { ProjectData, TaskListData, TaskData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForIdle } from '../../utils/waits';
 
 // My Tasks status tabs: an incomplete assigned task shows under Current Tasks,
 // a completed one under Completed — the status filter was untested.
@@ -58,16 +60,18 @@ test.describe('My Tasks — status tabs', () => {
   test('MTS0001 : Current Tasks shows the incomplete task only', async () => {
     const my = new MyTasksPage(page);
     await my.open();
-    await page.locator('button:has-text("Current Tasks")').first().click();
-    await page.waitForTimeout(1500);
-    await expect(page.locator(`text=${openTask.title}`).first()).toBeVisible();
-    await expect(page.locator(`text=${doneTask.title}`)).toHaveCount(0);
+    await page.getByTestId(TestIds.myTasksTab('current')).click();
+    // The positive check waits for the tab's list; the absence check follows.
+    await my.assertTaskRowVisible(openTask.title);
+    await waitForIdle(page);
+    await expect(my.taskRows(doneTask.title)).toHaveCount(0);
   });
 
   test('MTS0002 : Completed shows the completed task only', async () => {
-    await page.locator('button:has-text("Completed")').first().click();
-    await page.waitForTimeout(1500);
-    await expect(page.locator(`text=${doneTask.title}`).first()).toBeVisible();
-    await expect(page.locator(`text=${openTask.title}`)).toHaveCount(0);
+    const my = new MyTasksPage(page);
+    await page.getByTestId(TestIds.myTasksTab('complete')).click();
+    await my.assertTaskRowVisible(doneTask.title);
+    await waitForIdle(page);
+    await expect(my.taskRows(openTask.title)).toHaveCount(0);
   });
 });

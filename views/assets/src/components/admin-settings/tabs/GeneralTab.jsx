@@ -151,6 +151,7 @@ const GeneralTab = () => {
                 )}
               </div>
               <Input
+                data-testid={`pm-settings-${field.key.replace(/_/g, '-')}`}
                 id={field.key}
                 type="number"
                 min={field.min}
@@ -177,7 +178,7 @@ const GeneralTab = () => {
               </Label>
               <p className="text-sm text-pm-text-muted mt-0.5">{__('Enable start date field for tasks', 'wedevs-project-manager')}</p>
             </div>
-            <Switch aria-label={__('Enable start date field for tasks', 'wedevs-project-manager')} checked={taskStartField} onCheckedChange={(v) => { setTaskStartField(v); setIsDirty(true) }} />
+            <Switch data-testid="pm-settings-task-start-field" aria-label={__('Enable start date field for tasks', 'wedevs-project-manager')} checked={taskStartField} onCheckedChange={(v) => { setTaskStartField(v); setIsDirty(true) }} />
           </div>
 
           <div className="border-t border-pm-border" />
@@ -189,7 +190,7 @@ const GeneralTab = () => {
               </Label>
               <p className="text-sm text-pm-text-muted mt-0.5">{__('Send daily digest emails to team members', 'wedevs-project-manager')}</p>
             </div>
-            <Switch aria-label={__('Send daily digest emails to team members', 'wedevs-project-manager')} checked={dailyDigest} onCheckedChange={(v) => { setDailyDigest(v); setIsDirty(true) }} />
+            <Switch data-testid="pm-settings-daily-digest" aria-label={__('Send daily digest emails to team members', 'wedevs-project-manager')} checked={dailyDigest} onCheckedChange={(v) => { setDailyDigest(v); setIsDirty(true) }} />
           </div>
 
           <div className="border-t border-pm-border" />
@@ -221,7 +222,7 @@ const GeneralTab = () => {
       )}
 
       <div className="flex items-center gap-3 mt-5">
-        <Button className="h-11 px-5" type="submit" disabled={!isDirty || generalSaving}>
+        <Button data-testid="pm-settings-save" className="h-11 px-5" type="submit" disabled={!isDirty || generalSaving}>
           {generalSaving
             ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</>
             : __('Save Changes', 'wedevs-project-manager')}

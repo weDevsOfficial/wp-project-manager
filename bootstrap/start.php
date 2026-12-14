@@ -21,6 +21,7 @@ wedevs_pm_view();
 wedevs_pm_load_routes();
 wedevs_pm_register_routes();
 wedevs_pm_clean_svg();
+add_action( 'init', [ 'WeDevs\PM\Core\File_System\File_System', 'make_uploads_private' ] );
 
 ( new \WeDevs\PM\Google_Workspace\Loader() )->boot();
 new WeDevs\PM\Kanban\Kanban();
