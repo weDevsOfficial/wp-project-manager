@@ -527,6 +527,9 @@ export default function DiscussionsPage() {
                   )
                 )
               }
+              onDeleted={(id) =>
+                setDiscussions((prev) => prev.filter((d) => String(d.id) !== String(id)))
+              }
             />
           ) : (
             <EmptyState
