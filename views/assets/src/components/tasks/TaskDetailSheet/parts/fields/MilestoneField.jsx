@@ -1,5 +1,5 @@
 import { __ } from '@wordpress/i18n';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useToast } from '@hooks/useToast';
 import { useAppDispatch } from '@store/index';
 import { markTaskModified } from '@store/tasksSlice';
@@ -18,6 +18,8 @@ export default function MilestoneField({ task, projectId, api, canEdit = true, c
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [newDate, setNewDate] = useState('');
+  // Bumped on every pick, so a fetch sent before it cannot undo the pick.
+  const pickCount = useRef(0);
 
   const taskId = task?.id;
   const taskListId = task?.task_list_id || task?.task_lists?.data?.[0]?.id;
@@ -26,10 +28,12 @@ export default function MilestoneField({ task, projectId, api, canEdit = true, c
     if (loaded || !projectId || !taskId) return;
     setLoaded(true);
     setLoading(true);
+    const picksAtFetch = pickCount.current;
     api.get(`projects/${projectId}/milestones`, { with: 'task_lists,tasks', per_page: 50 })
       .then(res => {
         const items = res?.data ?? [];
         setMilestones(items);
+        if (picksAtFetch !== pickCount.current) return;
         // Check by direct task attachment first, fallback to task_list relationship
         const match = items.find(m => {
           const directTask = (m?.tasks?.data ?? []).some(t => t.id === taskId);
@@ -56,6 +60,7 @@ export default function MilestoneField({ task, projectId, api, canEdit = true, c
     if (!canEdit || saving || !taskId || !projectId) return;
 
     if (milestone?.id === currentMilestone?.id) return;
+    pickCount.current += 1;
 
     // Optimistic update — reflect immediately like sprint does
     const previous = currentMilestone;
