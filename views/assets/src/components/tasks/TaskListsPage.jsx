@@ -215,7 +215,7 @@ export default function TaskListsPage() {
       title={__("No task lists yet", 'wedevs-project-manager')}
       description={__("Create your first task list to start organizing work.", 'wedevs-project-manager')}
       action={canCreateList ? (
-        <Button size="sm" className="h-11 px-5 text-sm" onClick={() => setShowNewList(true)}>
+        <Button data-testid="pm-tasklist-empty-new" size="sm" className="h-11 px-5 text-sm" onClick={() => setShowNewList(true)}>
           <Plus className="h-5 w-5 mr-2" />
           {__("New Task List", 'wedevs-project-manager')}
         </Button>
@@ -299,6 +299,7 @@ export default function TaskListsPage() {
           {/* New list button */}
           {canCreateList && (
             <Button
+              data-testid="pm-tasklist-new"
               size="sm"
               className="text-sm gap-1.5 h-11 px-5"
               onClick={() => setShowNewList((v) => !v)}
@@ -313,10 +314,12 @@ export default function TaskListsPage() {
       {/* New list form */}
       {showNewList && canCreateList && (
         <form
+          data-testid="pm-tasklist-form"
           onSubmit={handleCreateList}
           className="rounded-lg border bg-card p-4 space-y-3"
         >
           <Input
+            data-testid="pm-tasklist-form-title"
             autoFocus
             value={newListTitle}
             onChange={(e) => setNewListTitle(e.target.value)}
@@ -332,6 +335,7 @@ export default function TaskListsPage() {
             }}
           />
           <RichTextEditor
+            data-testid="pm-tasklist-form-description"
             content={newListDesc}
             onChange={setNewListDesc}
             placeholder={__("Task list details", 'wedevs-project-manager')}
@@ -340,6 +344,7 @@ export default function TaskListsPage() {
           {userCan('view_private_list') && (
             <div className="flex items-center gap-2">
               <Checkbox
+                data-testid="pm-tasklist-form-private"
                 id="new-list-private"
                 checked={newListPrivate}
                 onCheckedChange={(v) => setNewListPrivate(!!v)}
@@ -369,6 +374,7 @@ export default function TaskListsPage() {
               {__("Cancel", 'wedevs-project-manager')}
             </Button>
             <Button className="h-11 px-5 text-sm"
+              data-testid="pm-tasklist-form-submit"
               type="submit"
               size="sm"
               disabled={!newListTitle.trim() || creatingList}

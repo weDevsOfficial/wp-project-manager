@@ -2,9 +2,11 @@ import { Browser, BrowserContext, Page, test, chromium, expect } from '@playwrig
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { ProjectPage } from '../../pages/project';
 import { MilestonePage } from '../../pages/milestone';
+import { TestIds } from '../../pages/selectors';
 import { ProjectData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForApi, waitForPmSpa } from '../../utils/waits';
 
 // Milestone privacy toggle (Pro, gated by `view_private_milestone`) via the card
 // menu. Guards the isPrivate() display fix (server stores string '1').
@@ -42,13 +44,13 @@ async function milestonePrivacy(title: string): Promise<number | null> {
 }
 
 async function toggleMenu(label: string) {
-  await page.locator(`div:has(h4:has-text("${msTitle}")) button[aria-label="More actions"]`).first().click();
-  const item = page.locator(`[data-radix-menu-content] [role="menuitem"]:has-text("${label}")`);
+  await new MilestonePage(page).card(msTitle).getByTestId(TestIds.milestoneActions).click();
+  const item = page.getByTestId(TestIds.milestoneMenuPrivacy);
+  await expect(item).toHaveText(label);
   await Promise.all([
-    page.waitForResponse((r) => r.url().includes('/milestones/') && r.request().method() === 'POST'),
-    item.first().click(),
+    waitForApi(page, (r) => r.url().includes('/milestones/') && r.request().method() === 'POST'),
+    item.click(),
   ]);
-  await page.waitForTimeout(500);
 }
 
 test.beforeAll(async () => {
@@ -83,8 +85,8 @@ test.describe('Milestone privacy toggle (Pro)', () => {
   test('MPT0002 : Private state persists after reload', async () => {
     test.skip(!isPro, 'Privacy is a Pro feature');
     await page.reload();
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-    await page.locator(`h4:has-text("${msTitle}")`).first().waitFor({ timeout: 20000 });
+    await waitForPmSpa(page);
+    await page.getByTestId(TestIds.milestoneTitle).filter({ hasText: msTitle }).first().waitFor();
     expect(await milestonePrivacy(msTitle)).toBe(1);
   });
 

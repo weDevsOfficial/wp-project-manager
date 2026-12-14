@@ -251,6 +251,7 @@ const AiCreateDialog = ({ open, onOpenChange }) => {
   return (
     <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
+        data-testid="pm-ai-dialog"
         side="right"
         className={cn(
           'flex flex-col gap-0 p-0 transition-all duration-300',

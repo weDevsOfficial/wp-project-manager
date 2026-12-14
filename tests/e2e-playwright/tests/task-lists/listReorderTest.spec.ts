@@ -4,6 +4,7 @@ import { ProjectPage } from '../../pages/project';
 import { ProjectData, TaskListData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForPmSpa } from '../../utils/waits';
 
 // Task-list reorder. The drag-reorder UX (dnd-kit) is backed by
 // `POST projects/{id}/lists/sorting` with `{ orders: [{id},...] }` in the desired
@@ -96,7 +97,7 @@ test.describe('Task list — reorder (lists/sorting)', () => {
 
   test('LRO0004 : Order survives a reload', async () => {
     await page.reload();
-    await page.waitForTimeout(1500);
+    await waitForPmSpa(page);
     const order = await myOrder(page);
     expect(order, `after reload: ${order}`).toEqual([idA, idB, idC]);
   });

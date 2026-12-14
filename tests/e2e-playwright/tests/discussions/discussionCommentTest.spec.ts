@@ -5,6 +5,7 @@ import { DiscussionPage } from '../../pages/discussion';
 import { ProjectData, DiscussionData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { TestIds } from '../../pages/selectors';
 
 let browser: Browser;
 let context: BrowserContext;
@@ -33,7 +34,7 @@ test.describe('Discussions & Comments', () => {
   configureSpecFailFast();
 
   test('DC0001 : Open Discussions tab', async () => {
-    await page.locator('a:has-text("Discussions"), button:has-text("Discussions")').first().click();
+    await page.getByTestId(TestIds.projectNav('discussions')).click();
   });
 
   test('DC0002 : Create discussion', async () => {

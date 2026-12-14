@@ -33,6 +33,7 @@ export default function MilestoneForm({ milestone, onSubmit, onCancel }) {
       <div className="space-y-1.5">
         <Label>{__("Title", 'wedevs-project-manager')}</Label>
         <Input
+          data-testid="pm-milestone-form-title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           placeholder={__("Milestone title", 'wedevs-project-manager')}
@@ -42,6 +43,7 @@ export default function MilestoneForm({ milestone, onSubmit, onCancel }) {
       <div className="space-y-1.5">
         <Label>{__("Description", 'wedevs-project-manager')}</Label>
         <RichTextEditor
+          data-testid="pm-milestone-form-description"
           content={description}
           onChange={setDescription}
           placeholder={__("Description...", 'wedevs-project-manager')}
@@ -60,7 +62,7 @@ export default function MilestoneForm({ milestone, onSubmit, onCancel }) {
         <Button type="button" variant="outline" className="h-11 px-5" onClick={onCancel}>
           {__("Cancel", 'wedevs-project-manager')}
         </Button>
-        <Button type="submit" className="h-11 px-5" disabled={!title.trim()}>
+        <Button data-testid="pm-milestone-form-submit" type="submit" className="h-11 px-5" disabled={!title.trim()}>
           {milestone ? __("Update", 'wedevs-project-manager') : __("Create Milestone", 'wedevs-project-manager')}
         </Button>
       </DialogFooter>

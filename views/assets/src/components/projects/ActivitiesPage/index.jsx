@@ -108,14 +108,14 @@ export default function ActivitiesPage() {
     <div className="w-full p-4 sm:p-6 space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-pm-text">{__('Activities', 'wedevs-project-manager')}</h1>
+          <h1 data-testid="pm-activities-heading" className="text-xl font-bold text-pm-text">{__('Activities', 'wedevs-project-manager')}</h1>
           <p className="text-sm text-pm-text-muted">{__('All changes and updates in this project', 'wedevs-project-manager')}</p>
         </div>
         {!isPro && <ProBadge label={__('Pro Required', 'wedevs-project-manager')} />}
       </div>
 
       {!isPro ? (
-        <div className="group relative rounded-xl border bg-card overflow-hidden">
+        <div data-testid="pm-activities-upsell" className="group relative rounded-xl border bg-card overflow-hidden">
           <div className="p-6 space-y-5">
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
               {[
@@ -196,7 +196,7 @@ export default function ActivitiesPage() {
               <div className="inline-flex items-center justify-center h-14 w-14 rounded-2xl bg-pm-accent/10 mb-4">
                 <Activity className="h-7 w-7 text-pm-accent" />
               </div>
-              <h3 className="text-lg font-bold text-pm-text-primary mb-1">
+              <h3 data-testid="pm-activities-upsell-heading" className="text-lg font-bold text-pm-text-primary mb-1">
                 {__('Project Activities', 'wedevs-project-manager')}
               </h3>
               <p className="text-sm text-pm-text-muted mb-4 max-w-[250px]">
@@ -234,6 +234,7 @@ export default function ActivitiesPage() {
         />
       ) : activities.length === 0 ? (
         <EmptyState
+          data-testid="pm-activities-empty"
           bordered
           icon={Activity}
           title={__('No activities yet', 'wedevs-project-manager')}
@@ -248,7 +249,7 @@ export default function ActivitiesPage() {
               { label: __('Created', 'wedevs-project-manager'), value: stats.creates, icon: PlusCircle, color: 'text-blue-500 bg-blue-50', hint: loadedHint },
               { label: __('Updated', 'wedevs-project-manager'), value: stats.updates, icon: RefreshCw,  color: 'text-amber-500 bg-amber-50', hint: loadedHint },
             ].map(stat => (
-              <div key={stat.label} className="rounded-xl border bg-card p-4 flex items-center gap-3">
+              <div key={stat.label} data-testid="pm-activities-stat" className="rounded-xl border bg-card p-4 flex items-center gap-3">
                 <div className={`p-2 rounded-lg ${stat.color.split(' ')[1]}`}>
                   <stat.icon className={`h-5 w-5 ${stat.color.split(' ')[0]}`} />
                 </div>

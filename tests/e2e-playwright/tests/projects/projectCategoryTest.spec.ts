@@ -2,10 +2,11 @@ import { Browser, BrowserContext, Page, test, chromium, expect } from '@playwrig
 import { faker } from '@faker-js/faker';
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { ProjectPage } from '../../pages/project';
-import { Selectors } from '../../pages/selectors';
+import { Selectors, TestIds } from '../../pages/selectors';
 import { Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForApi } from '../../utils/waits';
 
 // Assigning a category to a project from the create sheet — CC covers category
 // CRUD and PJ covers project CRUD, but nothing asserted a project actually
@@ -65,10 +66,9 @@ test.describe('Project — category assignment', () => {
     await page.locator(Selectors.project.titleInput).first().fill(project);
     // Category is a shadcn Select — open it and pick the seeded option.
     await page.locator(Selectors.project.categoryTrigger).first().click();
-    await page.waitForTimeout(300);
-    await page.locator(Selectors.project.categoryOption(category)).first().click();
+    await page.getByTestId(TestIds.projectSheetCategoryOption).filter({ hasText: category }).first().click();
     const [res] = await Promise.all([
-      page.waitForResponse(
+      waitForApi(page,
         (r) => /\/pm\/v2\/projects(\?|$)/.test(r.url()) && r.request().method() === 'POST',
       ),
       page.locator(Selectors.project.createSubmit).first().click(),
@@ -77,7 +77,6 @@ test.describe('Project — category assignment', () => {
     const body = await res.json();
     createdId = body?.data?.id ?? 0;
     expect(createdId, 'created project id from response').toBeGreaterThan(0);
-    await page.waitForTimeout(500);
   });
 
   test('PCG0002 : The project carries the assigned category server-side', async () => {

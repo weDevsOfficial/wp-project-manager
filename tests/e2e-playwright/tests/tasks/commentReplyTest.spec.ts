@@ -4,6 +4,8 @@ import { CommentReplyPage } from '../../pages/commentReply';
 import { ProjectData, TaskListData, TaskData, Users, Urls, AdminPaths } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { TestIds } from '../../pages/selectors';
+import { API_TIMEOUT } from '../../utils/waits';
 
 // Comment replies on the task sheet: one level deep. A reply to a reply joins
 // the top comment's thread, the server rejects parents/items from another
@@ -86,7 +88,7 @@ test.beforeAll(async () => {
   );
 
   await page.goto(`${Urls.baseUrl}${AdminPaths.pm}#/projects/${projectId}/task-lists/tasks/${taskId}`);
-  await page.locator('[role="dialog"] .group\\/comment', { hasText: parent }).first().waitFor({ timeout: 30000 });
+  await page.getByTestId(TestIds.taskSheet).getByTestId(TestIds.comment).filter({ hasText: parent }).first().waitFor({ timeout: API_TIMEOUT });
 });
 
 test.afterAll(async () => {
@@ -110,7 +112,7 @@ test.describe('Task comment replies (one level)', () => {
     reply1Id = Number(body?.data?.id);
 
     await expect(r.replies(parent)).toHaveCount(1);
-    await expect(r.thread(parent).locator('[data-testid="pm-reply-count"]')).toHaveText(/1 reply/);
+    await expect(r.thread(parent).getByTestId(TestIds.replyCount)).toHaveText(/1 reply/);
   });
 
   test('CR0002 : Replying to a reply stays in the same thread', async () => {
@@ -123,7 +125,7 @@ test.describe('Task comment replies (one level)', () => {
     expect(Number(body?.data?.commentable_id), 'attached to the top comment, not the reply').toBe(parentId);
 
     await expect(r.replies(parent)).toHaveCount(2);
-    await expect(r.thread(parent).locator('[data-testid="pm-reply-count"]')).toHaveText(/2 replies/);
+    await expect(r.thread(parent).getByTestId(TestIds.replyCount)).toHaveText(/2 replies/);
   });
 
   test('CR0003 : Replies load nested and in order after a reload', async () => {
@@ -189,7 +191,7 @@ test.describe('Task comment replies (one level)', () => {
 
     await r.clickDeleteParent(parent);
     await r.confirmDialog();
-    await expect(page.locator('[role="dialog"] .group\\/comment', { hasText: parent })).toHaveCount(0);
+    await expect(page.getByTestId(TestIds.taskSheet).getByTestId(TestIds.comment).filter({ hasText: parent })).toHaveCount(0);
 
     const comments = await taskComments();
     expect(comments.find((c) => c.id === parentId)).toBeUndefined();

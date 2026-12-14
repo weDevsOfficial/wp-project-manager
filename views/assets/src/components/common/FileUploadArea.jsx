@@ -42,7 +42,7 @@ export default function FileUploadArea({ files = [], onFilesChange, compact = fa
     return (
       <div className="flex items-center gap-2 flex-wrap">
         {files.map((f, i) => (
-          <span key={i} className="inline-flex items-center gap-1.5 text-sm bg-muted/50 px-2 py-1 rounded-md border border-border/50">
+          <span key={i} data-testid="pm-file-upload-item" className="inline-flex items-center gap-1.5 text-sm bg-muted/50 px-2 py-1 rounded-md border border-border/50">
             <FileThumbnail file={f} />
             <span className="truncate max-w-[120px]">{f.name}</span>
             <span className="text-[11px] text-pm-text-muted tabular-nums">{formatFileSize(f.size)}</span>
@@ -59,7 +59,7 @@ export default function FileUploadArea({ files = [], onFilesChange, compact = fa
           <Paperclip className="h-3.5 w-3.5" />
           {files.length > 0 ? __('More', 'wedevs-project-manager') : __('Attach', 'wedevs-project-manager')}
         </button>
-        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleSelect} />
+        <input ref={inputRef} type="file" multiple className="hidden" onChange={handleSelect} data-testid="pm-file-upload-input" />
       </div>
     )
   }
@@ -75,13 +75,13 @@ export default function FileUploadArea({ files = [], onFilesChange, compact = fa
         <p className="text-sm text-pm-text-muted">{__('Click to attach files', 'wedevs-project-manager')}</p>
         <p className="text-[13px] text-muted-foreground/70 mt-0.5">{__('or drag and drop', 'wedevs-project-manager')}</p>
       </div>
-      <input ref={inputRef} type="file" multiple className="hidden" onChange={handleSelect} />
+      <input ref={inputRef} type="file" multiple className="hidden" onChange={handleSelect} data-testid="pm-file-upload-input" />
 
       {/* File list */}
       {files.length > 0 && (
         <div className="space-y-1.5">
           {files.map((f, i) => (
-            <div key={i} className="flex items-center gap-2 bg-muted/30 rounded-md px-3 py-1.5 min-w-0">
+            <div key={i} data-testid="pm-file-upload-item" className="flex items-center gap-2 bg-muted/30 rounded-md px-3 py-1.5 min-w-0">
               <FileThumbnail file={f} />
               <span className="text-sm text-pm-text-primary flex-1 min-w-0 truncate">{f.name}</span>
               <span className="text-[13px] text-pm-text-muted tabular-nums shrink-0">{formatFileSize(f.size)}</span>

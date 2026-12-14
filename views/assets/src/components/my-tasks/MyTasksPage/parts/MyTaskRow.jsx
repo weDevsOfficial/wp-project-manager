@@ -54,7 +54,7 @@ export default function MyTaskRow({ task, projectTitle, onToggle, onOpen }) {
       : __("Low", 'wedevs-project-manager');
 
   return (
-    <div className={cn("grid items-center gap-2 px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors group", MYTASK_GRID)}>
+    <div data-testid="pm-my-task-row" className={cn("grid items-center gap-2 px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors group", MYTASK_GRID)}>
       {/* Task */}
       <div className="flex items-center gap-2 min-w-0">
         <button
@@ -75,6 +75,7 @@ export default function MyTaskRow({ task, projectTitle, onToggle, onOpen }) {
             "min-w-0 text-left text-sm truncate hover:text-pm-accent transition-colors",
             complete ? "line-through text-pm-text-muted" : "text-pm-text-primary",
           )}
+          data-testid="pm-my-task-title"
           onClick={() => onOpen && onOpen(task)}
           title={task.title}
         >

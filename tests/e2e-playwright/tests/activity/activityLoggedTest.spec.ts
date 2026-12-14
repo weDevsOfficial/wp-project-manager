@@ -33,9 +33,9 @@ test.beforeAll(async () => {
   const tl = new TaskListPage(page);
   await tl.createList(list.title, list.description);
   const tk = new TaskPage(page);
+  // Activity rows are written synchronously in the controllers, so they exist
+  // once the create responses (awaited inside quickAdd/createList) are back.
   await tk.quickAdd(task.title);
-  // Activity rows are written synchronously in the controllers; small settle.
-  await page.waitForTimeout(1500);
 });
 
 test.afterAll(async () => {

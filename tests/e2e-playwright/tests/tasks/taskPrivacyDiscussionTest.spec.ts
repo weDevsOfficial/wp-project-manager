@@ -7,6 +7,8 @@ import { DiscussionPage } from '../../pages/discussion';
 import { ProjectData, TaskListData, TaskData, DiscussionData, Users, AdminPaths, Urls } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForPmSpa } from '../../utils/waits';
+import { TestIds } from '../../pages/selectors';
 
 // Task privacy toggle + discussion delete — both were untested (audit gaps).
 let browser: Browser;
@@ -33,8 +35,8 @@ test.beforeAll(async () => {
   await new TaskListPage(page).createList(list.title, list.description);
   await new TaskPage(page).quickAdd(task.title);
   // Create a discussion (lands on its detail page).
-  await page.locator('a:has-text("Discussions"), button:has-text("Discussions")').first().click();
-  await page.waitForTimeout(800);
+  await page.getByTestId(TestIds.projectNav('discussions')).click();
+  await page.getByTestId(TestIds.discussionNew).waitFor();
   await new DiscussionPage(page).create(disc.title, disc.body);
 });
 
@@ -51,8 +53,7 @@ test.describe('Task privacy + Discussion delete', () => {
     test.skip(!isPro, 'Task privacy is a Pro feature');
     const tk = new TaskPage(page);
     await page.goto(`${Urls.baseUrl}${AdminPaths.pm}#/projects/${projectId}/task-lists`);
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-    await page.waitForTimeout(1000);
+    await waitForPmSpa(page);
     await tk.openTask(task.title);
     await tk.makePrivate();
     await tk.assertPrivate();
@@ -61,12 +62,11 @@ test.describe('Task privacy + Discussion delete', () => {
   test('TPD0002 : Delete a discussion', async () => {
     const d = new DiscussionPage(page);
     await page.goto(`${Urls.baseUrl}${AdminPaths.pm}#/projects/${projectId}/discussions`);
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-    await page.waitForTimeout(1200);
+    await waitForPmSpa(page);
     await d.open(disc.title);
     await d.remove();
     await page.goto(`${Urls.baseUrl}${AdminPaths.pm}#/projects/${projectId}/discussions`);
-    await page.waitForTimeout(1200);
+    await waitForPmSpa(page);
     await d.assertNotVisible(disc.title);
   });
 });

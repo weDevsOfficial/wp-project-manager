@@ -353,7 +353,7 @@ export default function ProjectOverview() {
   ];
 
   return (
-    <div className="w-full p-4 sm:p-6 space-y-6">
+    <div className="w-full p-4 sm:p-6 space-y-6" data-testid="pm-overview">
       {/* Header row */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2 min-w-0">
@@ -397,7 +397,7 @@ export default function ProjectOverview() {
             </div>
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
-                <h2 className="text-lg font-bold text-pm-text-primary truncate">{project.title}</h2>
+                <h2 data-testid="pm-overview-title" className="text-lg font-bold text-pm-text-primary truncate">{project.title}</h2>
                 <span className={cn("inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-[12px] font-medium", pill.cls)}>
                   <CheckCircle className="h-4 w-4" />{pill.label}
                 </span>
@@ -420,7 +420,7 @@ export default function ProjectOverview() {
                         </span>
                       )}
                     </span>
-                    <span>{sprintf(/* translators: %d is the number of project members. */ _n('%d member', '%d members', assignees.length, 'wedevs-project-manager'), assignees.length)}</span>
+                    <span data-testid="pm-overview-members">{sprintf(/* translators: %d is the number of project members. */ _n('%d member', '%d members', assignees.length, 'wedevs-project-manager'), assignees.length)}</span>
                   </span>
                 )}
           {canManageMembers && (
@@ -529,7 +529,7 @@ export default function ProjectOverview() {
 
             <div className="w-full">
               <div className="flex items-center justify-between mb-1.5">
-                <span className="text-[13px] text-pm-text-muted">
+                <span data-testid="pm-overview-progress" className="text-[13px] text-pm-text-muted">
                   {sprintf(/* translators: %1$d is the number of completed tasks, %2$d is the total. */ __('Project progress · %1$d of %2$d tasks done', 'wedevs-project-manager'), completeTasks, totalTasks)}
                 </span>
                 <span className="text-sm font-semibold text-pm-text-primary">{progress}%</span>
@@ -570,7 +570,7 @@ export default function ProjectOverview() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
         {/* Progress Over Time */}
         <div className="rounded-xl border bg-card p-5">
-          <h3 className="text-sm font-medium text-pm-text-primary mb-4 flex items-center gap-2">
+          <h3 data-testid="pm-overview-progress-chart" className="text-sm font-medium text-pm-text-primary mb-4 flex items-center gap-2">
             <Activity className="h-4 w-4 text-pm-text-muted" />
             {__("Progress Over Time", 'wedevs-project-manager')}
           </h3>

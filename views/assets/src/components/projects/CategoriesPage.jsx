@@ -204,7 +204,7 @@ export default function CategoriesPage() {
           {__("Categories", 'wedevs-project-manager')}
         </h1>
         {canManage && (
-          <Button size="sm" className="gap-1.5 h-11 px-5" onClick={openCreate}>
+          <Button data-testid="pm-category-new" size="sm" className="gap-1.5 h-11 px-5" onClick={openCreate}>
             <Plus className="h-5 w-5" />
             {__("New Category", 'wedevs-project-manager')}
           </Button>
@@ -257,6 +257,7 @@ export default function CategoriesPage() {
           description={__("Create categories to organize your projects.", 'wedevs-project-manager')}
           action={canManage && (
             <Button
+              data-testid="pm-category-empty-new"
               size="sm"
               variant="outline"
               className="gap-1.5 h-11 px-5"
@@ -292,6 +293,7 @@ export default function CategoriesPage() {
           {categories.map((cat) => (
             <div
               key={cat.id}
+              data-testid="pm-category-row"
               className="grid grid-cols-12 gap-4 items-center px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors group"
             >
               <div className="col-span-1">
@@ -303,7 +305,7 @@ export default function CategoriesPage() {
                 />
               </div>
               <div className="col-span-4">
-                <span className="text-sm font-medium text-pm-text-primary">
+                <span data-testid="pm-category-name" className="text-sm font-medium text-pm-text-primary">
                   {cat.title}
                 </span>
               </div>
@@ -315,7 +317,7 @@ export default function CategoriesPage() {
               <div className="col-span-2 flex items-center justify-end">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button aria-label={__('Category actions', 'wedevs-project-manager')}
+                    <Button data-testid="pm-category-actions" aria-label={__('Category actions', 'wedevs-project-manager')}
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted"
@@ -325,6 +327,7 @@ export default function CategoriesPage() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem
+                      data-testid="pm-category-menu-edit"
                       onClick={() => openEdit(cat)}
                       className="gap-2 text-sm"
                     >
@@ -332,6 +335,7 @@ export default function CategoriesPage() {
                       {__("Edit", 'wedevs-project-manager')}
                     </DropdownMenuItem>
                     <DropdownMenuItem
+                      data-testid="pm-category-menu-delete"
                       onClick={() => handleDelete(cat.id)}
                       className="gap-2 text-sm text-destructive focus:text-destructive"
                     >
@@ -359,6 +363,7 @@ export default function CategoriesPage() {
       {/* Create / Edit Sheet */}
       <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
         <SheetContent
+          data-testid="pm-category-sheet"
           side="right"
           className="w-full sm:max-w-[520px] flex flex-col p-0 gap-0"
         >
@@ -376,6 +381,7 @@ export default function CategoriesPage() {
                 {__("Name", 'wedevs-project-manager')} <span className="text-destructive">*</span>
               </Label>
               <Input
+                data-testid="pm-category-sheet-name"
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
                 placeholder={__("Category name", 'wedevs-project-manager')}
@@ -401,7 +407,7 @@ export default function CategoriesPage() {
             <Button variant="outline" className="h-11 px-5" onClick={() => setSheetOpen(false)}>
               {__("Cancel", 'wedevs-project-manager')}
             </Button>
-            <Button className="h-11 px-5" onClick={handleSave} disabled={saving || !formTitle.trim()}>
+            <Button data-testid="pm-category-sheet-submit" className="h-11 px-5" onClick={handleSave} disabled={saving || !formTitle.trim()}>
               {saving && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
               {saving
                 ? __("Saving...", 'wedevs-project-manager')

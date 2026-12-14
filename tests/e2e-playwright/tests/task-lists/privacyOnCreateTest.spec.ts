@@ -4,6 +4,8 @@ import { ProjectPage } from '../../pages/project';
 import { ProjectData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForApi, waitForPmSpa } from '../../utils/waits';
+import { TestIds } from '../../pages/selectors';
 
 // Privacy-on-create parity (a Pro feature the Vue era had and the React migration
 // lost): the create-form "Private" checkbox must actually persist. Both task and
@@ -69,15 +71,14 @@ test.describe('Privacy on create (Pro) — task list + task', () => {
     test.skip(!isPro, 'Privacy is a Pro feature');
     // Reload the task-lists view so the create form is fresh.
     await page.reload();
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-    await page.getByRole('button', { name: /New (Task )?List/i }).first().click();
-    await page.getByPlaceholder(/Task list name/i).first().fill(privateListTitle);
-    await page.locator('#new-list-private').first().check();
+    await waitForPmSpa(page);
+    await page.getByTestId(TestIds.taskListNew).click();
+    await page.getByTestId(TestIds.taskListFormTitle).fill(privateListTitle);
+    await page.getByTestId(TestIds.taskListFormPrivate).check();
     await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/task-lists/privacy/') && r.request().method() === 'POST'),
-      page.getByRole('button', { name: /^Add List$/i }).first().click(),
+      waitForApi(page, (r) => r.url().includes('/task-lists/privacy/') && r.request().method() === 'POST'),
+      page.getByTestId(TestIds.taskListFormSubmit).click(),
     ]);
-    await page.waitForTimeout(600);
     expect(await listPrivacyByTitle(page, privateListTitle), 'new list meta.privacy').toBe(1);
   });
 
@@ -86,9 +87,9 @@ test.describe('Privacy on create (Pro) — task list + task', () => {
     // Server returns meta.privacy as the string '1'; the lock must still render
     // after a reload (regression: a strict `=== 1` compare hid it).
     await page.reload();
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-    const row = page.locator('div').filter({ hasText: privateListTitle }).first();
-    await expect(row.locator('svg.lucide-lock, [title="Private"]').first()).toBeVisible({ timeout: 15000 });
+    await waitForPmSpa(page);
+    const header = page.getByTestId(TestIds.taskListHeader).filter({ hasText: privateListTitle }).first();
+    await expect(header.getByTestId(TestIds.taskListPrivateIcon)).toBeVisible();
   });
 
   test('PVC0003 : Add a PRIVATE task → privacy persists', async () => {
@@ -101,28 +102,30 @@ test.describe('Privacy on create (Pro) — task list + task', () => {
     expect(firstId, 'inbox list id').toBeGreaterThan(0);
 
     await page.reload();
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-    const addBtn = page.getByRole('button', { name: /Add a task/i }).first();
-    await addBtn.waitFor({ state: 'visible', timeout: 30000 });
+    await waitForPmSpa(page);
+    const addBtn = page.getByTestId(TestIds.taskAddReveal).first();
+    await addBtn.waitFor();
     await addBtn.click();
     // Scope every action to the one open form (that holds the title input) so a
     // second list's form/button can't be targeted by mistake.
-    const form = page.locator('form').filter({ has: page.getByPlaceholder(/Task name/i) }).first();
+    const form = page.getByTestId(TestIds.taskQuickAdd).first();
     await form.waitFor({ state: 'visible' });
-    await form.getByPlaceholder(/Task name/i).fill(privateTaskTitle);
-    await form.getByRole('button', { name: /^More$/i }).click();
-    const cb = form.locator('[id^="new-task-private-"]');
+    await form.getByTestId(TestIds.taskQuickAddInput).fill(privateTaskTitle);
+    await form.getByTestId(TestIds.taskQuickAddMore).click();
+    const cb = form.getByTestId(TestIds.taskQuickAddPrivate);
     await cb.waitFor({ state: 'visible' });
     await cb.check();
+    // The privacy POST is sent after the create resolves; start listening first.
+    const privacyResp = waitForApi(page, (r) => r.url().includes('/tasks/privacy/') && r.request().method() === 'POST');
     const [createResp] = await Promise.all([
-      page.waitForResponse(
+      waitForApi(page,
         (r) => r.url().includes('/tasks') && !r.url().includes('/privacy/') && r.request().method() === 'POST',
       ),
-      form.getByRole('button', { name: /^Add Task$/i }).click(),
+      form.getByTestId(TestIds.taskQuickAddSubmit).click(),
     ]);
     const taskId = (await createResp.json())?.data?.id;
     expect(taskId, 'created task id').toBeTruthy();
-    await page.waitForTimeout(1500); // async privacy POST fires after create resolves
+    expect((await privacyResp).ok()).toBeTruthy();
     const show = await pmApi(page, 'GET', `projects/${projectId}/tasks/${taskId}`);
     expect(Number(show?.data?.meta?.privacy ?? 0), 'new task meta.privacy').toBe(1);
   });
@@ -136,7 +139,7 @@ test.describe('Privacy on create (Pro) — task list + task', () => {
     // Seed Inbox private so the menu offers "Make Public" first.
     await pmApi(page, 'POST', `projects/${projectId}/task-lists/privacy/${inboxId}`, { is_private: 1 });
     await page.reload();
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
+    await waitForPmSpa(page);
 
     const listPrivacy = async (): Promise<number> => {
       const r = await pmApi(page, 'GET', `projects/${projectId}/task-lists?per_page=100`);
@@ -145,22 +148,25 @@ test.describe('Privacy on create (Pro) — task list + task', () => {
     };
     expect(await listPrivacy(), 'private after seed').toBe(1);
 
+    const inboxHeader = page.getByTestId(TestIds.taskListHeader).filter({ hasText: 'Inbox' }).first();
+    const privacyItem = page.getByTestId(TestIds.taskListMenuPrivacy);
+
     // Make Public
-    await page.getByRole('button', { name: 'List options' }).first().click();
+    await inboxHeader.getByTestId(TestIds.taskListOptions).click();
+    await expect(privacyItem).toHaveText(/Make Public/i);
     await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/task-lists/privacy/') && r.request().method() === 'POST'),
-      page.getByRole('menuitem', { name: /Make Public/i }).click(),
+      waitForApi(page, (r) => r.url().includes('/task-lists/privacy/') && r.request().method() === 'POST'),
+      privacyItem.click(),
     ]);
-    await page.waitForTimeout(600);
     expect(await listPrivacy(), 'public after toggle').toBe(0);
 
     // Make Private again
-    await page.getByRole('button', { name: 'List options' }).first().click();
+    await inboxHeader.getByTestId(TestIds.taskListOptions).click();
+    await expect(privacyItem).toHaveText(/Make Private/i);
     await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/task-lists/privacy/') && r.request().method() === 'POST'),
-      page.getByRole('menuitem', { name: /Make Private/i }).click(),
+      waitForApi(page, (r) => r.url().includes('/task-lists/privacy/') && r.request().method() === 'POST'),
+      privacyItem.click(),
     ]);
-    await page.waitForTimeout(600);
     expect(await listPrivacy(), 'private after toggle back').toBe(1);
   });
 });

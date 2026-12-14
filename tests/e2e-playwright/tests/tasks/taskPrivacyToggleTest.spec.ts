@@ -4,6 +4,8 @@ import { ProjectPage } from '../../pages/project';
 import { ProjectData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
+import { waitForApi, waitForPmSpa } from '../../utils/waits';
+import { TestIds } from '../../pages/selectors';
 
 // Task privacy toggle (Pro) via the detail sheet (TaskPrivacyField). Also guards
 // the isPrivate() display fix — the server stores meta.privacy as the STRING '1',
@@ -59,6 +61,16 @@ test.beforeAll(async () => {
   taskId = String((t?.data as { id?: number })?.id ?? '');
 });
 
+// The task's row title opens its detail sheet; the sheet's privacy pill flips
+// its title between "Click to make private" and "Click to make public".
+async function openTaskSheet() {
+  await page.getByTestId(TestIds.taskRow).filter({ hasText: taskTitle }).first().getByTestId(TestIds.taskTitle).click();
+}
+
+function privacyToggle() {
+  return page.getByTestId(TestIds.taskSheet).getByTestId(TestIds.taskSheetPrivacy);
+}
+
 test.afterAll(async () => {
   await context.close();
   await browser.close();
@@ -70,39 +82,38 @@ test.describe('Task privacy toggle (Pro) — detail sheet', () => {
   test('TPT0001 : Open task and make it Private', async () => {
     test.skip(!isPro, 'Privacy is a Pro feature');
     await page.reload();
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-    await page.locator(`text=${taskTitle}`).first().click();
-    const makePrivate = page.locator('[role="dialog"] button[title*="make private" i]').first();
-    await makePrivate.waitFor({ timeout: 20000 });
+    await waitForPmSpa(page);
+    await openTaskSheet();
+    const makePrivate = privacyToggle();
+    await expect(makePrivate).toHaveAttribute('title', /make private/i);
     await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/tasks/privacy/') && r.request().method() === 'POST'),
+      waitForApi(page, (r) => r.url().includes('/tasks/privacy/') && r.request().method() === 'POST'),
       makePrivate.click(),
     ]);
-    await page.waitForTimeout(500);
     expect(await taskPrivacy()).toBe(1);
     // The toggle now offers "make public" (label flipped) — proves isPrivate() read the string '1'.
-    await expect(page.locator('[role="dialog"] button[title*="make public" i]').first()).toBeVisible();
+    await expect(privacyToggle()).toHaveAttribute('title', /make public/i);
   });
 
   test('TPT0002 : Privacy persists after reopening the task', async () => {
     test.skip(!isPro, 'Privacy is a Pro feature');
     await page.keyboard.press('Escape');
     await page.reload();
-    await page.waitForSelector('#wedevs-project-manager', { timeout: 60000 });
-    await page.locator(`text=${taskTitle}`).first().click();
-    await expect(page.locator('[role="dialog"] button[title*="make public" i]').first()).toBeVisible({ timeout: 20000 });
+    await waitForPmSpa(page);
+    await openTaskSheet();
+    await expect(privacyToggle()).toHaveAttribute('title', /make public/i);
     expect(await taskPrivacy()).toBe(1);
   });
 
   test('TPT0003 : Toggle back to Public', async () => {
     test.skip(!isPro, 'Privacy is a Pro feature');
-    const makePublic = page.locator('[role="dialog"] button[title*="make public" i]').first();
+    const makePublic = privacyToggle();
+    await expect(makePublic).toHaveAttribute('title', /make public/i);
     await Promise.all([
-      page.waitForResponse((r) => r.url().includes('/tasks/privacy/') && r.request().method() === 'POST'),
+      waitForApi(page, (r) => r.url().includes('/tasks/privacy/') && r.request().method() === 'POST'),
       makePublic.click(),
     ]);
-    await page.waitForTimeout(500);
     expect(await taskPrivacy()).toBe(0);
-    await expect(page.locator('[role="dialog"] button[title*="make private" i]').first()).toBeVisible();
+    await expect(privacyToggle()).toHaveAttribute('title', /make private/i);
   });
 });

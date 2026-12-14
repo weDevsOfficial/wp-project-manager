@@ -119,6 +119,7 @@ export default function AttributePicker({
         <PopoverTrigger asChild>
           <button
             type="button"
+            data-testid="pm-attribute-picker-trigger"
             disabled={saving}
             className={cn(attributeChipClass(!!selected), triggerClassName)}
           >
@@ -137,7 +138,7 @@ export default function AttributePicker({
         </PopoverTrigger>
         <PopoverContent className={cn(widthClass, 'p-1')} align="start">
           {loading ? (
-            <div className="flex items-center justify-center py-4">
+            <div data-testid="pm-loading" className="flex items-center justify-center py-4">
               <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
             </div>
           ) : (
@@ -161,6 +162,7 @@ export default function AttributePicker({
                   <button
                     key={o.id}
                     type="button"
+                    data-testid="pm-attribute-picker-option"
                     onClick={() => choose(o)}
                     className={cn(
                       'w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left text-foreground hover:bg-muted/50 transition-colors',
