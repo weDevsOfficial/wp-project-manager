@@ -121,9 +121,13 @@ export const toggleProjectStatus = createAsyncThunk(
 
 export const createProject = createAsyncThunk(
   'projects/createProject',
-  async (payload, { rejectWithValue }) => {
+  async (payload, { dispatch, getState, rejectWithValue }) => {
     try {
       const res = await api.post('projects', bpGroupParams(payload))
+      // A list request still in flight was answered before this project existed and
+      // would overwrite the list without it: re-run that query so the fresh one wins.
+      const list = getState().projects
+      if (list.loading) dispatch(fetchProjects(list.projectsRequestArg))
       return res
     } catch (e) {
       return rejectWithValue(e.message ?? 'Failed to create project')
@@ -220,6 +224,7 @@ const initialState = {
   projects:     [],
   loading:      false,
   projectsRequestId: null,
+  projectsRequestArg: undefined,
   currentPage:  1,
   totalPages:   1,
   total:        0,
@@ -306,6 +311,7 @@ const projectsSlice = createSlice({
       state.loading = true
       state.loadFailed = false
       state.projectsRequestId = action.meta.requestId
+      state.projectsRequestArg = action.meta.arg
     })
     builder.addCase(fetchProjects.fulfilled, (state, action) => {
       if (action.meta.requestId !== state.projectsRequestId) return
