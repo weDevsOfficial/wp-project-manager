@@ -28,7 +28,7 @@ use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
 use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Activity\Transformers\Activity_Transformer;
 use WeDevs\PM\Task_List\Controllers\Task_List_Controller as Task_List_Controller;
-use WeDevs\PM\Settings\Controllers\Task_Types_Controller;
+use WeDevs\PM\Settings\DataStore\Task_Type_Store;
 use WeDevs\PM\Settings\Models\Task_Type_Task;
 use WeDevs\PM\task\Helper\Task as Task_Helper;
 use WeDevs\PM\Task\Observers\Task_Observer;
@@ -323,7 +323,7 @@ class Task_Controller {
         }
 
         if ( ! empty( $has_task_type_task ) && empty( intval( $type_id ) ) ) {
-            Task_Types_Controller::destroy_task_type_task_relation_task( $task_id );
+            Task_Type_Store::unlink_tasks( $task_id );
 
             return;
         }
@@ -557,7 +557,7 @@ class Task_Controller {
         }
 
         //remove task type
-        Task_Types_Controller::destroy_task_type_task_relation_task( $task->id );
+        Task_Type_Store::unlink_tasks( $task->id );
 
         $task->comments()->delete();
         $task->assignees()->delete();
@@ -613,7 +613,7 @@ class Task_Controller {
         }
 
         //remove task type
-        Task_Types_Controller::destroy_task_type_task_relation_task( $task->id );
+        Task_Type_Store::unlink_tasks( $task->id );
 
         $task->comments()->delete();
         $task->assignees()->delete();

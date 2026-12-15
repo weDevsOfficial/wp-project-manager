@@ -22,6 +22,7 @@ class Manager {
         \WeDevs\PM\Category\REST\Categories_Controller::class,
         \WeDevs\PM\Role\REST\Roles_Controller::class,
         \WeDevs\PM\User\REST\Users_Controller::class,
+        \WeDevs\PM\Settings\REST\Task_Types_Controller::class,
     ];
 
     /**
