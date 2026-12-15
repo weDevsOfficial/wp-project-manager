@@ -105,7 +105,7 @@ class Settings_Controller extends RestController {
             return true;
         }
 
-        return new WP_Error( 'permission_denied', __( 'Forbidden.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+        return false;
     }
 
     /**
@@ -114,7 +114,11 @@ class Settings_Controller extends RestController {
      * @return true|WP_Error
      */
     public function view_project_permissions_check( $request ) {
-        return $this->can( 'pm_view_project', $this->url_param( $request, 'project_id' ) );
+        if ( current_user_can( 'pm_view_project', $this->url_param( $request, 'project_id' ) ) ) {
+            return true;
+        }
+
+        return new WP_Error( 'pm_settings', __( 'You have no permission.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
     }
 
     /**
@@ -123,7 +127,11 @@ class Settings_Controller extends RestController {
      * @return true|WP_Error
      */
     public function manage_project_permissions_check( $request ) {
-        return $this->can( 'pm_manage_project', $this->url_param( $request, 'project_id' ) );
+        if ( current_user_can( 'pm_manage_project', $this->url_param( $request, 'project_id' ) ) ) {
+            return true;
+        }
+
+        return $this->legacy_permission_error( 'project', __( 'You have no permission.', 'wedevs-project-manager' ) );
     }
 
     /**

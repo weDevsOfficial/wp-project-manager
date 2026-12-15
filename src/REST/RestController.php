@@ -204,39 +204,52 @@ abstract class RestController extends WP_REST_Controller {
     }
 
     /**
+     * A denial in the body the old route table sent when a permission class
+     * returned a WP_Error: { code: "errors", message: [...], ... }. Kept for
+     * API clients (the mobile app) that read it.
+     *
+     * @param string     $code    Inner error code.
+     * @param string     $message Message.
+     * @param array|null $data    Inner error data.
+     *
+     * @return WP_Error
+     */
+    protected function legacy_permission_error( $code, $message, $data = null ) {
+        $error = null === $data ? new WP_Error( $code, $message ) : new WP_Error( $code, $message, $data );
+
+        return ( new WP_Router() )->merge_permission_error( [ $error ] );
+    }
+
+    /**
      * Permission result for a meta capability (Core\Caps) or a primitive one.
      *
      * @param string $cap  Capability.
      * @param mixed  ...$args Object id, project id.
      *
-     * @return true|WP_Error
+     * @return bool
      */
     protected function can( $cap, ...$args ) {
         if ( current_user_can( $cap, ...$args ) ) {
             return true;
         }
 
-        return new WP_Error(
-            'pm_forbidden',
-            __( 'You have no permission.', 'wedevs-project-manager' ),
-            [ 'status' => rest_authorization_required_code() ]
-        );
+        // false gives WordPress's rest_forbidden body, the one these routes always
+        // answered with (the mobile app reads it).
+        return false;
     }
 
     /**
      * Logged-in users only.
      *
-     * @return true|WP_Error
+     * @return bool
      */
     public function logged_in_permission() {
         if ( is_user_logged_in() ) {
             return true;
         }
 
-        return new WP_Error(
-            'pm_forbidden',
-            __( 'You have no permission.', 'wedevs-project-manager' ),
-            [ 'status' => rest_authorization_required_code() ]
-        );
+        // false gives WordPress's rest_forbidden body, the one these routes always
+        // answered with (the mobile app reads it).
+        return false;
     }
 }

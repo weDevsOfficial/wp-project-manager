@@ -97,7 +97,7 @@ class Users_Controller extends RestController {
             return true;
         }
 
-        return new WP_Error( 'rest_forbidden', __( 'You do not have permission to list users.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+        return $this->legacy_permission_error( 'rest_forbidden', __( 'You do not have permission to list users.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
     }
 
     /**
@@ -131,7 +131,7 @@ class Users_Controller extends RestController {
             return true;
         }
 
-        return new WP_Error( 'rest_forbidden', __( 'You do not have permission to create users.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+        return $this->legacy_permission_error( 'rest_forbidden', __( 'You do not have permission to create users.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
     }
 
     /**
@@ -146,7 +146,7 @@ class Users_Controller extends RestController {
             return true;
         }
 
-        return new WP_Error( 'usersmap', __( 'You have no permission to create/update user meta.', 'wedevs-project-manager' ), [ 'status' => rest_authorization_required_code() ] );
+        return false;
     }
 
     /**
@@ -262,7 +262,7 @@ class Users_Controller extends RestController {
      * @return WP_Error
      */
     private function not_logged_in() {
-        return new WP_Error( 'rest_forbidden', __( 'You must be logged in to access this resource.', 'wedevs-project-manager' ), [ 'status' => 401 ] );
+        return $this->legacy_permission_error( 'rest_forbidden', __( 'You must be logged in to access this resource.', 'wedevs-project-manager' ), [ 'status' => 401 ] );
     }
 
     /**
