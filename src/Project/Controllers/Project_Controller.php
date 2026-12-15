@@ -182,7 +182,7 @@ class Project_Controller extends RestController {
 
 		$defaults = null === $defaults ? [ 'creator', 'updater', 'categories', 'assignees', 'meta' ] : $defaults;
 
-		foreach ( self::includes( 'wedevs_pm_project_transformer_default_includes', $defaults, [ 'overview_graph', 'task_lists', 'tasks' ], $scope ) as $include ) {
+		foreach ( self::includes( 'wedevs_pm_project_transformer_default_includes', $defaults, [ 'overview_graph', 'task_lists', 'tasks', 'role_capabilities' ], $scope ) as $include ) {
 			switch ( $include ) {
 				case 'creator':
 				case 'updater':
@@ -222,6 +222,11 @@ class Project_Controller extends RestController {
 
 				case 'overview_graph':
 					$data['overview_graph'] = [ 'data' => self::overview_graph( $item ) ];
+					break;
+
+				// Opt-in: the per-role settings the server checks, so the UI can hide what a role may not do.
+				case 'role_capabilities':
+					$data['role_capabilities'] = wedevs_pm_pro_get_project_capabilities( $item->get_id() );
 					break;
 			}
 		}

@@ -21,7 +21,7 @@ function fetchProject(api, projectId) {
   failed.delete(projectId)
 
   const p = api
-    .get(`projects/${projectId}`, { with: 'assignees,assignees.roles' })
+    .get(`projects/${projectId}`, { with: 'assignees,assignees.roles,role_capabilities' })
     .then((res) => {
       const data = res?.data ?? res
       cache.set(projectId, data)
