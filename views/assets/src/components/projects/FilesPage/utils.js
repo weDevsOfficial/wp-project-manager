@@ -1,5 +1,4 @@
 import { __ } from '@wordpress/i18n';
-import { api } from '@hooks/useApi';
 import { File, Image, FileArchive, FileSpreadsheet, FileText, Presentation, Video } from "lucide-react";
 
 function normalizeFileType(type) {
@@ -107,29 +106,7 @@ export function getAttachedURL(file, projectId) {
   }
 }
 
-// Vue files.vue checkPermissionAndDownload(): ask the backend
-// (projects/X/files/permission_check) before downloading. Mirrors that flow.
-export async function checkPermissionAndDownload(file, projectId, downloadUrl, __) {
-  if (!downloadUrl) return;
-  if (!file?.attachment_id) {
-    window.open(downloadUrl, "_blank");
-    return;
-  }
-  try {
-    await api.get(`projects/${projectId}/files/permission_check`, { attachment_id: file.attachment_id });
-    const a = document.createElement("a");
-    a.href = downloadUrl;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-  } catch (e) {
-    // An HTTP refusal is a denial; no response at all falls back to a plain open.
-    if (e.status) {
-      alert(__ ? __("Permission denied.", 'wedevs-project-manager') : "Permission denied.");
-    } else {
-      window.open(downloadUrl, "_blank");
-    }
-  }
+// file.url is the gated download route: the server checks access and the nonce.
+export function openDownload(downloadUrl) {
+  if (downloadUrl) window.open(downloadUrl, "_blank", "noopener,noreferrer");
 }

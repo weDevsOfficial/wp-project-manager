@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
-import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { useParams } from "react-router-dom";
+import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import BackButton from "@components/common/BackButton";
 import { UserAvatar } from "@components/common/UserAvatar";
 import { useApi } from "@hooks/useApi";
@@ -14,6 +14,7 @@ import { Button } from "@components/ui/button";
 import { Skeleton } from "@components/ui/skeleton";
 import { LoadFailed } from "@components/common/LoadFailed";
 import { EmptyState } from "@components/common/EmptyState";
+import { PaginationNav } from "@components/ui/pagination";
 import { cn } from "@lib/utils";
 import {
   FileText,
@@ -48,8 +49,10 @@ import {
   getFileIconHover,
   getAttachedLabel,
   getAttachedURL,
-  checkPermissionAndDownload,
+  openDownload,
 } from "./utils";
+
+const PER_PAGE = 50;
 
 const FILES_GRID =
   "grid-cols-[minmax(200px,2.2fr)_100px_120px_minmax(140px,1.3fr)_minmax(170px,1.4fr)_120px]";
@@ -59,6 +62,8 @@ const FILES_GRID =
 // folders/docs/links/comments/revisions UI.
 export default function FilesPage() {
   const { projectId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const page = Math.max(1, parseInt(searchParams.get("page")) || 1);
 
   const api = useApi();
   const toast = useToast();
@@ -82,16 +87,46 @@ export default function FilesPage() {
   const [selectedId, setSelectedId] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
-  const [downloadingId, setDownloadingId] = useState(null);
 
-  const fetchFiles = useCallback(() => {
-    setLoading(true);
-    setLoadFailed(false);
-    api.get(`projects/${projectId}/files`, { per_page: 100 })
-      .then((res) => setFiles(res?.data ?? res ?? []))
-      .catch(() => { setFiles([]); setLoadFailed(true); })
-      .finally(() => setLoading(false));
-  }, [api, projectId]);
+  const [pagination, setPagination] = useState(null);
+  const requestRef = useRef(0);
+
+  const goToPage = useCallback((p, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    if (p > 1) next.set("page", String(p));
+    else next.delete("page");
+    setSearchParams(next, { replace });
+  }, [searchParams, setSearchParams]);
+
+  // One page per request. `silent` refetches after an action without
+  // swapping the table for the skeleton.
+  const fetchFiles = useCallback(async (silent = false) => {
+    const request = ++requestRef.current;
+    if (!silent) setLoading(true);
+    try {
+      const res = await api.get(`projects/${projectId}/files`, { per_page: PER_PAGE, page });
+      if (request !== requestRef.current) return;
+      const meta = res?.meta?.pagination ?? null;
+      // A delete that empties the last page, or a stale ?page=, lands past the end.
+      if (meta && page > 1 && page > meta.total_pages) {
+        goToPage(meta.total_pages, true);
+        return;
+      }
+      setFiles(res?.data ?? []);
+      setPagination(meta);
+      setLoadFailed(false);
+      setLoading(false);
+    } catch (err) {
+      if (request !== requestRef.current) return;
+      setLoading(false);
+      if (silent) {
+        toast.error(err?.message || __("Files could not be refreshed", 'wedevs-project-manager'));
+      } else {
+        setFiles([]);
+        setLoadFailed(true);
+      }
+    }
+  }, [api, projectId, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { fetchFiles(); }, [fetchFiles]);
 
@@ -104,14 +139,14 @@ export default function FilesPage() {
     setDeletingId(id);
     try {
       await api.post(`projects/${projectId}/files/${id}/delete`);
-      setFiles((prev) => prev.filter((f) => f.id !== id));
       toast.success(__("File deleted", 'wedevs-project-manager'));
+      fetchFiles(true);
     } catch {
       toast.error(__("Failed to delete", 'wedevs-project-manager'));
     } finally {
       setDeletingId(null);
     }
-  }, [api, projectId, toast, __, deletingId]);
+  }, [api, projectId, toast, __, deletingId, fetchFiles]);
 
   // Derive a flat, sortable/filterable row model from our real file data.
   const rows = useMemo(() => {
@@ -179,15 +214,7 @@ export default function FilesPage() {
     [rows, selectedId],
   );
 
-  const downloadRow = useCallback(async (r) => {
-    if (!r?.url || downloadingId) return;
-    setDownloadingId(r.id);
-    try {
-      await checkPermissionAndDownload(r.raw, projectId, r.url, __);
-    } finally {
-      setDownloadingId(null);
-    }
-  }, [projectId, __, downloadingId]);
+  const downloadRow = (r) => openDownload(r?.url);
 
   const toggleSort = (key) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
@@ -225,7 +252,7 @@ export default function FilesPage() {
           </div>
           {files.length > 0 && (
             <span className="text-sm text-pm-text-muted bg-muted/60 px-2 py-0.5 rounded-md tabular-nums">
-              {files.length}
+              {pagination?.total ?? files.length}
             </span>
           )}
         </div>
@@ -304,7 +331,7 @@ export default function FilesPage() {
       ) : loadFailed ? (
         <LoadFailed
           title={__('Files could not be loaded.', 'wedevs-project-manager')}
-          onRetry={fetchFiles}
+          onRetry={() => fetchFiles()}
         />
       ) : rows.length === 0 ? (
         <EmptyState
@@ -318,7 +345,7 @@ export default function FilesPage() {
       ) : (
         <>
           {/* Recent Files strip */}
-          {recentFiles.length > 0 && (
+          {page === 1 && recentFiles.length > 0 && (
             <div className="space-y-3">
               <h2 className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground/70">
                 {__("Recent Files", 'wedevs-project-manager')}
@@ -442,7 +469,7 @@ export default function FilesPage() {
                           {/* Action */}
                           <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                             {r.url && (
-                              <Button variant="ghost"size="icon"className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__("Download",'wedevs-project-manager')} title={__("Download",'wedevs-project-manager')} onClick={() => downloadRow(r)} busy={downloadingId === r.id}>
+                              <Button variant="ghost"size="icon"className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__("Download",'wedevs-project-manager')} title={__("Download",'wedevs-project-manager')} onClick={() => downloadRow(r)}>
                                 <Download className="h-4 w-4" />
                               </Button>
                             )}
@@ -454,7 +481,7 @@ export default function FilesPage() {
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 {r.url && (
-                                  <DropdownMenuItem onClick={() => downloadRow(r)} disabled={!!downloadingId}>
+                                  <DropdownMenuItem onClick={() => downloadRow(r)}>
                                     <Download className="h-4 w-4 mr-2" />{__("Download", 'wedevs-project-manager')}
                                   </DropdownMenuItem>
                                 )}
@@ -529,7 +556,7 @@ export default function FilesPage() {
                   {/* Actions */}
                   <div className="flex items-center gap-2 pt-1">
                     {selected.url && (
-                      <Button size="sm" className="h-11 flex-1 text-[13px]" onClick={() => downloadRow(selected)} busy={downloadingId === selected.id}>
+                      <Button size="sm" className="h-11 flex-1 text-[13px]" onClick={() => downloadRow(selected)}>
                         <Download className="h-4 w-4 mr-1" />{__("Download", 'wedevs-project-manager')}
                       </Button>
                     )}
@@ -551,6 +578,17 @@ export default function FilesPage() {
             </div>
           </div>
         </>
+      )}
+
+      {/* Outside the table branch: a My Files or search filter can empty this page while others still match. */}
+      {!loading && !loadFailed && pagination?.total_pages > 1 && (
+        <div data-testid="pm-files-pagination">
+          <PaginationNav
+            page={page}
+            totalPages={pagination.total_pages}
+            onPageChange={(p) => goToPage(p)}
+          />
+        </div>
       )}
     </div>
     </>
