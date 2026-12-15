@@ -107,7 +107,7 @@ class User_Response {
 
         cache_users( array_values( $user_ids ) );
 
-        foreach ( (array) $wpdb->get_results( "SELECT ru.user_id, ru.project_id, r.id, r.title, r.description, r.created_at, r.slug FROM {$tb_role_user} ru INNER JOIN {$tb_roles} r ON r.id = ru.role_id WHERE ru.user_id IN (" . implode( ',', $user_ids ) . ') AND ru.project_id IN (' . implode( ',', $project_ids ) . ')' ) as $role ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+        foreach ( (array) $wpdb->get_results( "SELECT ru.user_id, ru.project_id, r.id, r.title, r.description, r.created_at, r.slug FROM {$tb_role_user} ru INNER JOIN {$tb_roles} r ON r.id = ru.role_id WHERE ru.user_id IN (" . implode( ',', $user_ids ) . ') AND ru.project_id IN (' . implode( ',', $project_ids ) . ')' ) as $role ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
             $key = (int) $role->user_id . ':' . (int) $role->project_id;
 
             if ( isset( $pairs[ $key ] ) && ! isset( $roles[ $key ][ $role->id ] ) ) {

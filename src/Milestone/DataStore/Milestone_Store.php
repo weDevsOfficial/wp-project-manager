@@ -133,7 +133,7 @@ class Milestone_Store extends Base_Store {
 
         $meta = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
 
-        foreach ( (array) $wpdb->get_results( "SELECT entity_id, meta_value FROM {$meta} WHERE entity_id IN (" . implode( ',', $milestone_ids ) . ") AND entity_type = 'milestone' AND meta_key = 'achieve_date' ORDER BY id" ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, absint ids.
+        foreach ( (array) $wpdb->get_results( "SELECT entity_id, meta_value FROM {$meta} WHERE entity_id IN (" . implode( ',', $milestone_ids ) . ") AND entity_type = 'milestone' AND meta_key = 'achieve_date' ORDER BY id" ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, absint ids.
             if ( ! array_key_exists( (int) $row->entity_id, $dates ) ) {
                 $dates[ (int) $row->entity_id ] = wedevs_pm_safe_unserialize( $row->meta_value );
             }
@@ -165,7 +165,7 @@ class Milestone_Store extends Base_Store {
             ? esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' ) . ' i ON i.id = b.boardable_id'
             : $wpdb->prepare( esc_sql( Milestone::table() ) . ' i ON i.id = b.boardable_id AND i.type = %s', $type ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table escaped.
         $rows       = $wpdb->get_results( $wpdb->prepare(
-            "SELECT b.board_id, b.boardable_id FROM {$boardables} b INNER JOIN {$join} WHERE b.board_id IN (" . implode( ',', $milestone_ids ) . ") AND b.board_type = 'milestone' AND b.boardable_type = %s ORDER BY b.id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, join prepared, absint ids.
+            "SELECT b.board_id, b.boardable_id FROM {$boardables} b INNER JOIN {$join} WHERE b.board_id IN (" . implode( ',', $milestone_ids ) . ") AND b.board_type = 'milestone' AND b.boardable_type = %s ORDER BY b.id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, join prepared, absint ids.
             $type
         ) );
 
@@ -199,7 +199,7 @@ class Milestone_Store extends Base_Store {
                 return $found;
             }
 
-            $rows = $wpdb->get_results( $wpdb->prepare( "SELECT b.board_id, COUNT(*) AS total, SUM( CASE WHEN t.status = 1 THEN 1 ELSE 0 END ) AS completed FROM {$boardables} b INNER JOIN {$tasks} t ON t.id = b.boardable_id WHERE b.board_id IN (" . implode( ',', array_map( 'absint', $board_ids ) ) . ") AND b.board_type = %s AND b.boardable_type = 'task' AND t.parent_id = 0 GROUP BY b.board_id", $board_type ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+            $rows = $wpdb->get_results( $wpdb->prepare( "SELECT b.board_id, COUNT(*) AS total, SUM( CASE WHEN t.status = 1 THEN 1 ELSE 0 END ) AS completed FROM {$boardables} b INNER JOIN {$tasks} t ON t.id = b.boardable_id WHERE b.board_id IN (" . implode( ',', array_map( 'absint', $board_ids ) ) . ") AND b.board_type = %s AND b.boardable_type = 'task' AND t.parent_id = 0 GROUP BY b.board_id", $board_type ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
 
             foreach ( (array) $rows as $row ) {
                 $found[ (int) $row->board_id ] = [ (int) $row->total, (int) $row->completed ];

@@ -119,7 +119,7 @@ class Task_Store extends Base_Store {
 
         $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, b.id FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list' ORDER BY l.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, b.id FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list' ORDER BY l.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
         $ids        = [];
 
         foreach ( (array) $rows as $row ) {
@@ -287,7 +287,7 @@ class Task_Store extends Base_Store {
         $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
         $users     = [];
         // By assignment row, the order the single-task query reads them in (task_id index).
-        $rows      = $wpdb->get_results( "SELECT a.task_id, u.ID, a.completed_at, a.assigned_at, a.started_at, a.status FROM {$wpdb->users} u INNER JOIN {$assignees} a ON u.ID = a.assigned_to WHERE a.task_id IN (" . implode( ',', $task_ids ) . ') ORDER BY a.id' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+        $rows      = $wpdb->get_results( "SELECT a.task_id, u.ID, a.completed_at, a.assigned_at, a.started_at, a.status FROM {$wpdb->users} u INNER JOIN {$assignees} a ON u.ID = a.assigned_to WHERE a.task_id IN (" . implode( ',', $task_ids ) . ') ORDER BY a.id' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
 
         foreach ( (array) $rows as $row ) {
             $task_id = (int) $row->task_id;
@@ -324,7 +324,7 @@ class Task_Store extends Base_Store {
             FROM {$tb_task_types} as typ
             LEFT JOIN {$tb_task_type_task} as typt ON typ.id = typt.type_id
             LEFT JOIN {$tb_tasks} as tk ON tk.id = typt.task_id
-            WHERE tk.id IN (" . implode( ',', $task_ids ) . ')' // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+            WHERE tk.id IN (" . implode( ',', $task_ids ) . ')' // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
         );
 
         foreach ( (array) $rows as $row ) {

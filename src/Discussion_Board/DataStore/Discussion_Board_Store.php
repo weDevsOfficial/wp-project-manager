@@ -42,7 +42,7 @@ class Discussion_Board_Store extends Base_Store {
         }
 
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $rows       = $wpdb->get_results( "SELECT b.board_id, b.boardable_id FROM {$boardables} b INNER JOIN {$wpdb->users} u ON u.ID = b.boardable_id WHERE b.board_id IN (" . implode( ',', $board_ids ) . ") AND b.board_type = 'discussion_board' AND b.boardable_type = 'user' ORDER BY b.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+        $rows       = $wpdb->get_results( "SELECT b.board_id, b.boardable_id FROM {$boardables} b INNER JOIN {$wpdb->users} u ON u.ID = b.boardable_id WHERE b.board_id IN (" . implode( ',', $board_ids ) . ") AND b.board_type = 'discussion_board' AND b.boardable_type = 'user' ORDER BY b.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
 
         foreach ( (array) $rows as $row ) {
             $ids[ (int) $row->board_id ][] = (int) $row->boardable_id;

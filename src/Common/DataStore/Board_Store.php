@@ -72,7 +72,7 @@ class Board_Store extends Base_Store {
 
         $boards     = esc_sql( Board::table() );
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, COUNT(*) AS total FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.boardable_type = 'task' GROUP BY l.boardable_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, COUNT(*) AS total FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.boardable_type = 'task' GROUP BY l.boardable_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
 
         return array_map( 'intval', array_column( array_map( 'get_object_vars', (array) $rows ), 'total', 'task_id' ) );
     }

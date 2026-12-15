@@ -76,7 +76,7 @@ class File_Store extends Base_Store {
         $meta  = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
 
         return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare(
-            "SELECT DISTINCT m.entity_id FROM {$meta} m INNER JOIN {$files} f ON f.id = m.entity_id WHERE m.project_id IN (" . implode( ',', $project_ids ) . ") AND m.entity_type = 'file' AND m.meta_key = 'private' AND m.meta_value NOT IN ( '0', '', 'false' ) AND ( f.created_by IS NULL OR f.created_by != %d )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+            "SELECT DISTINCT m.entity_id FROM {$meta} m INNER JOIN {$files} f ON f.id = m.entity_id WHERE m.project_id IN (" . implode( ',', $project_ids ) . ") AND m.entity_type = 'file' AND m.meta_key = 'private' AND m.meta_value NOT IN ( '0', '', 'false' ) AND ( f.created_by IS NULL OR f.created_by != %d )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
             get_current_user_id()
         ) ) );
     }
@@ -126,7 +126,7 @@ class File_Store extends Base_Store {
 
         $table = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
 
-        foreach ( (array) $wpdb->get_results( "SELECT * FROM {$table} WHERE id IN (" . implode( ',', $comment_ids ) . ')', ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, absint ids.
+        foreach ( (array) $wpdb->get_results( "SELECT * FROM {$table} WHERE id IN (" . implode( ',', $comment_ids ) . ')', ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, absint ids.
             $rows[ (int) $row['id'] ] = $row;
         }
 

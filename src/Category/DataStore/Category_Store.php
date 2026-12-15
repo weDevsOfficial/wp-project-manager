@@ -75,7 +75,7 @@ class Category_Store extends Base_Store {
 
         $table = esc_sql( Category::table() );
         $pivot = esc_sql( wedevs_pm_tb_prefix() . 'pm_category_project' );
-        $rows  = $wpdb->get_results( "SELECT c.*, cp.project_id AS pm_project_id FROM {$table} c INNER JOIN {$pivot} cp ON cp.category_id = c.id WHERE cp.project_id IN (" . implode( ',', $project_ids ) . ')' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+        $rows  = $wpdb->get_results( "SELECT c.*, cp.project_id AS pm_project_id FROM {$table} c INNER JOIN {$pivot} cp ON cp.category_id = c.id WHERE cp.project_id IN (" . implode( ',', $project_ids ) . ')' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
 
         foreach ( (array) $rows as $row ) {
             $project_id = (int) $row->pm_project_id;

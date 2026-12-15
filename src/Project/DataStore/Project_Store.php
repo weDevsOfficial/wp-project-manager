@@ -118,7 +118,7 @@ class Project_Store extends Base_Store {
         $roles     = $roles ? implode( ',', array_map( 'absint', $roles ) ) : '0';
         $ids       = [];
         // By role row, the order the one-project query reads them in (project_id index).
-        $rows      = $wpdb->get_results( "SELECT {$role_user}.project_id, {$users}.ID FROM {$users} INNER JOIN {$role_user} ON {$users}.ID = {$role_user}.user_id WHERE {$role_user}.project_id IN (" . implode( ',', $project_ids ) . ") AND role_id IN ({$roles}) ORDER BY {$role_user}.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, ints.
+        $rows      = $wpdb->get_results( "SELECT {$role_user}.project_id, {$users}.ID FROM {$users} INNER JOIN {$role_user} ON {$users}.ID = {$role_user}.user_id WHERE {$role_user}.project_id IN (" . implode( ',', $project_ids ) . ") AND role_id IN ({$roles}) ORDER BY {$role_user}.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, ints.
 
         foreach ( (array) $rows as $row ) {
             $ids[ (int) $row->project_id ][] = (int) $row->ID;

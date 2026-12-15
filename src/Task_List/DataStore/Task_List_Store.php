@@ -146,7 +146,7 @@ class Task_List_Store extends Base_Store {
 
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
         $users      = [];
-        $rows       = $wpdb->get_results( "SELECT l.board_id, u.ID FROM {$wpdb->users} u INNER JOIN {$boardables} l ON u.ID = l.boardable_id WHERE l.board_id IN (" . implode( ',', $list_ids ) . ") AND l.board_type = 'task_list' AND l.boardable_type = 'user' ORDER BY l.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+        $rows       = $wpdb->get_results( "SELECT l.board_id, u.ID FROM {$wpdb->users} u INNER JOIN {$boardables} l ON u.ID = l.boardable_id WHERE l.board_id IN (" . implode( ',', $list_ids ) . ") AND l.board_type = 'task_list' AND l.boardable_type = 'user' ORDER BY l.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
 
         foreach ( (array) $rows as $row ) {
             $users[ (int) $row->board_id ][] = (int) $row->ID;
