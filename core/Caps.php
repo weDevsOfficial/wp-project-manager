@@ -39,6 +39,7 @@ class Caps {
         'pm_view_project'       => 'view_project',
         'pm_manage_project'     => 'manage_project',
         'pm_create_task'        => 'create_task',
+        'pm_sort_tasks'         => 'sort_tasks',
         'pm_create_list'        => 'create_list',
         'pm_create_milestone'   => 'create_milestone',
         'pm_create_discussion'  => 'create_discussion',
@@ -126,6 +127,14 @@ class Caps {
 
     private static function create_task( $user_id, $project_id ) {
         return self::can_create( $user_id, $project_id, 'create_task' );
+    }
+
+    /**
+     * Reorder or move tasks in the project's lists: a project manager, or a
+     * member who may create tasks there.
+     */
+    private static function sort_tasks( $user_id, $project_id ) {
+        return self::manage_project( $user_id, $project_id ) || self::create_task( $user_id, $project_id );
     }
 
     private static function create_list( $user_id, $project_id ) {
