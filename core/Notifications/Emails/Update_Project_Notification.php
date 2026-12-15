@@ -52,7 +52,8 @@ class Update_Project_Notification extends Email {
                 continue;
             }
 
-            $users[] = $assignee['email'];
+            // Read from the user: response emails are blanked for non-managers.
+            $users[] = get_the_author_meta( 'user_email', $assignee['id'] );
         }
 
         if ( ! $users ) {

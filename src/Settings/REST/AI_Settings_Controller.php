@@ -15,8 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 /**
- * pm/v2/settings/ai: read by logged-in users (the API key is masked),
- * saved and connection-tested by PM admins.
+ * pm/v2/settings/ai: read, saved and connection-tested by PM admins
+ * (the settings screen is the only reader; the API key is masked).
  */
 class AI_Settings_Controller extends RestController {
 
@@ -32,7 +32,7 @@ class AI_Settings_Controller extends RestController {
             [
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => [ $this, 'get_items' ],
-                'permission_callback' => 'is_user_logged_in',
+                'permission_callback' => [ $this, 'admin_permissions_check' ],
             ],
             [
                 'methods'             => WP_REST_Server::CREATABLE,

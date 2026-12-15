@@ -81,7 +81,7 @@ class User_Response {
             'id'                => (int) $user->ID,
             'username'          => $user->user_login,
             'nicename'          => $user->user_nicename,
-            'email'             => $user->user_email,
+            'email'             => self::visible_email( $user->ID, $user->user_email ),
             'profile_url'       => $user->user_url,
             'display_name'      => $user->display_name ?: $user->user_login ?: $user->user_email,
             'manage_capability' => (int) wedevs_pm_has_manage_capability( $user->ID ),
@@ -91,6 +91,19 @@ class User_Response {
             'bitbucket'         => get_user_meta( $user->ID, 'bitbucket', true ),
             'roles'             => [ 'data' => self::roles( $user->ID, $project_id ) ],
         ];
+    }
+
+    /**
+     * A user's email as the current viewer may see it: their own, or anyone's
+     * for PM managers. Others get '' (the key stays for API clients).
+     *
+     * @param int    $user_id User id.
+     * @param string $email   The user's email.
+     *
+     * @return string
+     */
+    public static function visible_email( $user_id, $email ) {
+        return ( (int) $user_id === get_current_user_id() || wedevs_pm_has_manage_capability() ) ? (string) $email : '';
     }
 
     /**

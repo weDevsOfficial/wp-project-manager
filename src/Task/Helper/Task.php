@@ -3,6 +3,7 @@ namespace WeDevs\PM\Task\Helper;
 
 use WP_REST_Request;
 use WeDevs\PM\User\Helper\Avatar;
+use WeDevs\PM\User\Helper\User_Response;
 use WeDevs\PM\Common\Privacy;
 
 // data: {
@@ -352,7 +353,7 @@ class Task {
 			'id'                => (int) $user->ID,
 			'username'          => $user->user_login,
 			'nicename'          => $user->user_nicename,
-			'email'             => $user->user_email,
+			'email'             => User_Response::visible_email( $user->ID, $user->user_email ),
 			'profile_url'       => $user->user_url,
 			'display_name'      => $user->display_name,
 			'manage_capability' => (int) wedevs_pm_has_manage_capability($user->ID),
@@ -1113,6 +1114,7 @@ class Task {
 			unset( $result->task_id );
 			
 			$result->avatar_url = Avatar::get_url( $result->id );
+			$result->email      = User_Response::visible_email( $result->id, $result->email );
 
 			$users[$task_id][] = $result;
 		}

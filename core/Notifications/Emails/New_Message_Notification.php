@@ -38,7 +38,8 @@ class New_Message_Notification extends Email {
         foreach ($notify_users as $u ) {
             if( $this->is_enable_user_notification( $u ) ){
                 if( $this->is_enable_user_notification_for_notification_type( $u, '_cpm_email_notification_new_message' ) ){
-                    $users[] = $project_users[$u]->email;
+                    // Read from the user: response emails are blanked for non-managers.
+                    $users[] = get_the_author_meta( 'user_email', $project_users[$u]->id );
                 }
             }
         }

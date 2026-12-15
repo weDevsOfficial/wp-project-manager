@@ -4,6 +4,7 @@ namespace WeDevs\PM\Project\Helper;
 use WP_REST_Request;
 use WeDevs\PM\Task_List\Helper\Task_List;
 use WeDevs\PM\User\Helper\Avatar;
+use WeDevs\PM\User\Helper\User_Response;
 
 class Project {
 
@@ -1095,6 +1096,7 @@ class Project {
 			unset( $result->project_id );
 
 			$result->avatar_url = Avatar::get_url( $result->id );
+			$result->email      = User_Response::visible_email( $result->id, $result->email );
 			$result->username   = get_userdata( $result->id )->user_login ?? '';
 			$result->github     = get_user_meta( $result->id, 'github', true );
 			$result->bitbucket  = get_user_meta( $result->id, 'bitbucket', true );
