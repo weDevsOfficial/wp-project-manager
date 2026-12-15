@@ -482,6 +482,10 @@ class Kanboard_Controller extends RestController {
     function delte_task( WP_REST_Request $request ) {
         $board_id = $request->get_param('board_id');
         $task_id = $request->get_param('task_id');
+        $project_id = $request->get_param('project_id');
+        if ( ! $this->board_in_project( $board_id, $project_id ) ) {
+            return new \WP_Error( 'not_found', __( 'Board not found', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
 
         $boardable = Boardable::where('board_id', $board_id)
             ->where('board_type', 'kanboard')
@@ -589,6 +593,9 @@ class Kanboard_Controller extends RestController {
     function automation( WP_REST_Request $request ) {
         $project_id = $request->get_param('project_id');
         $board_id = $request->get_param('board_id');
+        if ( ! $this->board_in_project( $board_id, $project_id ) ) {
+            return new \WP_Error( 'not_found', __( 'Board not found', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
         $postdata = $request->get_param('data');
         $postdata = maybe_serialize( $postdata );
 
@@ -983,6 +990,9 @@ class Kanboard_Controller extends RestController {
     public function header_background( WP_REST_Request $request ) {
         $project_id        = $request->get_param('project_id');
         $board_id          = $request->get_param('board_id');
+        if ( ! $this->board_in_project( $board_id, $project_id ) ) {
+            return new \WP_Error( 'not_found', __( 'Board not found', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
         $header_background = sanitize_hex_color( $request->get_param('header_background') ) ?: '#fbfcfd';
 
         wedevs_pm_update_meta( $board_id, $project_id, 'kanboard', 'header_background', $header_background );
