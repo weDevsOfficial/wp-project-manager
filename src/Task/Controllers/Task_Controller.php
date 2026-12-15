@@ -5,7 +5,6 @@ namespace WeDevs\PM\Task\Controllers;
 use WP_REST_Request;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task\DataStore\Task_Store;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Project\DataStore\Project_Store;
@@ -17,7 +16,6 @@ use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Core\Abstracts\Base_Store;
 use WeDevs\PM\Core\Abstracts\Base_Model;
-use WeDevs\PM\Core\DB_Connection\Model as ORM_Model;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Common\Traits\Last_Activity;
 use WeDevs\PM\Comment\Controllers\Comment_Controller;
@@ -37,7 +35,7 @@ use WeDevs\PM\REST\RestController;
 
 class Task_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter, Last_Activity;
+    use Request_Filter, Last_Activity;
 
     /**
      * Register this controller's REST routes (pm/v2).
@@ -835,10 +833,6 @@ class Task_Controller extends RestController {
             'created_by'       => $user_id,
             'updated_by'       => $user_id,
         ], false );
-
-        // The ORM call this replaced switched model events off for the rest of
-        // the request (a static flag); keep that for the models still on it.
-        ORM_Model::unsetEventDispatcher();
     }
 
     public static function delete_task( $data ) {
@@ -1055,7 +1049,7 @@ class Task_Controller extends RestController {
             'is_private' => $privacy
         ] );
         wedevs_pm_update_meta( $task_id, $project_id, 'task', 'privacy', $privacy );
-        return $this->get_response( NULL);
+        return [];
     }
 
     public function task_sorting( WP_REST_Request $request ) {
@@ -1797,10 +1791,6 @@ class Task_Controller extends RestController {
         foreach ( $metas->for_entity( 'task', $task->id ) as $meta ) {
             self::replicate_row( $metas, $meta, $meta_data );
         }
-
-        // The ORM copy switched model events off for the rest of the request; keep
-        // that for the models still on it.
-        ORM_Model::unsetEventDispatcher();
 
         do_action( 'wedevs_cpm_task_duplicate_after', $newTask->id, $list_id, $project_id );
         do_action( 'wedevs_pm_task_duplicate_after', $newTask->id, $list_id, $project_id, $task );

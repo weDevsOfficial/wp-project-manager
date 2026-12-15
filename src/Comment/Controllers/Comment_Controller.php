@@ -5,7 +5,6 @@ namespace WeDevs\PM\Comment\Controllers;
 use WP_REST_Request;
 use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Common\Prefetch;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\Traits\Last_Activity;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Comment\Models\Comment;
@@ -24,7 +23,7 @@ use WeDevs\PM\User\Helper\User_Response;
 
 class Comment_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter, File_Attachment, Last_Activity;
+    use Request_Filter, File_Attachment, Last_Activity;
 
     /**
      * @var Comment_Store

@@ -8,7 +8,6 @@ use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Task\DataStore\Task_Store;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
@@ -29,7 +28,7 @@ use WeDevs\PM\REST\RestController;
 
 class Task_List_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter;
+    use Request_Filter;
 
     /**
      * Register this controller's REST routes (pm/v2).
@@ -785,7 +784,7 @@ class Task_List_Controller extends RestController {
         // The column is what list and task queries filter on; the meta stays for older readers.
         $store->update_item( $task_list, [ 'is_private' => $privacy ] );
         wedevs_pm_update_meta( $task_list_id, $project_id, 'task_list', 'privacy', $privacy );
-        return $this->get_response( NULL);
+        return [];
     }
 
     public function list_sorting( WP_REST_Request $request ) {

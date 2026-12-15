@@ -3,11 +3,6 @@ namespace WeDevs\PM\Pusher\Src\Controllers;
 
 use Reflection;
 use WP_REST_Request;
-use League\Fractal;
-use League\Fractal\Resource\Item as Item;
-use League\Fractal\Resource\Collection as Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Pusher\Core\Auth\Auth;
 use WeDevs\PM\Pusher\Core\Pusher\Pusher;
@@ -16,7 +11,7 @@ use WeDevs\PM\REST\RestController;
 
 class Pusher_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter;
+    use Request_Filter;
 
     /**
      * Register this controller's REST routes (pm/v2).

@@ -4,7 +4,6 @@ namespace WeDevs\PM\Dashboard\Controllers;
 
 use WP_REST_Request;
 use Carbon\Carbon;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Project\DataStore\Project_Store;
@@ -26,8 +25,6 @@ use WeDevs\PM\REST\RestController;
  * React dashboard mounts with one round-trip.
  */
 class Dashboard_Controller extends RestController {
-
-    use Transformer_Manager;
 
     /**
      * Register this controller's REST routes (pm/v2).
@@ -58,7 +55,7 @@ class Dashboard_Controller extends RestController {
     /** @var string admin | manager | member | client */
     protected $tier = 'member';
 
-    /** @var \Illuminate\Support\Collection|null milestones visible to the caller, loaded once */
+    /** @var array|null milestones visible to the caller, loaded once */
     protected $milestones_cache = null;
 
     /**

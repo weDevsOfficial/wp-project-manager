@@ -5,7 +5,6 @@ namespace WeDevs\PM\File\Controllers;
 use WP_REST_Request;
 use WeDevs\PM\File\Models\File;
 use WeDevs\PM\File\DataStore\File_Store;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Core\File_System\File_System;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Common\DataStore\Meta_Store;
@@ -21,7 +20,7 @@ use WeDevs\PM\Comment\DataStore\Comment_Store;
 
 class File_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter;
+    use Request_Filter;
 
     /**
      * @var File_Store

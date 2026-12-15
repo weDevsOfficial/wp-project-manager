@@ -7,7 +7,6 @@ use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Comment\Controllers\Comment_Controller;
@@ -23,7 +22,7 @@ use WeDevs\PM\User\Helper\User_Response;
 
 class Discussion_Board_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter, File_Attachment;
+    use Request_Filter, File_Attachment;
 
     /**
      * @var Discussion_Board_Store

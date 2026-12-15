@@ -3,8 +3,6 @@ namespace WeDevs\PM\Kanban\Controllers;
 
 use Reflection;
 use WP_REST_Request;
-use League\Fractal;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
@@ -22,7 +20,7 @@ use WeDevs\PM\REST\RestController;
 
 class Kanboard_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter;
+    use Request_Filter;
 
     /**
      * Register this controller's REST routes (pm/v2).
@@ -337,14 +335,11 @@ class Kanboard_Controller extends RestController {
 
         ( new Kanboard_Store() )->delete( $board->id );
 
-        //$task = Task::find( $task_id );
-        //$resource = new Item( $task, new Task_Transformer );
-
         $message = [
             'message' => 'Time log deleted successfully'
         ];
 
-        return $this->get_response(null, $message);
+        return $message;
     }
 
     function delete_all_relation(Kanboard $board) {
@@ -523,7 +518,7 @@ class Kanboard_Controller extends RestController {
             $store->delete( $boardable->id );
         }
 
-        return $this->get_response( null );
+        return [];
     }
 
     function list_view_type( WP_REST_Request $request ) {
@@ -533,7 +528,7 @@ class Kanboard_Controller extends RestController {
 
         wedevs_pm_update_meta( $user_id, $project_id, 'list_view', 'list_view_type', $view_type );
 
-        return $this->get_response(null);
+        return [];
     }
 
     // Per-user Kanban board background (Trello-style). Stored in pm_meta keyed by
@@ -573,7 +568,7 @@ class Kanboard_Controller extends RestController {
         wedevs_pm_update_meta( $user_id, $project_id, 'kanban_bg', 'board_background', $background );
         wedevs_pm_update_meta( $user_id, $project_id, 'kanban_bg', 'board_background_id', $attachment_id ? $attachment_id : '' );
 
-        return $this->get_response( null );
+        return [];
     }
 
     // Uploads a background image to the media library and returns its public URL.
@@ -638,7 +633,7 @@ class Kanboard_Controller extends RestController {
 
         $this->set_automation_default_items( $request->get_params() );
 
-        return $this->get_response(null);
+        return [];
     }
 
     /**

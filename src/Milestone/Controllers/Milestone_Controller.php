@@ -7,7 +7,6 @@ use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
@@ -24,7 +23,7 @@ use WeDevs\PM\User\Helper\User_Response;
 
 class Milestone_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter;
+    use Request_Filter;
 
     /**
      * @var Milestone_Store

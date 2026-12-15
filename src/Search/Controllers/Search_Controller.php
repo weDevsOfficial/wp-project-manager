@@ -3,7 +3,6 @@
 namespace WeDevs\PM\Search\Controllers;
 
 use WP_REST_Request;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Project\DataStore\Project_Store;
@@ -14,7 +13,7 @@ use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\REST\RestController;
 
 class Search_Controller extends RestController {
-	use Transformer_Manager, Request_Filter;
+	use Request_Filter;
 
     /**
      * Register this controller's REST routes (pm/v2).
