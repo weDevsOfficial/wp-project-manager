@@ -1,6 +1,5 @@
 <?php
 
-use Illuminate\Database\Seeder;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Task\Models\Task;
@@ -16,7 +15,7 @@ use Carbon\Carbon;
  *
  * Idempotent: skips any list whose title already exists in the project.
  */
-class WeDevs_PM_TaskListTableSeeder extends Seeder
+class WeDevs_PM_TaskListTableSeeder
 {
     /** Target project. Override before run(). */
     public static $project_id = 1;

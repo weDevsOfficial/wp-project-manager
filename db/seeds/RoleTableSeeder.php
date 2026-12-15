@@ -1,10 +1,8 @@
 <?php
 
-use Illuminate\Database\Seeder;
-use Illuminate\Database\Eloquent\Model;
 use WeDevs\PM\Role\DataStore\Role_Store;
 
-class WeDevs_PM_RoleTableSeeder extends Seeder
+class WeDevs_PM_RoleTableSeeder
 {
     /**
      * Run the database seeds.
