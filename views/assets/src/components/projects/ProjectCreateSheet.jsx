@@ -236,6 +236,7 @@ export function ProjectCreateSheet() {
   // ── Submit ──────────────────────────────────────────────
 
   const handleSubmit = useCallback(async () => {
+    if (isSaving) return
     // Ensure title is a string before calling .trim()
     const titleStr = String(title || '').trim()
     if (!titleStr) {
@@ -280,7 +281,7 @@ export function ProjectCreateSheet() {
     } catch {
       toast.error(isEditMode ? __('Failed to update project', 'wedevs-project-manager') : __('Failed to create project', 'wedevs-project-manager'))
     }
-  }, [dispatch, title, description, categoryId, color, selectedUsers, notifyUsers, toast, __, isEditMode, editProject])
+  }, [dispatch, title, description, categoryId, color, selectedUsers, notifyUsers, toast, __, isEditMode, editProject, isSaving])
 
   // ── Render ──────────────────────────────────────────────
 
@@ -535,11 +536,8 @@ export function ProjectCreateSheet() {
           >
             {__('Cancel', 'wedevs-project-manager')}
           </Button>
-          <Button data-testid="pm-project-sheet-submit" className="h-11 px-5" onClick={handleSubmit} disabled={isSaving}>
-            {isSaving && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
-            {isSaving
-              ? (isEditMode ? __('Updating...', 'wedevs-project-manager') : __('Creating...', 'wedevs-project-manager'))
-              : (isEditMode ? __('Update Project', 'wedevs-project-manager') : __('Create Project', 'wedevs-project-manager'))}
+          <Button data-testid="pm-project-sheet-submit" className="h-11 px-5" onClick={handleSubmit} busy={isSaving}>
+            {isEditMode ? __('Update Project', 'wedevs-project-manager') : __('Create Project', 'wedevs-project-manager')}
           </Button>
         </SheetFooter>
       </SheetContent>

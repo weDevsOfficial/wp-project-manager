@@ -97,6 +97,8 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
   // List rename
   const [renaming, setRenaming] = useState(false)
   const [renameTitle, setRenameTitle] = useState('')
+  const [savingRename, setSavingRename] = useState(false)
+  const [listActing, setListActing] = useState(false)
   const [loadingMore, setLoadingMore] = useState(false)
   const [loadingMoreComplete, setLoadingMoreComplete] = useState(false)
   const [allIncompleteLoaded, setAllIncompleteLoaded] = useState(false)
@@ -161,6 +163,8 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
   // Toggle an existing list private<->public via the dedicated endpoint (Pro).
   // Optimistic, reverts on error — mirrors TaskPrivacyField.
   const handleToggleListPrivacy = useCallback(async () => {
+    if (listActing) return
+    setListActing(true)
     const next = isPrivate(list.meta?.privacy) ? 0 : 1
     dispatch(updateListPrivacy({ listId: list.id, privacy: next }))
     try {
@@ -169,8 +173,10 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
     } catch {
       dispatch(updateListPrivacy({ listId: list.id, privacy: next ? 0 : 1 }))
       toast.error(__('Failed to update list privacy', 'wedevs-project-manager'))
+    } finally {
+      setListActing(false)
     }
-  }, [dispatch, api, projectId, list.id, list.meta, toast, __])
+  }, [dispatch, api, projectId, list.id, list.meta, toast, __, listActing])
 
   const handleCreateTask = useCallback(async (e) => {
     e.preventDefault()
@@ -298,22 +304,25 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
   }, [list.title])
 
   const handleRename = useCallback(async () => {
-    if (!renameTitle.trim()) return
+    if (savingRename || !renameTitle.trim()) return
+    setSavingRename(true)
     try {
       await dispatch(updateTaskList({ projectId, listId: list.id, title: renameTitle.trim() })).unwrap()
       toast.success(__('List renamed', 'wedevs-project-manager'))
       setRenaming(false)
-    } catch { toast.error(__('Failed to rename', 'wedevs-project-manager')) }
-  }, [dispatch, projectId, list.id, renameTitle, toast, __])
+    } catch { toast.error(__('Failed to rename', 'wedevs-project-manager')) } finally { setSavingRename(false) }
+  }, [dispatch, projectId, list.id, renameTitle, toast, __, savingRename])
 
   const handleDeleteList = useCallback(async () => {
+    if (listActing) return
     const ok = await confirm(__('Delete this list and all its tasks?', 'wedevs-project-manager'), __('Delete List', 'wedevs-project-manager'))
     if (!ok) return
+    setListActing(true)
     try {
       await dispatch(deleteTaskList({ projectId, listId: list.id })).unwrap()
       toast.success(__('List deleted', 'wedevs-project-manager'))
-    } catch { toast.error(__('Failed to delete list', 'wedevs-project-manager')) }
-  }, [dispatch, projectId, list.id, toast, __, confirm])
+    } catch { toast.error(__('Failed to delete list', 'wedevs-project-manager')) } finally { setListActing(false) }
+  }, [dispatch, projectId, list.id, toast, __, confirm, listActing])
 
   // ── Load more tasks ──────────────────────────────
   const hasMoreIncomplete = !allIncompleteLoaded && incompleteTasks.length < totalIncomplete
@@ -321,6 +330,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
 
   const handleLoadMore = useCallback(async (status) => {
     const isComplete = status === 1
+    if (isComplete ? loadingMoreComplete : loadingMore) return
     if (isComplete) setLoadingMoreComplete(true)
     else setLoadingMore(true)
     try {
@@ -340,7 +350,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
     } catch { toast.error(__('Failed to load more tasks', 'wedevs-project-manager')) }
     if (isComplete) setLoadingMoreComplete(false)
     else setLoadingMore(false)
-  }, [api, projectId, list.id, incompleteTasks, completeTasks, dispatch, toast, __])
+  }, [api, projectId, list.id, incompleteTasks, completeTasks, dispatch, toast, __, loadingMore, loadingMoreComplete])
 
   return (
     <div className="rounded-xl border bg-card" data-testid="pm-tasklist">
@@ -372,7 +382,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
               onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') setRenaming(false); }}
               className="text-sm font-medium text-pm-text-primary flex-1 bg-transparent border-b border-pm-accent outline-none px-0 py-0"
             />
-            <button type="button"data-testid="pm-tasklist-rename-save"onClick={handleRename} className="text-pm-accent hover:text-pm-accent/80 p-1 rounded hover:bg-muted"title={__('Save','wedevs-project-manager')} aria-label={__('Save','wedevs-project-manager')}><Check className="h-4 w-4"/></button>
+            <button type="button"data-testid="pm-tasklist-rename-save"onClick={handleRename} disabled={savingRename} aria-busy={savingRename || undefined} className="text-pm-accent hover:text-pm-accent/80 p-1 rounded hover:bg-muted disabled:opacity-50"title={__('Save','wedevs-project-manager')} aria-label={__('Save','wedevs-project-manager')}>{savingRename ? <Loader2 className="h-4 w-4 animate-spin"/> : <Check className="h-4 w-4"/>}</button>
             <button type="button"onClick={() => setRenaming(false)} className="text-pm-text-muted hover:text-pm-text p-1 rounded hover:bg-muted"title={__('Cancel','wedevs-project-manager')} aria-label={__('Cancel','wedevs-project-manager')}><X className="h-4 w-4"/></button>
           </div>
         ) : (
@@ -439,7 +449,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
 
             {/* Privacy toggle (Pro, capability-gated) */}
             {isPro && userCan('view_private_list') && canEditTaskList && (
-              <DropdownMenuItem data-testid="pm-tasklist-menu-privacy" onClick={handleToggleListPrivacy}>
+              <DropdownMenuItem data-testid="pm-tasklist-menu-privacy" onClick={handleToggleListPrivacy} disabled={listActing}>
                 {isPrivate(list.meta?.privacy) ? (
                   <><Unlock className="h-4 w-4 mr-2" />{__('Make Public', 'wedevs-project-manager')}</>
                 ) : (
@@ -482,7 +492,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
             )}
 
             {!isInbox && canDeleteTaskList && (
-              <DropdownMenuItem data-testid="pm-tasklist-menu-delete" className="text-destructive focus:text-destructive" onClick={handleDeleteList}>
+              <DropdownMenuItem data-testid="pm-tasklist-menu-delete" className="text-destructive focus:text-destructive" onClick={handleDeleteList} disabled={listActing}>
                 <Trash2 className="h-4 w-4 mr-2" />
                 {__('Delete', 'wedevs-project-manager')}
               </DropdownMenuItem>
@@ -541,6 +551,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                 type="button"
                 className="text-sm text-pm-accent hover:underline disabled:opacity-50"
                 disabled={loadingMore}
+                aria-busy={loadingMore || undefined}
                 onClick={() => handleLoadMore(0)}
               >
                 {loadingMore ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Loading...', 'wedevs-project-manager')}</> : __('Load more tasks', 'wedevs-project-manager')}
@@ -741,9 +752,10 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                   type="submit"
                   size="sm"
                   className="h-11 text-sm"
-                  disabled={!newTitle.trim() || creating}
+                  disabled={!newTitle.trim()}
+                  busy={creating}
                 >
-                  {creating ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Adding...', 'wedevs-project-manager')}</> : __('Add Task', 'wedevs-project-manager')}
+                  {__('Add Task', 'wedevs-project-manager')}
                 </Button>
               </div>
             </form>
@@ -777,6 +789,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                         type="button"
                         className="text-sm text-pm-accent hover:underline disabled:opacity-50"
                         disabled={loadingMoreComplete}
+                        aria-busy={loadingMoreComplete || undefined}
                         onClick={() => handleLoadMore(1)}
                       >
                         {loadingMoreComplete ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Loading...', 'wedevs-project-manager')}</> : __('Load more completed', 'wedevs-project-manager')}

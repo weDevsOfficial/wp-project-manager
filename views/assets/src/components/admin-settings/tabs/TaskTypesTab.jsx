@@ -9,7 +9,7 @@ import { useConfirm } from '@hooks/useConfirm'
 import { Button } from '@components/ui/button'
 import { Input } from '@components/ui/input'
 import { Label } from '@components/ui/label'
-import { Plus, Pencil, Trash2, Check, X, Loader2, Tag } from 'lucide-react'
+import { Plus, Pencil, Trash2, Check, X, Tag } from 'lucide-react'
 import { EmptyState } from '@components/common/EmptyState'
 
 const emptyForm = { title: '', description: '', status: 1 }
@@ -34,6 +34,7 @@ const TaskTypesTab = () => {
   const [newFormBusy, setNewFormBusy]  = useState(false)
 
   const submitNew = useCallback(async () => {
+    if (newFormBusy) return
     if (!newForm.title.trim()) {
       toast.error(__('Type name is required', 'wedevs-project-manager'))
       return
@@ -49,7 +50,7 @@ const TaskTypesTab = () => {
     } finally {
       setNewFormBusy(false)
     }
-  }, [newForm, dispatch, toast, __])
+  }, [newForm, newFormBusy, dispatch, toast, __])
 
   const [editingId, setEditingId] = useState(null)
   const [editForm, setEditForm]   = useState({ ...emptyForm })
@@ -69,6 +70,7 @@ const TaskTypesTab = () => {
   }, [])
 
   const submitEdit = useCallback(async (id) => {
+    if (editBusy) return
     if (!editForm.title.trim()) {
       toast.error(__('Type name is required', 'wedevs-project-manager'))
       return
@@ -83,11 +85,12 @@ const TaskTypesTab = () => {
     } finally {
       setEditBusy(false)
     }
-  }, [editForm, dispatch, toast, __])
+  }, [editForm, editBusy, dispatch, toast, __])
 
   const [deletingId, setDeletingId] = useState(null)
 
   const handleDelete = useCallback(async (id) => {
+    if (deletingId === id) return
     const ok = await confirm(
       __('Are you sure you want to delete this task type?', 'wedevs-project-manager'),
       __('Delete Task Type', 'wedevs-project-manager')
@@ -102,7 +105,7 @@ const TaskTypesTab = () => {
     } finally {
       setDeletingId(null)
     }
-  }, [dispatch, toast, __, confirm])
+  }, [deletingId, dispatch, toast, __, confirm])
 
   return (
     <div>
@@ -134,7 +137,7 @@ const TaskTypesTab = () => {
                 </div>
                 <div className="flex gap-2 pb-0.5">
                   <Button className="h-11 px-5 text-sm" size="sm" variant="outline" disabled={newFormBusy} onClick={() => setShowNewForm(false)}>{__('Cancel', 'wedevs-project-manager')}</Button>
-                  <Button data-testid="pm-task-type-form-submit" className="h-11 px-5 text-sm" size="sm" disabled={newFormBusy} onClick={submitNew}>{newFormBusy ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Creating...', 'wedevs-project-manager')}</> : __('Create', 'wedevs-project-manager')}</Button>
+                  <Button data-testid="pm-task-type-form-submit" className="h-11 px-5 text-sm" size="sm" busy={newFormBusy} onClick={submitNew}>{__('Create', 'wedevs-project-manager')}</Button>
                 </div>
               </div>
             </div>
@@ -166,7 +169,7 @@ const TaskTypesTab = () => {
                       <td className="px-5 py-3"><Input value={editForm.description} onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))} className="h-11 text-sm" placeholder={__('optional', 'wedevs-project-manager')} /></td>
                       <td className="px-5 py-3 text-right">
                         <div className="flex justify-end gap-1">
-                          <Button data-testid="pm-task-type-save" variant="ghost" size="icon" className="h-7 w-7 text-pm-status-done hover:bg-green-50" disabled={editBusy} aria-label={__('Save', 'wedevs-project-manager')} title={__('Save', 'wedevs-project-manager')} onClick={() => submitEdit(type.id)}><Check className="w-4 h-4" /></Button>
+                          <Button data-testid="pm-task-type-save" variant="ghost" size="icon" className="h-7 w-7 text-pm-status-done hover:bg-green-50" busy={editBusy} aria-label={__('Save', 'wedevs-project-manager')} title={__('Save', 'wedevs-project-manager')} onClick={() => submitEdit(type.id)}><Check className="w-4 h-4" /></Button>
                           <Button variant="ghost" size="icon" className="h-7 w-7" aria-label={__('Cancel', 'wedevs-project-manager')} title={__('Cancel', 'wedevs-project-manager')} onClick={cancelEdit}><X className="w-4 h-4" /></Button>
                         </div>
                       </td>
@@ -178,7 +181,7 @@ const TaskTypesTab = () => {
                       <td className="px-5 py-3 text-right">
                         <div className="flex justify-end gap-1">
                           <Button data-testid="pm-task-type-edit"variant="ghost"size="icon"className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__('Edit','wedevs-project-manager')} title={__('Edit','wedevs-project-manager')} onClick={() => startEdit(type)}><Pencil className="w-4 h-4"/></Button>
-                          <Button data-testid="pm-task-type-delete"variant="ghost"size="icon"className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:text-destructive hover:bg-destructive/10"disabled={deletingId === type.id} aria-label={__('Delete','wedevs-project-manager')} title={__('Delete','wedevs-project-manager')} onClick={() => handleDelete(type.id)}><Trash2 className="w-4 h-4"/></Button>
+                          <Button data-testid="pm-task-type-delete"variant="ghost"size="icon"className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:text-destructive hover:bg-destructive/10"busy={deletingId === type.id} aria-label={__('Delete','wedevs-project-manager')} title={__('Delete','wedevs-project-manager')} onClick={() => handleDelete(type.id)}><Trash2 className="w-4 h-4"/></Button>
                         </div>
                       </td>
                     </>

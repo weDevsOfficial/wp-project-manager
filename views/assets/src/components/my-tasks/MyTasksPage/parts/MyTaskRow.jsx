@@ -61,11 +61,12 @@ export default function MyTaskRow({ task, projectTitle, onToggle, onOpen }) {
           type="button"
           onClick={handleToggle}
           disabled={toggling}
+          aria-busy={toggling || undefined}
           aria-pressed={complete}
           aria-label={(complete
             ? __('Mark "%s" incomplete', 'wedevs-project-manager')
             : __('Mark "%s" complete', 'wedevs-project-manager')).replace('%s', task.title)}
-          className="shrink-0"
+          className="shrink-0 disabled:opacity-50"
         >
           <TaskStatusCircle complete={complete} />
         </button>

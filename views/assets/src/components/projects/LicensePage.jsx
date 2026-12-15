@@ -16,6 +16,7 @@ export default function LicensePage() {
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const [email, setEmail] = useState('')
   const [key, setKey] = useState('')
 
@@ -35,6 +36,7 @@ export default function LicensePage() {
   const isActive = status?.activated === true || status?.activated === 'true'
 
   const handleActivate = () => {
+    if (submitting) return
     if (!email.trim() || !key.trim()) return
     setSubmitting(true)
     proApi.post('license/activation', { email: email.trim(), key: key.trim() }).then(res => {
@@ -53,12 +55,14 @@ export default function LicensePage() {
   }
 
   const handleDelete = async () => {
+    if (deleting) return
     const ok = await confirm(__('License will delete permanently', 'wedevs-project-manager'), __('Delete License', 'wedevs-project-manager'))
     if (!ok) return
+    setDeleting(true)
     proApi.post('license/delete').then(() => {
       toast.success(__('License removed', 'wedevs-project-manager'))
       location.reload()
-    })
+    }).finally(() => setDeleting(false))
   }
 
   if (loading) {
@@ -118,7 +122,7 @@ export default function LicensePage() {
                     ? `${license.key.substring(0, 4)}${'*'.repeat(Math.max(license.key.length - 8, 8))}${license.key.slice(-4)}`
                     : '****-****-****-****'}
                 </div>
-                <Button data-testid="pm-license-deactivate" size="sm" variant="destructive" className="h-11 px-5" onClick={handleDelete}>
+                <Button data-testid="pm-license-deactivate" size="sm" variant="destructive" className="h-11 px-5" onClick={handleDelete} busy={deleting}>
                   <Trash2 className="h-4 w-4 mr-1" />{__('Deactivate', 'wedevs-project-manager')}
                 </Button>
               </div>
@@ -148,7 +152,7 @@ export default function LicensePage() {
                     onKeyDown={(e) => e.key === 'Enter' && handleActivate()}
                   />
                 </div>
-                <Button data-testid="pm-license-activate" size="sm" className="h-11 px-5" onClick={handleActivate} disabled={submitting || !email.trim() || !key.trim()}>
+                <Button data-testid="pm-license-activate" size="sm" className="h-11 px-5" onClick={handleActivate} busy={submitting} disabled={!email.trim() || !key.trim()}>
                   {__('Save & Activate', 'wedevs-project-manager')}
                 </Button>
               </div>

@@ -71,6 +71,7 @@ export default function SingleTaskListPage() {
   const [editCommentNewFiles, setEditCommentNewFiles] = useState([])
   const [editCommentDeletedFileIds, setEditCommentDeletedFileIds] = useState([])
   const [savingEditComment, setSavingEditComment] = useState(false)
+  const [deletingCommentId, setDeletingCommentId] = useState(null)
 
   const loadList = useCallback(() => {
     setLoading(true)
@@ -104,7 +105,7 @@ export default function SingleTaskListPage() {
 
   // ── Comment handlers ──────────────────────────────
   const handleSubmitComment = useCallback(async () => {
-    if (!newComment.trim()) return
+    if (submittingComment || !newComment.trim()) return
     setSubmittingComment(true)
     const mentionedUsers = extractMentionedUsers(newComment)
     try {
@@ -141,7 +142,7 @@ export default function SingleTaskListPage() {
       toast.error(__('Failed to add comment', 'wedevs-project-manager'), typeof err === 'string' ? err : err?.message)
     }
     setSubmittingComment(false)
-  }, [api, projectId, listId, newComment, commentNotifyUsers, commentFiles, toast, __])
+  }, [api, projectId, listId, newComment, commentNotifyUsers, commentFiles, toast, __, submittingComment])
 
   const startEditComment = useCallback((c) => {
     setEditingCommentId(c.id)
@@ -164,7 +165,7 @@ export default function SingleTaskListPage() {
   }, [])
 
   const handleUpdateComment = useCallback(async () => {
-    if (!editCommentText.trim() || !editingCommentId) return
+    if (savingEditComment || !editCommentText.trim() || !editingCommentId) return
     setSavingEditComment(true)
     const mentionedUsers = extractMentionedUsers(editCommentText)
     try {
@@ -201,24 +202,29 @@ export default function SingleTaskListPage() {
       toast.error(__('Failed to update comment', 'wedevs-project-manager'), typeof err === 'string' ? err : err?.message)
     }
     setSavingEditComment(false)
-  }, [api, projectId, listId, dispatch, editingCommentId, editCommentText, editCommentNewFiles, editCommentDeletedFileIds, toast, __, cancelEditComment])
+  }, [api, projectId, listId, dispatch, editingCommentId, editCommentText, editCommentNewFiles, editCommentDeletedFileIds, toast, __, cancelEditComment, savingEditComment])
 
   const handleDeleteComment = useCallback(async (commentId) => {
+    if (deletingCommentId) return
     const ok = await confirm(__('Are you sure?', 'wedevs-project-manager'), __('Delete Comment', 'wedevs-project-manager'))
     if (!ok) return
+    setDeletingCommentId(commentId)
     try {
       await api.post(`projects/${projectId}/comments/${commentId}/delete`)
       setComments(prev => prev.filter(c => c.id !== commentId))
       toast.success(__('Comment deleted', 'wedevs-project-manager'))
     } catch {
       toast.error(__('Failed to delete comment', 'wedevs-project-manager'))
+    } finally {
+      setDeletingCommentId(null)
     }
-  }, [api, projectId, toast, __])
+  }, [api, projectId, toast, __, deletingCommentId])
 
   // ── Load more tasks (same pattern as TaskListSection) ──
   const handleLoadMore = useCallback(async (status) => {
     if (!currentList) return
     const isComplete = status === 1
+    if (isComplete ? loadingMoreComplete : loadingMore) return
     if (isComplete) setLoadingMoreComplete(true)
     else setLoadingMore(true)
     try {
@@ -242,7 +248,7 @@ export default function SingleTaskListPage() {
     }
     if (isComplete) setLoadingMoreComplete(false)
     else setLoadingMore(false)
-  }, [api, projectId, listId, currentList, dispatch, toast, __])
+  }, [api, projectId, listId, currentList, dispatch, toast, __, loadingMore, loadingMoreComplete])
 
   // ── Render ────────────────────────────────────────
 
@@ -370,6 +376,7 @@ export default function SingleTaskListPage() {
                   type="button"
                   className="text-sm text-pm-accent hover:underline disabled:opacity-50"
                   disabled={loadingMore}
+                  aria-busy={loadingMore || undefined}
                   onClick={() => handleLoadMore(0)}
                 >
                   {loadingMore ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Loading...', 'wedevs-project-manager')}</> : __('Load more tasks', 'wedevs-project-manager')}
@@ -405,6 +412,7 @@ export default function SingleTaskListPage() {
                           type="button"
                           className="text-sm text-pm-accent hover:underline disabled:opacity-50"
                           disabled={loadingMoreComplete}
+                          aria-busy={loadingMoreComplete || undefined}
                           onClick={() => handleLoadMore(1)}
                         >
                           {loadingMoreComplete ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Loading...', 'wedevs-project-manager')}</> : __('Load more completed', 'wedevs-project-manager')}
@@ -448,8 +456,8 @@ export default function SingleTaskListPage() {
                           <button type="button" data-testid="pm-comment-edit" onClick={() => startEditComment(comment)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')} aria-label={__('Edit', 'wedevs-project-manager')}>
                             <Pencil className="h-4 w-4" />
                           </button>
-                          <button type="button" data-testid="pm-comment-delete" onClick={() => handleDeleteComment(comment.id)} className="p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10" title={__('Delete', 'wedevs-project-manager')} aria-label={__('Delete', 'wedevs-project-manager')}>
-                            <Trash2 className="h-4 w-4" />
+                          <button type="button" data-testid="pm-comment-delete" onClick={() => handleDeleteComment(comment.id)} disabled={deletingCommentId === comment.id} aria-busy={deletingCommentId === comment.id || undefined} className="p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10 disabled:opacity-50" title={__('Delete', 'wedevs-project-manager')} aria-label={__('Delete', 'wedevs-project-manager')}>
+                            {deletingCommentId === comment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                           </button>
                           </>)}
                         </span>
@@ -468,8 +476,8 @@ export default function SingleTaskListPage() {
                         <FileUploadArea files={editCommentNewFiles} onFilesChange={setEditCommentNewFiles} compact />
                         <div className="flex items-center gap-2">
                           <Button size="sm" variant="outline" className="h-11 text-sm" onClick={cancelEditComment} disabled={savingEditComment}>{__('Cancel', 'wedevs-project-manager')}</Button>
-                          <Button data-testid="pm-comment-save" size="sm" className="h-11 text-sm" onClick={handleUpdateComment} disabled={savingEditComment || !editCommentText.trim()}>
-                            {savingEditComment ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save', 'wedevs-project-manager')}
+                          <Button data-testid="pm-comment-save" size="sm" className="h-11 text-sm" onClick={handleUpdateComment} disabled={!editCommentText.trim()} busy={savingEditComment}>
+                            {__('Save', 'wedevs-project-manager')}
                           </Button>
                         </div>
                       </div>
@@ -508,8 +516,8 @@ export default function SingleTaskListPage() {
               value={commentNotifyUsers}
               onChange={setCommentNotifyUsers}
             />
-            <Button data-testid="pm-comment-submit" size="sm" className="h-11 text-sm" onClick={handleSubmitComment} disabled={!newComment.trim() || submittingComment}>
-              {submittingComment ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Sending...', 'wedevs-project-manager')}</> : __('Post Comment', 'wedevs-project-manager')}
+            <Button data-testid="pm-comment-submit" size="sm" className="h-11 text-sm" onClick={handleSubmitComment} disabled={!newComment.trim()} busy={submittingComment}>
+              {__('Post Comment', 'wedevs-project-manager')}
             </Button>
           </div>
         </div>

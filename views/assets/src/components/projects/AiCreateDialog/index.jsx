@@ -325,6 +325,7 @@ const AiCreateDialog = ({ open, onOpenChange }) => {
           )}
           <ChatComposer
             onSend={handleSend}
+            busy={generating}
             model={modelLabel}
             disabled={composerDisabled}
             placeholder={

@@ -29,6 +29,7 @@ export default function FilterPanel({
   onFilter,
   onClear,
   onActiveCountChange,
+  busy = false,
 }) {
   const DUE_DATE_OPTIONS = useMemo(() => getDueDateOptions(), []);
   const [userId, setUserId] = useState("");
@@ -89,6 +90,7 @@ export default function FilterPanel({
   }, [activeCount, onActiveCountChange])
 
   const handleApply = () => {
+    if (busy) return;
     onFilter({
       users: userId ? [userId] : [],
       lists: listId ? [listId] : [],
@@ -244,7 +246,7 @@ export default function FilterPanel({
           </SelectContent>
         </Select>
       )}
-      <Button size="sm" className="h-11 text-sm gap-1" onClick={handleApply}>
+      <Button size="sm" className="h-11 text-sm gap-1" onClick={handleApply} busy={busy}>
         <Filter className="h-4 w-4" />
         {__("Apply", 'wedevs-project-manager')}
       </Button>

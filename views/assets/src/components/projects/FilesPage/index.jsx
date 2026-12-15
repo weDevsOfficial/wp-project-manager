@@ -82,6 +82,8 @@ export default function FilesPage() {
   const [sort, setSort] = useState({ key: "uploaded", dir: "desc" });
   const [selectedId, setSelectedId] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
 
   const fetchFiles = useCallback(() => {
     setLoading(true);
@@ -97,16 +99,20 @@ export default function FilesPage() {
   const proAction = () => setProModalOpen(true);
 
   const handleDelete = useCallback(async (id) => {
+    if (deletingId) return;
     const ok = await confirm(__("Are you sure?", 'wedevs-project-manager'), __("Delete File", 'wedevs-project-manager'));
     if (!ok) return;
+    setDeletingId(id);
     try {
       await api.post(`projects/${projectId}/files/${id}/delete`);
       setFiles((prev) => prev.filter((f) => f.id !== id));
       toast.success(__("File deleted", 'wedevs-project-manager'));
     } catch {
       toast.error(__("Failed to delete", 'wedevs-project-manager'));
+    } finally {
+      setDeletingId(null);
     }
-  }, [api, projectId, toast, __]);
+  }, [api, projectId, toast, __, deletingId]);
 
   // Derive a flat, sortable/filterable row model from our real file data.
   const rows = useMemo(() => {
@@ -174,10 +180,15 @@ export default function FilesPage() {
     [rows, selectedId],
   );
 
-  const downloadRow = useCallback((r) => {
-    if (!r?.url) return;
-    checkPermissionAndDownload(getDownloadPermissionUrl(r.raw, projectId), r.url, __);
-  }, [projectId, __]);
+  const downloadRow = useCallback(async (r) => {
+    if (!r?.url || downloadingId) return;
+    setDownloadingId(r.id);
+    try {
+      await checkPermissionAndDownload(getDownloadPermissionUrl(r.raw, projectId), r.url, __);
+    } finally {
+      setDownloadingId(null);
+    }
+  }, [projectId, __, downloadingId]);
 
   const toggleSort = (key) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
@@ -432,7 +443,7 @@ export default function FilesPage() {
                           {/* Action */}
                           <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                             {r.url && (
-                              <Button variant="ghost"size="icon"className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__("Download",'wedevs-project-manager')} title={__("Download",'wedevs-project-manager')} onClick={() => downloadRow(r)}>
+                              <Button variant="ghost"size="icon"className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__("Download",'wedevs-project-manager')} title={__("Download",'wedevs-project-manager')} onClick={() => downloadRow(r)} busy={downloadingId === r.id}>
                                 <Download className="h-4 w-4" />
                               </Button>
                             )}
@@ -444,7 +455,7 @@ export default function FilesPage() {
                               </DropdownMenuTrigger>
                               <DropdownMenuContent align="end">
                                 {r.url && (
-                                  <DropdownMenuItem onClick={() => downloadRow(r)}>
+                                  <DropdownMenuItem onClick={() => downloadRow(r)} disabled={!!downloadingId}>
                                     <Download className="h-4 w-4 mr-2" />{__("Download", 'wedevs-project-manager')}
                                   </DropdownMenuItem>
                                 )}
@@ -454,7 +465,7 @@ export default function FilesPage() {
                                   </DropdownMenuItem>
                                 )}
                                 {canDeleteFile(r.raw) && (
-                                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(r.id)}>
+                                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(r.id)} disabled={!!deletingId}>
                                     <Trash2 className="h-4 w-4 mr-2" />{__("Delete", 'wedevs-project-manager')}
                                   </DropdownMenuItem>
                                 )}
@@ -519,12 +530,12 @@ export default function FilesPage() {
                   {/* Actions */}
                   <div className="flex items-center gap-2 pt-1">
                     {selected.url && (
-                      <Button size="sm" className="h-11 flex-1 text-[13px]" onClick={() => downloadRow(selected)}>
+                      <Button size="sm" className="h-11 flex-1 text-[13px]" onClick={() => downloadRow(selected)} busy={downloadingId === selected.id}>
                         <Download className="h-4 w-4 mr-1" />{__("Download", 'wedevs-project-manager')}
                       </Button>
                     )}
                     {canDeleteFile(selected.raw) && (
-                      <Button size="icon" variant="outline" className="h-11 w-11 shrink-0 text-pm-text-muted hover:text-destructive hover:bg-destructive/10" aria-label={__("Delete", 'wedevs-project-manager')} title={__("Delete", 'wedevs-project-manager')} onClick={() => handleDelete(selected.id)}>
+                      <Button size="icon" variant="outline" className="h-11 w-11 shrink-0 text-pm-text-muted hover:text-destructive hover:bg-destructive/10" aria-label={__("Delete", 'wedevs-project-manager')} title={__("Delete", 'wedevs-project-manager')} onClick={() => handleDelete(selected.id)} busy={deletingId === selected.id}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}

@@ -1,5 +1,5 @@
 import { __ } from '@wordpress/i18n';
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { renderRichText } from "@lib/markdown";
 import { decorateIntegrationLinks } from "@/lib/url-strippers";
 import { useNavigate } from "react-router-dom";
@@ -36,7 +36,7 @@ import ProBadge from "@components/common/ProBadge";
 import {
   Trash2, MoreHorizontal, CheckCircle, Clock,
   Lock, Unlock, Pencil, MessageSquare, Minus,
-  ListChecks, ChevronDown, Calendar, Timer, Flag, Layers,
+  ListChecks, ChevronDown, Calendar, Timer, Flag, Layers, Loader2,
 } from "lucide-react";
 import TaskCheckbox from "./TaskCheckbox";
 import MilestoneHealthBadge from "./MilestoneHealthBadge";
@@ -51,6 +51,8 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
   const [ConfirmDialog, confirm] = useConfirm();
   const dispatch = useAppDispatch();
   const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [busyTaskId, setBusyTaskId] = useState(null);
   const project = useCurrentProject(projectId);
   const { isPro, userCan, isManager, currentUserId } = usePermissions(project);
   // No edit_milestone/delete_milestone capability exists — milestone edit/delete
@@ -81,38 +83,48 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
 
   const handleUnlinkTask = useCallback(
     async (task) => {
+      if (busyTaskId) return;
       const ok = await confirm(__("Remove this task from the milestone?", 'wedevs-project-manager'), __("Unlink Task", 'wedevs-project-manager'));
       if (!ok) return;
       dispatch(removeTaskFromMilestone({ milestoneId: milestone.id, taskId: task.id }));
+      setBusyTaskId(task.id);
       try {
         await api.post(`projects/${projectId}/milestones/${milestone.id}/detach-task/${task.id}`);
         toast.success(__("Task unlinked", 'wedevs-project-manager'));
       } catch {
         dispatch(fetchMilestones({ projectId }));
         toast.error(__("Failed to unlink task", 'wedevs-project-manager'));
+      } finally {
+        setBusyTaskId(null);
       }
     },
-    [projectId, milestone.id, api, toast, __, dispatch],
+    [projectId, milestone.id, api, toast, __, dispatch, busyTaskId],
   );
 
   const handleToggleTaskStatus = useCallback(
     async (task) => {
       const isDone = task.status === 1 || task.status === "1" || task.status === "complete";
       const newStatus = isDone ? 0 : 1;
+      if (busyTaskId) return;
+      setBusyTaskId(task.id);
       try {
         await api.post(`projects/${projectId}/tasks/${task.id}/change-status`, { status: newStatus });
         dispatch(fetchMilestones({ projectId }));
         toast.success(newStatus === 1 ? __("Task completed", 'wedevs-project-manager') : __("Task reopened", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to update task status", 'wedevs-project-manager'));
+      } finally {
+        setBusyTaskId(null);
       }
     },
-    [projectId, api, toast, __, dispatch],
+    [projectId, api, toast, __, dispatch, busyTaskId],
   );
 
   const handleDelete = useCallback(async () => {
+    if (busy) return;
     const ok = await confirm(__("Are you sure?", 'wedevs-project-manager'), __("Delete Milestone", 'wedevs-project-manager'));
     if (!ok) return;
+    setBusy(true);
     try {
       await dispatch(
         deleteMilestone({ projectId, milestoneId: milestone.id }),
@@ -120,12 +132,15 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
       toast.success(__("Milestone deleted", 'wedevs-project-manager'));
     } catch {
       toast.error(__("Failed to delete", 'wedevs-project-manager'));
+    } finally {
+      setBusy(false);
     }
-  }, [dispatch, projectId, milestone.id, toast, __]);
+  }, [dispatch, projectId, milestone.id, toast, __, busy]);
 
   const handleToggleStatus = useCallback(async () => {
-    if (!canEditMilestone) return;
+    if (!canEditMilestone || busy) return;
     const newStatus = isComplete ? "incomplete" : "complete";
+    setBusy(true);
     try {
       await dispatch(
         updateMilestone({
@@ -142,11 +157,15 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
       );
     } catch {
       toast.error(__("Failed to update status", 'wedevs-project-manager'));
+    } finally {
+      setBusy(false);
     }
-  }, [dispatch, projectId, milestone, isComplete, toast, __, canEditMilestone]);
+  }, [dispatch, projectId, milestone, isComplete, toast, __, canEditMilestone, busy]);
 
   const handleTogglePrivacy = useCallback(async () => {
+    if (busy) return;
     const newPrivacy = checkPrivate(milestone.meta?.privacy) ? 0 : 1;
+    setBusy(true);
     try {
       await dispatch(
         toggleMilestonePrivacy({
@@ -158,8 +177,10 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
       toast.success(newPrivacy ? __("Milestone set to private", 'wedevs-project-manager') : __("Milestone set to public", 'wedevs-project-manager'));
     } catch {
       toast.error(__("Failed to update", 'wedevs-project-manager'));
+    } finally {
+      setBusy(false);
     }
-  }, [dispatch, projectId, milestone, toast, __]);
+  }, [dispatch, projectId, milestone, toast, __, busy]);
 
   return (
     <>
@@ -170,18 +191,19 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
           <button
             type="button"
             onClick={handleToggleStatus}
-            disabled={!canEditMilestone}
+            disabled={!canEditMilestone || busy}
+            aria-busy={busy || undefined}
             className={cn("shrink-0 mt-0.5", !canEditMilestone && "cursor-default")}
             title={isComplete ? __("Mark Incomplete", 'wedevs-project-manager') : __("Mark Complete", 'wedevs-project-manager')}
           >
-            <CheckCircle
+            {busy ? <Loader2 className="h-4 w-4 animate-spin text-pm-text-muted" /> : <CheckCircle
               className={cn(
                 "h-4 w-4 ",
                 isComplete
                   ? "text-emerald-500"
                   : "text-pm-text-muted/30 hover:text-emerald-400",
               )}
-            />
+            />}
           </button>
 
           <div className="flex-1 min-w-0">
@@ -259,7 +281,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                 </DropdownMenuItem>
               )}
               {canEditMilestone && (
-                <DropdownMenuItem data-testid="pm-milestone-menu-status" onClick={handleToggleStatus}>
+                <DropdownMenuItem data-testid="pm-milestone-menu-status" onClick={handleToggleStatus} disabled={busy}>
                   <CheckCircle className="h-4 w-4 mr-2" />
                   {isComplete ? __("Mark Incomplete", 'wedevs-project-manager') : __("Mark Complete", 'wedevs-project-manager')}
                 </DropdownMenuItem>
@@ -268,7 +290,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                 <DropdownMenuItem
                   data-testid="pm-milestone-menu-privacy"
                   onClick={() => isPro && handleTogglePrivacy()}
-                  disabled={!isPro}
+                  disabled={!isPro || busy}
                 >
                   {checkPrivate(milestone.meta?.privacy) ? (
                     <>
@@ -290,6 +312,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                   data-testid="pm-milestone-menu-delete"
                   className="text-destructive focus:text-destructive"
                   onClick={handleDelete}
+                  disabled={busy}
                 >
                   <Trash2 className="h-4 w-4 mr-2" />
                   {__("Delete", 'wedevs-project-manager')}
@@ -345,7 +368,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                   <div key={task.id} className={cn("group grid items-center gap-2 px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40", TASK_GRID, taskComplete &&"opacity-60")}>
                     {/* Task */}
                     <div className="flex items-center gap-2 min-w-0">
-                      <TaskCheckbox complete={taskComplete} taskTitle={task.title} onClick={() => handleToggleTaskStatus(task)} />
+                      <TaskCheckbox complete={taskComplete} taskTitle={task.title} onClick={() => handleToggleTaskStatus(task)} disabled={!!busyTaskId} />
                       <button
                         type="button"
                         onClick={() => handleOpenTask(task)}
@@ -402,12 +425,14 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                     <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 justify-self-end">
                       <button
                         type="button"
-                        className="h-6 w-6 rounded flex items-center justify-center text-pm-text-muted hover:text-destructive hover:bg-destructive/10"
+                        className="h-6 w-6 rounded flex items-center justify-center text-pm-text-muted hover:text-destructive hover:bg-destructive/10 disabled:opacity-50"
                         onClick={() => handleUnlinkTask(task)}
+                        disabled={!!busyTaskId}
+                        aria-busy={busyTaskId === task.id || undefined}
                         aria-label={__("Unlink from milestone", 'wedevs-project-manager')}
                         title={__("Unlink from milestone", 'wedevs-project-manager')}
                       >
-                        <Minus className="h-4 w-4" />
+                        {busyTaskId === task.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Minus className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>

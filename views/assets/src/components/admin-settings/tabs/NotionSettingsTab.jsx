@@ -37,6 +37,7 @@ const NotionSettingsTab = () => {
   const [revealing, setRevealing]           = useState(false)
 
   const handleToggleShow = useCallback(async () => {
+    if (revealing) return
     if (showToken) {
       setShowToken(false)
       return
@@ -55,7 +56,7 @@ const NotionSettingsTab = () => {
     } else {
       setShowToken(true)
     }
-  }, [showToken, maskedToken, api, toast, __])
+  }, [showToken, maskedToken, revealing, api, toast, __])
 
   useEffect(() => {
     const load = async () => {
@@ -81,6 +82,7 @@ const NotionSettingsTab = () => {
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (saving) return
     setSaving(true)
     try {
       const settings = [
@@ -114,6 +116,7 @@ const NotionSettingsTab = () => {
   }
 
   const testConnection = async () => {
+    if (connStatus === 'testing') return
     setConnStatus('testing')
     setConnError('')
     try {
@@ -181,8 +184,8 @@ const NotionSettingsTab = () => {
             {!editingToken && tokenSaved ? (
               <>
                 <Input type={showToken ? 'text' : 'password'} value={showToken ? maskedToken : '••••••••••••'} readOnly className="max-w-full w-56" />
-                <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={handleToggleShow} disabled={revealing} aria-label={showToken ? __('Hide token', 'wedevs-project-manager') : __('Show token', 'wedevs-project-manager')}>
-                  {revealing ? <Loader2 className="h-4 w-4 animate-spin" /> : (showToken ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />)}
+                <Button type="button" variant="outline" size="icon" className="h-11 w-11 shrink-0" onClick={handleToggleShow} busy={revealing} aria-label={showToken ? __('Hide token', 'wedevs-project-manager') : __('Show token', 'wedevs-project-manager')}>
+                  {showToken ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
                 </Button>
                 <Button type="button" variant="outline" size="sm" className="h-11 shrink-0" onClick={() => { setEditingToken(true); markDirty() }}>
                   {__('Change', 'wedevs-project-manager')}
@@ -231,7 +234,7 @@ const NotionSettingsTab = () => {
               {connStatus === 'failed' && <><XCircle className="h-4 w-4 text-destructive" /><span className="text-destructive">{connError}</span></>}
             </div>
           </div>
-          <Button className="h-11 px-5" type="button" variant="outline" size="sm" onClick={testConnection} disabled={connStatus === 'testing'}>
+          <Button className="h-11 px-5" type="button" variant="outline" size="sm" onClick={testConnection} busy={connStatus === 'testing'}>
             {__('Test Connection', 'wedevs-project-manager')}
           </Button>
         </div>
@@ -244,8 +247,8 @@ const NotionSettingsTab = () => {
       </div>
 
       <div className="flex items-center gap-3 mt-5">
-        <Button className="h-11 px-5" type="submit" disabled={!isDirty || saving}>
-          {saving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save Changes', 'wedevs-project-manager')}
+        <Button className="h-11 px-5" type="submit" disabled={!isDirty} busy={saving}>
+          {__('Save Changes', 'wedevs-project-manager')}
         </Button>
         {isDirty && !saving && (
           <span className="text-sm text-pm-text-muted">{__('You have unsaved changes', 'wedevs-project-manager')}</span>

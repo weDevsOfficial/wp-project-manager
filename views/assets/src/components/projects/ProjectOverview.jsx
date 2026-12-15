@@ -103,6 +103,8 @@ export default function ProjectOverview() {
   const [createUserOpen, setCreateUserOpen] = useState(false);
   const [pendingUser, setPendingUser] = useState(null);
   const [pendingRoleId, setPendingRoleId] = useState(null);
+  // 'add' or the user id whose membership request is in flight; one at a time since each posts the full list.
+  const [memberBusy, setMemberBusy] = useState(null);
   const searchTimer = useRef(null);
 
   useEffect(() => { dispatch(fetchRoles()); }, [dispatch]);
@@ -158,12 +160,10 @@ export default function ProjectOverview() {
   }, [roles]);
 
   const handleConfirmAddMember = useCallback(async () => {
-    if (!pendingUser || !pendingRoleId) return;
+    if (!pendingUser || !pendingRoleId || memberBusy) return;
     const user = pendingUser;
     const newRoleId = pendingRoleId;
-    setMemberPopover(false);
-    setPendingUser(null);
-    setPendingRoleId(null);
+    setMemberBusy('add');
     try {
       const existing = project?.assignees?.data ?? [];
       const allAssignees = [
@@ -193,10 +193,17 @@ export default function ProjectOverview() {
         sprintf(/* translators: %s is the name of the user added to the project. */ __('%s was added to the project.', 'wedevs-project-manager'), userWithRole.display_name),
         { user: userWithRole }
       );
-    } catch { toast.error(__('Failed to add member', 'wedevs-project-manager')); }
-  }, [api, projectId, project, toast, __, pendingUser, pendingRoleId, roles]);
+    } catch { toast.error(__('Failed to add member', 'wedevs-project-manager')); } finally {
+      setMemberBusy(null);
+      setMemberPopover(false);
+      setPendingUser(null);
+      setPendingRoleId(null);
+    }
+  }, [api, projectId, project, toast, __, pendingUser, pendingRoleId, roles, memberBusy]);
 
   const handleChangeRole = useCallback(async (userId, newRoleId) => {
+    if (memberBusy) return;
+    setMemberBusy(userId);
     try {
       const allAssignees = (project?.assignees?.data ?? []).map(u => ({
         user_id: u.id,
@@ -229,10 +236,12 @@ export default function ProjectOverview() {
           : undefined,
         target ? { user: target } : undefined
       );
-    } catch { toast.error(__('Failed to update role', 'wedevs-project-manager')); }
-  }, [api, projectId, project, toast, __, roles]);
+    } catch { toast.error(__('Failed to update role', 'wedevs-project-manager')); } finally { setMemberBusy(null); }
+  }, [api, projectId, project, toast, __, roles, memberBusy]);
 
   const handleRemoveMember = useCallback(async (userId) => {
+    if (memberBusy) return;
+    setMemberBusy(userId);
     try {
       const target = (project?.assignees?.data ?? []).find(u => parseInt(u.id) === parseInt(userId));
       const remaining = (project?.assignees?.data ?? []).filter(u => parseInt(u.id) !== parseInt(userId));
@@ -255,8 +264,8 @@ export default function ProjectOverview() {
         target ? sprintf(/* translators: %s is the name of the user removed from the project. */ __('%s was removed from the project.', 'wedevs-project-manager'), target.display_name) : undefined,
         target ? { user: target } : undefined
       );
-    } catch { toast.error(__('Failed to remove member', 'wedevs-project-manager')); }
-  }, [api, projectId, project, toast, __]);
+    } catch { toast.error(__('Failed to remove member', 'wedevs-project-manager')); } finally { setMemberBusy(null); }
+  }, [api, projectId, project, toast, __, memberBusy]);
 
   useEffect(() => { return () => { if (searchTimer.current) clearTimeout(searchTimer.current); }; }, []);
 
@@ -515,7 +524,7 @@ export default function ProjectOverview() {
                     <Button className="h-11 px-5" variant="ghost" size="sm" onClick={() => { setPendingUser(null); setPendingRoleId(null); }}>
                       {__("Back", 'wedevs-project-manager')}
                     </Button>
-                    <Button className="h-11 px-5" size="sm" onClick={handleConfirmAddMember} disabled={!pendingRoleId}>
+                    <Button className="h-11 px-5" size="sm" onClick={handleConfirmAddMember} disabled={!pendingRoleId} busy={memberBusy === 'add'}>
                       {__("Add", 'wedevs-project-manager')}
                     </Button>
                   </div>
@@ -781,6 +790,7 @@ export default function ProjectOverview() {
                   <Select
                     value={String(user.roles?.data?.[0]?.id ?? '')}
                     onValueChange={(val) => handleChangeRole(user.id, Number(val))}
+                    disabled={!!memberBusy}
                   >
                     <SelectTrigger className="h-7 w-32 text-xs">
                       <SelectValue placeholder={__("Role", 'wedevs-project-manager')} />
@@ -803,12 +813,14 @@ export default function ProjectOverview() {
                 {canManageMembers && (
                   <button
                     type="button"
-                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10 shrink-0"
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10 shrink-0 disabled:opacity-50"
                     onClick={() => handleRemoveMember(user.id)}
+                    disabled={!!memberBusy}
+                    aria-busy={memberBusy === user.id || undefined}
                     aria-label={sprintf(/* translators: %s is the member's name. */ __("Remove %s", 'wedevs-project-manager'), user.display_name)}
                     title={sprintf(/* translators: %s is the member's name. */ __("Remove %s", 'wedevs-project-manager'), user.display_name)}
                   >
-                    <Trash2 className="h-4 w-4" />
+                    {memberBusy === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   </button>
                 )}
               </div>

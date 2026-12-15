@@ -779,8 +779,8 @@ ol[data-sonner-toaster],
 
 /* Toasts render in a document.body portal — OUTSIDE #wedevs-project-manager —
    so WP admin's global button styling (border + box-shadow + focus box) leaks
-   onto our toast buttons. Neutralize it here. */
-.pm-toast button {
+   onto Sonner's toast buttons. Neutralize it here. */
+[data-sonner-toast] button {
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -789,29 +789,15 @@ ol[data-sonner-toaster],
   line-height: normal;
   text-shadow: none;
 }
-.pm-toast button:hover,
-.pm-toast button:focus,
-.pm-toast button:active,
-.pm-toast button:focus-visible {
+[data-sonner-toast] button:hover,
+[data-sonner-toast] button:focus,
+[data-sonner-toast] button:active,
+[data-sonner-toast] button:focus-visible {
   box-shadow: none;
   outline: none;
 }
-.pm-toast button:focus-visible {
+[data-sonner-toast] button:focus-visible {
   box-shadow: 0 0 0 2px hsl(var(--ring));
-}
-/* ── Download progress popup ── */
-/* A sliver that sweeps the track while the download size is unknown.
-   Driven by transform, not margin-left: margin animates layout on every
-   frame, and this one loops forever. translateX is a percentage of the
-   sliver's own width, so -100% parks it just off the left edge and 250%
-   carries it fully past the right. */
-.pm-download-indeterminate {
-  width: 40%;
-  animation: pm-download-indeterminate 1.1s ease-in-out infinite;
-}
-@keyframes pm-download-indeterminate {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(250%); }
 }
 /* ── Logged-in/admin-bar mode — bump PM portals above
      WP admin bar (z-index 99999) and optional WP sidebar ── */

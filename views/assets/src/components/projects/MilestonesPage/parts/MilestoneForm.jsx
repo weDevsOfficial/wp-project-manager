@@ -8,7 +8,7 @@ import { Label } from "@components/ui/label";
 import { DialogFooter } from "@components/ui/dialog";
 import RichTextEditor from "@components/common/RichTextEditor";
 
-export default function MilestoneForm({ milestone, onSubmit, onCancel }) {
+export default function MilestoneForm({ milestone, onSubmit, onCancel, saving = false }) {
   const [title, setTitle] = useState(milestone?.title || "");
   const [description, setDescription] = useState(
     milestone?.description?.content || milestone?.description || "",
@@ -19,7 +19,7 @@ export default function MilestoneForm({ milestone, onSubmit, onCancel }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!title.trim()) return;
+    if (saving || !title.trim()) return;
     onSubmit({
       title: title.trim(),
       description: description.trim(),
@@ -62,7 +62,7 @@ export default function MilestoneForm({ milestone, onSubmit, onCancel }) {
         <Button type="button" variant="outline" className="h-11 px-5" onClick={onCancel}>
           {__("Cancel", 'wedevs-project-manager')}
         </Button>
-        <Button data-testid="pm-milestone-form-submit" type="submit" className="h-11 px-5" disabled={!title.trim()}>
+        <Button data-testid="pm-milestone-form-submit" type="submit" className="h-11 px-5" disabled={!title.trim()} busy={saving}>
           {milestone ? __("Update", 'wedevs-project-manager') : __("Create Milestone", 'wedevs-project-manager')}
         </Button>
       </DialogFooter>

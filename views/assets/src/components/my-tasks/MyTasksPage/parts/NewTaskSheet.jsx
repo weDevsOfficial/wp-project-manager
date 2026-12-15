@@ -23,7 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@components/ui/select";
-import { Loader2, X, UserPlus, Calendar } from "lucide-react";
+import { X, UserPlus, Calendar } from "lucide-react";
 import { cn } from "@lib/utils";
 
 const getCurrentUser = () => {
@@ -142,7 +142,7 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
   }, []);
 
   const handleSubmit = async () => {
-    if (!title.trim() || !selectedProject || !selectedList) return;
+    if (saving || !title.trim() || !selectedProject || !selectedList) return;
     setSaving(true);
     try {
       const payload = {
@@ -348,10 +348,10 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
           <Button
             className="h-11 px-5"
             onClick={handleSubmit}
-            disabled={saving || !title.trim() || !selectedProject || !selectedList}
+            disabled={!title.trim() || !selectedProject || !selectedList}
+            busy={saving}
           >
-            {saving && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
-            {saving ? __("Creating...", 'wedevs-project-manager') : __("Create Task", 'wedevs-project-manager')}
+            {__("Create Task", 'wedevs-project-manager')}
           </Button>
         </SheetFooter>
       </SheetContent>

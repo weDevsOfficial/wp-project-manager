@@ -1,4 +1,3 @@
-import { Loader2 } from 'lucide-react'
 import { __ } from '@wordpress/i18n';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
@@ -320,7 +319,7 @@ export default function MyTasksPage() {
   }, [userId, activeTab]);
 
   const loadMoreActivities = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || actLoading) return;
     setActLoading(true);
     const nextPage = actPage + 1;
     try {
@@ -336,7 +335,7 @@ export default function MyTasksPage() {
       setActPage(nextPage);
     } catch {}
     setActLoading(false);
-  }, [api, userId, actPage]);
+  }, [api, userId, actPage, actLoading]);
 
   const calYear = calDate.getFullYear();
   const calMonth = calDate.getMonth();
@@ -390,7 +389,7 @@ export default function MyTasksPage() {
   const [reportDates, setReportDates] = useState({ start: reportStart, end: reportEnd });
 
   const fetchReport = useCallback(() => {
-    if (!userId || !proApi) return;
+    if (!userId || !proApi || reportLoading) return;
     const pickBoth = __("Pick a start and an end date to run the report.", 'wedevs-project-manager');
     if (!reportStart || !reportEnd) {
       setShowReportDateError(true);
@@ -427,7 +426,7 @@ export default function MyTasksPage() {
       })
       .catch(() => setReportData(null))
       .finally(() => setReportLoading(false));
-  }, [userId, proApi, reportStart, reportEnd, toast, __]);
+  }, [userId, proApi, reportStart, reportEnd, reportLoading, toast, __]);
 
   // Run once on opening Reports, and again when the viewed user changes; a ref
   // keyed by user stops a failed request from retrying in a loop.
@@ -800,7 +799,7 @@ export default function MyTasksPage() {
                 </label>
                 <DatePicker value={reportEnd} onChange={(v) => { setReportEnd(v); setShowReportDateError(false) }} className={cn("h-11 text-sm w-auto sm:w-36", showReportDateError && !reportEnd && "border-red-500 ring-1 ring-red-500")} />
               </div>
-              <Button size="sm" className="h-11" onClick={fetchReport}>{__("Run Report", 'wedevs-project-manager')}</Button>
+              <Button size="sm" className="h-11" onClick={fetchReport} busy={reportLoading}>{__("Run Report", 'wedevs-project-manager')}</Button>
             </div>
             <EmptyState
               className="py-12"
@@ -824,7 +823,7 @@ export default function MyTasksPage() {
                 </label>
                 <DatePicker value={reportEnd} onChange={(v) => { setReportEnd(v); setShowReportDateError(false) }} className={cn("h-11 text-sm w-auto sm:w-36", showReportDateError && !reportEnd && "border-red-500 ring-1 ring-red-500")} />
               </div>
-              <Button size="sm" className="h-11" onClick={fetchReport}>{__("Run Report", 'wedevs-project-manager')}</Button>
+              <Button size="sm" className="h-11" onClick={fetchReport} busy={reportLoading}>{__("Run Report", 'wedevs-project-manager')}</Button>
             </div>
 
             <div className="flex items-center gap-3">
@@ -1072,7 +1071,9 @@ export default function MyTasksPage() {
             <Button
               variant="outline"
               size="sm"
+              busy={loading}
               onClick={() => {
+                if (loading) return;
                 if (taskStartDate && taskEndDate && taskStartDate > taskEndDate) {
                   setTaskDateError(__("Start Date cannot be greater than End Date.", 'wedevs-project-manager'));
                   toast.error(__("Start Date cannot be greater than End Date.", 'wedevs-project-manager'));
@@ -1293,9 +1294,9 @@ export default function MyTasksPage() {
                     variant="outline"
                     size="sm"
                     onClick={loadMoreActivities}
-                    disabled={actLoading}
+                    busy={actLoading}
                   >
-                    {actLoading ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__("Loading...", 'wedevs-project-manager')}</> : __("Load more", 'wedevs-project-manager')}
+                    {__("Load more", 'wedevs-project-manager')}
                   </Button>
                 </div>
               )}

@@ -87,7 +87,7 @@ jobs:
       # and only allow-listed webhooks are public.
       - name: Route permission lint
         working-directory: tests/e2e-playwright
-        run: npx wp-env run tests-cli wp eval-file wp-content/plugins/wedevs-project-manager/tests/contract/tools/route-lint.php
+        run: npx wp-env run tests-cli wp eval 'require dirname( PM_FILE ) . "/tests/contract/tools/route-lint.php";'
 
       - name: Seed QA users
         working-directory: tests/e2e-playwright

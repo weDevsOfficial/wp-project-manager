@@ -41,7 +41,7 @@ export default function MoveTaskDialog({ open, onOpenChange, task, projectId, cu
   }, [open, projectId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const handleMove = useCallback(async () => {
-    if (!selectedListId || !task) return
+    if (moving || !selectedListId || !task) return
     setMoving(true)
     try {
       await api.post(`projects/${projectId}/tasks/sorting`, {
@@ -58,7 +58,7 @@ export default function MoveTaskDialog({ open, onOpenChange, task, projectId, cu
       toast.error(__('Failed to move task', 'wedevs-project-manager'))
     }
     setMoving(false)
-  }, [api, projectId, task, selectedListId, currentListId, toast, __, onMoved, onOpenChange])
+  }, [api, projectId, task, selectedListId, currentListId, toast, __, onMoved, onOpenChange, moving])
 
   const availableLists = lists.filter((l) => l.id !== currentListId)
 
@@ -105,9 +105,8 @@ export default function MoveTaskDialog({ open, onOpenChange, task, projectId, cu
           <Button variant="outline" className="h-11 px-5" onClick={() => onOpenChange(false)} disabled={moving}>
             {__('Cancel', 'wedevs-project-manager')}
           </Button>
-          <Button className="h-11 px-5" onClick={handleMove} disabled={!selectedListId || moving}>
-            {moving && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
-            {moving ? __('Moving...', 'wedevs-project-manager') : __('Move', 'wedevs-project-manager')}
+          <Button className="h-11 px-5" onClick={handleMove} disabled={!selectedListId} busy={moving}>
+            {__('Move', 'wedevs-project-manager')}
           </Button>
         </DialogFooter>
       </DialogContent>

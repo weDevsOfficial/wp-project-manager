@@ -7,7 +7,7 @@ import { usePermissions } from '@hooks/usePermissions';
 import { useToast } from '@hooks/useToast';
 import ProGate from '@components/common/ProGate';
 import ProBadge from '@components/common/ProBadge';
-import { Shield, Eye, EyeOff } from 'lucide-react';
+import { Shield, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { isPrivate } from '@lib/pm-utils';
 import { attributePillClass } from '@components/common/AttributePicker';
 
@@ -62,9 +62,10 @@ export default function TaskPrivacyField({ task, projectId, dispatch, api }) {
         )}
         onClick={handleToggle}
         disabled={toggling}
+        aria-busy={toggling || undefined}
         title={taskPrivate ? __('Click to make public', 'wedevs-project-manager') : __('Click to make private', 'wedevs-project-manager')}
       >
-        {taskPrivate ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+        {toggling ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : taskPrivate ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
         {taskPrivate ? __('Private', 'wedevs-project-manager') : __('Public', 'wedevs-project-manager')}
       </button>
     </div>

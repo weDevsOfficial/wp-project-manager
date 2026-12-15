@@ -76,6 +76,7 @@ export default function GoogleWorkspaceSettingsTab() {
   }
 
   async function toggleDrive(v) {
+    if (saving) return
     setDriveEnabled(v)
     const res = await dispatch(saveSettings({ client_id: clientId, client_secret: '', api_key: apiKey, app_id: appId, drive_enabled: v }))
     if (saveSettings.fulfilled.match(res)) {
@@ -87,6 +88,7 @@ export default function GoogleWorkspaceSettingsTab() {
   }
 
   async function toggleComments(v) {
+    if (saving) return
     setDriveComments(v)
     const res = await dispatch(saveSettings({ client_id: clientId, client_secret: '', api_key: apiKey, app_id: appId, drive_enabled: driveEnabled, drive_comments: v }))
     if (saveSettings.fulfilled.match(res)) {
@@ -99,6 +101,7 @@ export default function GoogleWorkspaceSettingsTab() {
 
   async function onSave(e) {
     e.preventDefault()
+    if (saving) return
     const res = await dispatch(saveSettings({ client_id: clientId, client_secret: clientSecret, api_key: apiKey, app_id: appId, drive_enabled: driveEnabled }))
     if (saveSettings.fulfilled.match(res)) {
       setClientSecret('')
@@ -136,7 +139,7 @@ export default function GoogleWorkspaceSettingsTab() {
             <div className="text-sm font-medium text-pm-text-primary">{__('Enable Google Drive', 'wedevs-project-manager')}</div>
             <div className="text-xs text-pm-text-muted mt-0.5">{__('Show Google Drive in the sidebar and on tasks. Turn off to hide it everywhere.', 'wedevs-project-manager')}</div>
           </div>
-          <Switch aria-label={__('Show Google Drive in the sidebar and on tasks. Turn off to hide it everywhere.', 'wedevs-project-manager')} checked={driveEnabled} onCheckedChange={toggleDrive} disabled={settingsLoading} />
+          <Switch aria-label={__('Show Google Drive in the sidebar and on tasks. Turn off to hide it everywhere.', 'wedevs-project-manager')} checked={driveEnabled} onCheckedChange={toggleDrive} disabled={settingsLoading || saving} />
         </div>
 
         {driveEnabled && (
@@ -145,7 +148,7 @@ export default function GoogleWorkspaceSettingsTab() {
               <div className="text-sm font-medium text-pm-text-primary">{__('Allow Drive in comments', 'wedevs-project-manager')}</div>
               <div className="text-xs text-pm-text-muted mt-0.5">{__('Let team members attach Drive files inside comments. Turn off to hide the Drive button in comments only.', 'wedevs-project-manager')}</div>
             </div>
-            <Switch aria-label={__('Let team members attach Drive files inside comments. Turn off to hide the Drive button in comments only.', 'wedevs-project-manager')} checked={driveComments} onCheckedChange={toggleComments} disabled={settingsLoading} />
+            <Switch aria-label={__('Let team members attach Drive files inside comments. Turn off to hide the Drive button in comments only.', 'wedevs-project-manager')} checked={driveComments} onCheckedChange={toggleComments} disabled={settingsLoading || saving} />
           </div>
         )}
       </div>
@@ -209,7 +212,7 @@ export default function GoogleWorkspaceSettingsTab() {
               <p className="text-xs text-pm-text-muted mt-1">{__('Your Google Cloud project number (Dashboard → Project info).', 'wedevs-project-manager')}</p>
             </div>
             <div className="flex items-center gap-3 pt-1">
-              <Button className="h-11 px-5" type="submit" disabled={saving}>{saving ? __('Saving…', 'wedevs-project-manager') : __('Save credentials', 'wedevs-project-manager')}</Button>
+              <Button className="h-11 px-5" type="submit" busy={saving}>{__('Save credentials', 'wedevs-project-manager')}</Button>
               <a
                 href="https://console.cloud.google.com/apis/credentials"
                 target="_blank" rel="noreferrer"

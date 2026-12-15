@@ -17,7 +17,6 @@ import * as ReactRouterDom from 'react-router-dom'
 import * as ReduxToolkit from '@reduxjs/toolkit'
 import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
 import * as SonnerLib from 'sonner'
-import '@lib/toast-custom' // patch Sonner → custom ToastCard (full-body countdown) app-wide
 const { Toaster } = SonnerLib
 import { store, injectReducer, resetProjectState } from '@store/index'
 import { fetchTask, openTaskSheet, closeTaskSheet, markTaskModified } from '@store/tasksSlice'

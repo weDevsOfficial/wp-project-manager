@@ -27,7 +27,6 @@ import {
   Trash2,
   Pencil,
   Tag,
-  Loader2,
   MoreHorizontal,
 } from "lucide-react";
 import {
@@ -57,6 +56,7 @@ export default function CategoriesPage() {
   const [formTitle, setFormTitle] = useState("");
   const [formDesc, setFormDesc] = useState("");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   // Bulk select
   const [selected, setSelected] = useState(new Set());
@@ -147,8 +147,10 @@ export default function CategoriesPage() {
   // ── Delete ─────────────────────────────────────────
 
   const handleDelete = async (id) => {
+    if (deleting) return;
     const ok = await confirm(__("Are you sure?", 'wedevs-project-manager'), __("Delete Category", 'wedevs-project-manager'));
     if (!ok) return;
+    setDeleting(true);
     try {
       await api.post(`categories/${id}/delete`);
       setCategories((prev) => prev.filter((c) => c.id !== id));
@@ -161,13 +163,16 @@ export default function CategoriesPage() {
       toast.success(__("Category deleted", 'wedevs-project-manager'));
     } catch {
       toast.error(__("Failed to delete category", 'wedevs-project-manager'));
+    } finally {
+      setDeleting(false);
     }
   };
 
   const handleBulkDelete = async () => {
-    if (selected.size === 0) return;
+    if (deleting || selected.size === 0) return;
     const ok = await confirm(__("Delete selected categories?", 'wedevs-project-manager'), __("Bulk Delete", 'wedevs-project-manager'));
     if (!ok) return;
+    setDeleting(true);
     try {
       await api.post("categories/bulk-delete", {
         category_ids: Array.from(selected),
@@ -178,6 +183,8 @@ export default function CategoriesPage() {
       toast.success(__("Categories deleted", 'wedevs-project-manager'));
     } catch {
       toast.error(__("Failed to delete categories", 'wedevs-project-manager'));
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -227,6 +234,7 @@ export default function CategoriesPage() {
             size="sm"
             className="h-11 text-sm gap-1"
             onClick={handleBulkDelete}
+            busy={deleting}
           >
             <Trash2 className="h-3.5 w-3.5" />
             {__("Delete Selected", 'wedevs-project-manager')}
@@ -342,6 +350,7 @@ export default function CategoriesPage() {
                     <DropdownMenuItem
                       data-testid="pm-category-menu-delete"
                       onClick={() => handleDelete(cat.id)}
+                      disabled={deleting}
                       className="gap-2 text-sm text-destructive focus:text-destructive"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -412,11 +421,8 @@ export default function CategoriesPage() {
             <Button variant="outline" className="h-11 px-5" onClick={() => setSheetOpen(false)}>
               {__("Cancel", 'wedevs-project-manager')}
             </Button>
-            <Button data-testid="pm-category-sheet-submit" className="h-11 px-5" onClick={handleSave} disabled={saving || !formTitle.trim()}>
-              {saving && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
-              {saving
-                ? __("Saving...", 'wedevs-project-manager')
-                : sheetMode === "create"
+            <Button data-testid="pm-category-sheet-submit" className="h-11 px-5" onClick={handleSave} busy={saving} disabled={!formTitle.trim()}>
+              {sheetMode === "create"
                 ? __("Create Category", 'wedevs-project-manager')
                 : __("Update Category", 'wedevs-project-manager')}
             </Button>

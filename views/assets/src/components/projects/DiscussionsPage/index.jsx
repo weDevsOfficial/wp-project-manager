@@ -1,4 +1,3 @@
-import { Loader2 } from 'lucide-react'
 import { __ } from '@wordpress/i18n';
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -119,6 +118,7 @@ export default function DiscussionsPage() {
   const [stagedDrive, setStagedDrive] = useState([]);
   const [formNotifyUsers, setFormNotifyUsers] = useState([]);
   const [creating, setCreating] = useState(false);
+  const [rowBusy, setRowBusy] = useState(false);
 
   const [milestones, setMilestones] = useState([]);
   const [query, setQuery] = useState("");
@@ -221,8 +221,10 @@ export default function DiscussionsPage() {
   const handleDelete = useCallback(
     async (e, id) => {
       e.stopPropagation();
+      if (rowBusy) return;
       const ok = await confirm(__("Are you sure?", 'wedevs-project-manager'), __("Delete Discussion", 'wedevs-project-manager'));
       if (!ok) return;
+      setRowBusy(true);
       try {
         await api.post(`projects/${projectId}/discussion-boards/${id}/delete`);
         setDiscussions((prev) => prev.filter((d) => d.id !== id));
@@ -232,15 +234,19 @@ export default function DiscussionsPage() {
         toast.success(__("Discussion deleted", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to delete", 'wedevs-project-manager'));
+      } finally {
+        setRowBusy(false);
       }
     },
-    [api, projectId, discussionId, navigate, toast, __]
+    [api, projectId, discussionId, navigate, toast, __, rowBusy]
   );
 
   const handleTogglePrivacy = useCallback(
     async (e, disc) => {
       e.stopPropagation();
+      if (rowBusy) return;
       const newPrivacy = checkPrivate(disc.meta?.privacy) ? 0 : 1;
+      setRowBusy(true);
       try {
         await api.post(
           `projects/${projectId}/discussion-boards/privacy/${disc.id}`,
@@ -254,9 +260,11 @@ export default function DiscussionsPage() {
         toast.success(newPrivacy ? __("Set to private", 'wedevs-project-manager') : __("Set to public", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to update privacy", 'wedevs-project-manager'));
+      } finally {
+        setRowBusy(false);
       }
     },
-    [api, projectId, toast, __]
+    [api, projectId, toast, __, rowBusy]
   );
 
   return (
@@ -362,8 +370,8 @@ export default function DiscussionsPage() {
                 >
                   {__("Cancel", 'wedevs-project-manager')}
                 </Button>
-                <Button data-testid="pm-discussion-form-submit" size="sm" type="submit" className="h-11 px-5" disabled={!formTitle.trim() || creating}>
-                  {creating ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__("Creating...", 'wedevs-project-manager')}</> : __("Add Message", 'wedevs-project-manager')}
+                <Button data-testid="pm-discussion-form-submit" size="sm" type="submit" className="h-11 px-5" busy={creating} disabled={!formTitle.trim()}>
+                  {__("Add Message", 'wedevs-project-manager')}
                 </Button>
               </div>
             </form>
@@ -437,7 +445,7 @@ export default function DiscussionsPage() {
                                   <DropdownMenuItem
                                     data-testid="pm-discussion-menu-privacy"
                                     onClick={(e) => isPro && handleTogglePrivacy(e, d)}
-                                    disabled={!isPro}
+                                    disabled={!isPro || rowBusy}
                                   >
                                     {isPrivate ? (
                                       <><Unlock className="h-4 w-4 mr-2" />{__("Make Public", 'wedevs-project-manager')}</>
@@ -451,6 +459,7 @@ export default function DiscussionsPage() {
                                   data-testid="pm-discussion-menu-delete"
                                   className="text-destructive focus:text-destructive"
                                   onClick={(e) => handleDelete(e, d.id)}
+                                  disabled={rowBusy}
                                 >
                                   <Trash2 className="h-4 w-4 mr-2" />
                                   {__("Delete", 'wedevs-project-manager')}

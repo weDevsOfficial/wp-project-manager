@@ -146,6 +146,8 @@ export default function ProjectsPage({ archived = false }) {
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [busyIds, setBusyIds] = useState(() => new Set());
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchTimerRef = React.useRef(null);
@@ -202,47 +204,60 @@ export default function ProjectsPage({ archived = false }) {
     [dispatch],
   );
 
+  // Per-project in-flight lock for row actions (favourite, status, archive, duplicate).
+  const withProjectBusy = useCallback(async (projectId, fn) => {
+    if (busyIds.has(projectId)) return;
+    setBusyIds((s) => new Set(s).add(projectId));
+    try {
+      await fn();
+    } finally {
+      setBusyIds((s) => {
+        const next = new Set(s);
+        next.delete(projectId);
+        return next;
+      });
+    }
+  }, [busyIds]);
+
   const handleToggleFavourite = useCallback(
-    (projectId) => {
-      dispatch(toggleFavourite(projectId));
-    },
-    [dispatch],
+    (projectId) => withProjectBusy(projectId, () => dispatch(toggleFavourite(projectId))),
+    [dispatch, withProjectBusy],
   );
 
   const handleToggleStatus = useCallback(
-    async (projectId) => {
+    (projectId) => withProjectBusy(projectId, async () => {
       try {
         await dispatch(toggleProjectStatus(projectId)).unwrap();
         toast.success(__("Project status updated", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to update project status", 'wedevs-project-manager'));
       }
-    },
-    [dispatch, toast, __],
+    }),
+    [dispatch, toast, __, withProjectBusy],
   );
 
   const handleArchive = useCallback(
-    async (project) => {
+    (project) => withProjectBusy(project.id, async () => {
       try {
         await dispatch(setProjectArchived({ project, archived: true })).unwrap();
         toast.success(__("Project archived. Find it under Archive.", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to archive the project", 'wedevs-project-manager'));
       }
-    },
-    [dispatch, toast, __],
+    }),
+    [dispatch, toast, __, withProjectBusy],
   );
 
   const handleRestore = useCallback(
-    async (project) => {
+    (project) => withProjectBusy(project.id, async () => {
       try {
         await dispatch(setProjectArchived({ project, archived: false })).unwrap();
         toast.success(__("Project restored to Active", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to restore the project", 'wedevs-project-manager'));
       }
-    },
-    [dispatch, toast, __],
+    }),
+    [dispatch, toast, __, withProjectBusy],
   );
 
   const confirmDelete = useCallback((project) => {
@@ -251,31 +266,35 @@ export default function ProjectsPage({ archived = false }) {
   }, []);
 
   const handleDelete = useCallback(async () => {
-    if (!projectToDelete) return;
+    if (!projectToDelete || deleting) return;
+    setDeleting(true);
     try {
       await dispatch(deleteProject(projectToDelete.id)).unwrap();
       toast.success(__("Project deleted", 'wedevs-project-manager'));
     } catch {
       toast.error(__("Failed to delete project", 'wedevs-project-manager'));
     } finally {
+      setDeleting(false);
       setDeleteDialogOpen(false);
       setProjectToDelete(null);
     }
-  }, [dispatch, projectToDelete, toast, __]);
+  }, [dispatch, projectToDelete, deleting, toast, __]);
 
   const handleDuplicate = useCallback(async (project) => {
     if (!isPro) {
       setProModalOpen(true);
       return;
     }
-    try {
-      await proApi.post(`duplicate/project/${project.id}`);
-      toast.success(__('Project duplicated', 'wedevs-project-manager'));
-      dispatch(fetchProjects({ status: activeFilter === 'all' ? '' : activeFilter }));
-    } catch {
-      toast.error(__('Failed to duplicate project', 'wedevs-project-manager'));
-    }
-  }, [dispatch, isPro, proApi, activeFilter, setProModalOpen, toast, __]);
+    await withProjectBusy(project.id, async () => {
+      try {
+        await proApi.post(`duplicate/project/${project.id}`);
+        toast.success(__('Project duplicated', 'wedevs-project-manager'));
+        dispatch(fetchProjects({ status: activeFilter === 'all' ? '' : activeFilter }));
+      } catch {
+        toast.error(__('Failed to duplicate project', 'wedevs-project-manager'));
+      }
+    });
+  }, [dispatch, isPro, proApi, activeFilter, setProModalOpen, toast, __, withProjectBusy]);
 
   const handleViewModeChange = useCallback(
     (mode) => {
@@ -428,7 +447,7 @@ export default function ProjectsPage({ archived = false }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem data-testid="pm-project-menu-restore" onClick={() => handleRestore(project)}>
+            <DropdownMenuItem data-testid="pm-project-menu-restore" onClick={() => handleRestore(project)} disabled={busyIds.has(project.id)}>
               <RotateCcw className="h-4 w-4 mr-2" />
               {__("Restore", 'wedevs-project-manager')}
             </DropdownMenuItem>
@@ -457,7 +476,7 @@ export default function ProjectsPage({ archived = false }) {
           <Pencil className="h-4 w-4 mr-2" />
           {__("Edit", 'wedevs-project-manager')}
         </DropdownMenuItem>
-        <DropdownMenuItem data-testid="pm-project-menu-status" onClick={() => handleToggleStatus(project.id)}>
+        <DropdownMenuItem data-testid="pm-project-menu-status" onClick={() => handleToggleStatus(project.id)} disabled={busyIds.has(project.id)}>
           {isComplete(project) ? (
             <>
               <Undo2 className="h-4 w-4 mr-2" />
@@ -475,12 +494,12 @@ export default function ProjectsPage({ archived = false }) {
           {__("Settings", 'wedevs-project-manager')}
           {!isPro && <Crown className="h-4 w-4 ml-auto text-pm-accent" />}
         </DropdownMenuItem>
-        <DropdownMenuItem data-testid="pm-project-menu-duplicate" onClick={() => handleDuplicate(project)}>
+        <DropdownMenuItem data-testid="pm-project-menu-duplicate" onClick={() => handleDuplicate(project)} disabled={busyIds.has(project.id)}>
           <Copy className="h-4 w-4 mr-2" />
           {__("Duplicate", 'wedevs-project-manager')}
           {!isPro && <Crown className="h-4 w-4 ml-auto text-pm-accent" />}
         </DropdownMenuItem>
-        <DropdownMenuItem data-testid="pm-project-menu-archive" onClick={() => handleArchive(project)}>
+        <DropdownMenuItem data-testid="pm-project-menu-archive" onClick={() => handleArchive(project)} disabled={busyIds.has(project.id)}>
           <Archive className="h-4 w-4 mr-2" />
           {__("Archive", 'wedevs-project-manager')}
         </DropdownMenuItem>
@@ -538,6 +557,7 @@ export default function ProjectsPage({ archived = false }) {
                       archived && "hidden",
                     )}
                     onClick={() => handleToggleFavourite(project.id)}
+                    busy={busyIds.has(project.id)}
                     aria-pressed={!!project.favourite}
                     aria-label={project.favourite
                       ? __('Remove "%s" from favourites', 'wedevs-project-manager').replace('%s', project.title)
@@ -709,6 +729,7 @@ export default function ProjectsPage({ archived = false }) {
                               archived && "hidden",
                             )}
                             onClick={() => handleToggleFavourite(project.id)}
+                            busy={busyIds.has(project.id)}
                             aria-pressed={!!project.favourite}
                             aria-label={project.favourite
                               ? __('Remove "%s" from favourites', 'wedevs-project-manager').replace('%s', project.title)
@@ -995,7 +1016,7 @@ export default function ProjectsPage({ archived = false }) {
             >
               {__("Cancel", 'wedevs-project-manager')}
             </Button>
-            <Button data-testid="pm-project-delete-confirm" variant="destructive" className="h-11 px-5" onClick={handleDelete}>
+            <Button data-testid="pm-project-delete-confirm" variant="destructive" className="h-11 px-5" onClick={handleDelete} busy={deleting}>
               <Trash2 className="h-4 w-4 mr-2" />
               {__("Delete", 'wedevs-project-manager')}
             </Button>

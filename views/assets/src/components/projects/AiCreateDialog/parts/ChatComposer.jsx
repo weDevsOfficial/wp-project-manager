@@ -1,11 +1,11 @@
 import { __ } from '@wordpress/i18n';
 import React, { useRef, useState } from 'react';
-import { AiMagic, ArrowUp } from 'lucide-react';
+import { AiMagic, ArrowUp, Loader2 } from 'lucide-react';
 
 // Chat-style composer docked at the bottom. Enter sends, Shift+Enter newlines.
 // Left chip shows the AI model selected in settings; no controls we don't
 // actually support (no model picker/mic here — model is chosen in Settings).
-export default function ChatComposer({ onSend, disabled, placeholder, model }) {
+export default function ChatComposer({ onSend, disabled, busy = false, placeholder, model }) {
   const [value, setValue] = useState('');
   const taRef = useRef(null);
 
@@ -61,11 +61,12 @@ export default function ChatComposer({ onSend, disabled, placeholder, model }) {
             type="button"
             onClick={submit}
             disabled={disabled || !value.trim()}
+            aria-busy={busy || undefined}
             data-testid="pm-ai-send"
             aria-label={__('Send', 'wedevs-project-manager')}
             className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-pm-accent text-white shadow-sm hover:bg-pm-accent/90 disabled:cursor-not-allowed disabled:opacity-40"
           >
-            <ArrowUp className="h-5 w-5" />
+            {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
           </button>
         </div>
       </div>

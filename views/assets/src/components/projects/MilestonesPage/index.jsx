@@ -97,6 +97,7 @@ export default function MilestonesPage() {
 
   const handleFormSubmit = useCallback(
     async (payload) => {
+      if (saving) return;
       setSaving(true);
       try {
         if (editingMilestone) {
@@ -125,7 +126,7 @@ export default function MilestonesPage() {
       }
       setSaving(false);
     },
-    [dispatch, projectId, editingMilestone, toast, __],
+    [dispatch, projectId, editingMilestone, saving, toast, __],
   );
 
   const { upcoming, atRisk, overdue, completed, noDate } = useMemo(() => {
@@ -326,6 +327,7 @@ export default function MilestonesPage() {
           <MilestoneForm
             milestone={editingMilestone}
             onSubmit={handleFormSubmit}
+            saving={saving}
             onCancel={() => dispatch(closeForm())}
           />
         </DialogContent>

@@ -121,6 +121,7 @@ export default function AttributePicker({
             type="button"
             data-testid="pm-attribute-picker-trigger"
             disabled={saving}
+            aria-busy={saving || undefined}
             className={cn(attributeChipClass(!!selected), triggerClassName)}
           >
             {saving ? (
@@ -214,8 +215,7 @@ export default function AttributePicker({
               {error && <p className="text-[12px] text-red-500" role="alert">{error}</p>}
               {create.extra}
               <div className="flex gap-1">
-                <Button size="sm" className="h-11 text-[14px]" onClick={submitCreate} disabled={busy}>
-                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <Button size="sm" className="h-11 text-[14px]" onClick={submitCreate} busy={busy}>
                   {__('Add', 'wedevs-project-manager')}
                 </Button>
                 <Button size="sm" variant="outline" className="h-11 text-[14px]" onClick={resetCreate} disabled={busy}>

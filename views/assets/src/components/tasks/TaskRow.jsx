@@ -55,6 +55,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
   const [toggling, setToggling] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [moveDialogOpen, setMoveDialogOpen] = useState(false)
+  const [acting, setActing] = useState(false)
 
   const isComplete = isTaskComplete(task.status)
   const assignees = Array.isArray(task.assignees)
@@ -84,16 +85,22 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
   }, [dispatch, task])
 
   const handleDelete = useCallback(async () => {
+    if (acting) return
+    setActing(true)
     dispatch(removeTaskFromList({ listId, taskId: task.id }))
     try {
       await dispatch(deleteTask({ projectId, taskId: task.id })).unwrap()
       toast.success(__('Task deleted', 'wedevs-project-manager'))
     } catch {
       toast.error(__('Failed to delete task', 'wedevs-project-manager'))
+    } finally {
+      setActing(false)
     }
-  }, [dispatch, projectId, task.id, listId, toast, __])
+  }, [dispatch, projectId, task.id, listId, toast, __, acting])
 
   const handleDuplicate = useCallback(async () => {
+    if (acting) return
+    setActing(true)
     try {
       const result = await dispatch(duplicateTask(task.id)).unwrap()
       if (result?.task) {
@@ -102,12 +109,16 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
       }
     } catch {
       toast.error(__('Failed to duplicate task', 'wedevs-project-manager'))
+    } finally {
+      setActing(false)
     }
-  }, [dispatch, task.id, listId, toast, __])
+  }, [dispatch, task.id, listId, toast, __, acting])
 
   const taskIsPrivate = checkPrivate(task.meta?.privacy)
 
   const handleTogglePrivacy = useCallback(async () => {
+    if (acting) return
+    setActing(true)
     const newPrivacy = taskIsPrivate ? 0 : 1
     dispatch(updateTaskPrivacy({ taskId: task.id, privacy: newPrivacy }))
     try {
@@ -116,8 +127,10 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
     } catch {
       dispatch(updateTaskPrivacy({ taskId: task.id, privacy: taskIsPrivate ? 1 : 0 }))
       toast.error(__('Failed to update privacy', 'wedevs-project-manager'))
+    } finally {
+      setActing(false)
     }
-  }, [api, projectId, task.id, taskIsPrivate, dispatch, toast, __])
+  }, [api, projectId, task.id, taskIsPrivate, dispatch, toast, __, acting])
 
   const handleMoved = useCallback((taskId, fromListId, toListId) => {
     dispatch(removeTaskFromList({ listId: fromListId, taskId }))
@@ -174,6 +187,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
           data-testid="pm-task-status"
           className="shrink-0 focus:outline-none"
           disabled={toggling}
+          aria-busy={toggling || undefined}
           aria-pressed={isComplete}
           aria-label={isComplete
             ? __('Mark "%s" incomplete', 'wedevs-project-manager').replace('%s', task.title)
@@ -324,7 +338,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
               {__('Edit', 'wedevs-project-manager')}
             </DropdownMenuItem>
             {mayEdit && (
-              <DropdownMenuItem data-testid="pm-task-menu-duplicate" onClick={handleDuplicate}>
+              <DropdownMenuItem data-testid="pm-task-menu-duplicate" onClick={handleDuplicate} disabled={acting}>
                 <Copy className="h-4 w-4 mr-2" />
                 {__('Duplicate', 'wedevs-project-manager')}
               </DropdownMenuItem>
@@ -336,7 +350,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
               </DropdownMenuItem>
             )}
             {mayEdit && (
-              <DropdownMenuItem data-testid="pm-task-menu-privacy" onClick={() => isPro && handleTogglePrivacy()} disabled={!isPro}>
+              <DropdownMenuItem data-testid="pm-task-menu-privacy" onClick={() => isPro && handleTogglePrivacy()} disabled={!isPro || acting}>
                 {taskIsPrivate ? (
                   <><Unlock className="h-4 w-4 mr-2" />{__('Make Public', 'wedevs-project-manager')}</>
                 ) : (
@@ -350,6 +364,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
                 data-testid="pm-task-menu-delete"
                 className="text-destructive focus:text-destructive"
                 onClick={handleDelete}
+                disabled={acting}
               >
                 <Trash2 className="h-4 w-4 mr-2" />
                 {__('Delete', 'wedevs-project-manager')}

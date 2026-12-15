@@ -68,6 +68,7 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
   const [editNewFiles, setEditNewFiles] = useState([])
   const [editDeletedIds, setEditDeletedIds] = useState([])
   const [saving, setSaving] = useState(false)
+  const [deletingId, setDeletingId] = useState(null)
 
   const setReplies = useCallback((next) => onRepliesChange?.(comment.id, next), [onRepliesChange, comment?.id])
 
@@ -121,7 +122,7 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
   }
 
   const handleSave = useCallback(async () => {
-    if (!editText.trim() || !editingId) return
+    if (!editText.trim() || !editingId || saving) return
     setSaving(true)
     try {
       const mentioned = mentionedUserIds(editText)
@@ -148,17 +149,21 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
       toast.error(__('Failed to update reply', 'wedevs-project-manager'), typeof err === 'string' ? err : err?.message)
     }
     setSaving(false)
-  }, [api, toast, projectId, editingId, editText, editNewFiles, editDeletedIds, replies, setReplies])
+  }, [api, toast, projectId, editingId, editText, editNewFiles, editDeletedIds, replies, saving, setReplies])
 
   const handleDelete = useCallback(async (replyId) => {
+    if (deletingId) return
+    setDeletingId(replyId)
     try {
       await api.post(`projects/${projectId}/comments/${replyId}/delete`)
       setReplies(replies.filter((r) => r.id !== replyId))
       toast.success(__('Reply deleted', 'wedevs-project-manager'))
     } catch {
       toast.error(__('Failed to delete reply', 'wedevs-project-manager'))
+    } finally {
+      setDeletingId(null)
     }
-  }, [api, toast, projectId, replies, setReplies])
+  }, [api, toast, projectId, replies, deletingId, setReplies])
 
   if (!comment?.id) return null
 
@@ -202,8 +207,8 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
                           <button type="button" data-testid="pm-comment-reply-edit" onClick={() => startEdit(reply)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')} aria-label={__('Edit', 'wedevs-project-manager')}>
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
-                          <button type="button" data-testid="pm-comment-reply-delete" onClick={() => handleDelete(reply.id)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-destructive" title={__('Delete', 'wedevs-project-manager')} aria-label={__('Delete', 'wedevs-project-manager')}>
-                            <Trash2 className="h-3.5 w-3.5" />
+                          <button type="button" data-testid="pm-comment-reply-delete" onClick={() => handleDelete(reply.id)} disabled={deletingId === reply.id} aria-busy={deletingId === reply.id || undefined} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-destructive disabled:opacity-50" title={__('Delete', 'wedevs-project-manager')} aria-label={__('Delete', 'wedevs-project-manager')}>
+                            {deletingId === reply.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                           </button>
                         </>)}
                       </span>
@@ -222,8 +227,8 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
                       )}
                       <FileUploadArea files={editNewFiles} onFilesChange={setEditNewFiles} compact />
                       <div className="flex items-center gap-2">
-                        <Button data-testid="pm-comment-reply-save" size="sm" className="h-9 text-sm" onClick={handleSave} disabled={saving || !editText.trim()}>
-                          {saving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save', 'wedevs-project-manager')}
+                        <Button data-testid="pm-comment-reply-save" size="sm" className="h-9 text-sm" onClick={handleSave} disabled={!editText.trim()} busy={saving}>
+                          {__('Save', 'wedevs-project-manager')}
                         </Button>
                         <Button size="sm" variant="ghost" className="h-9 text-sm" onClick={cancelEdit} disabled={saving}>{__('Cancel', 'wedevs-project-manager')}</Button>
                       </div>
@@ -270,8 +275,8 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
               />
               <FileUploadArea files={replyFiles} onFilesChange={setReplyFiles} compact />
               <div className="flex items-center gap-2">
-                <Button size="sm" className="h-9 text-sm" data-testid="pm-reply-send" onClick={handleSend} disabled={sending || !replyText.trim()}>
-                  {sending ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Sending...', 'wedevs-project-manager')}</> : __('Reply', 'wedevs-project-manager')}
+                <Button size="sm" className="h-9 text-sm" data-testid="pm-reply-send" onClick={handleSend} disabled={!replyText.trim()} busy={sending}>
+                  {__('Reply', 'wedevs-project-manager')}
                 </Button>
                 <Button size="sm" variant="ghost" className="h-9 text-sm" onClick={closeComposer} disabled={sending}>{__('Cancel', 'wedevs-project-manager')}</Button>
               </div>

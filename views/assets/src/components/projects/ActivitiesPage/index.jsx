@@ -14,7 +14,7 @@ import { EmptyState } from '@components/common/EmptyState';
 import { Badge } from '@components/ui/badge';
 import { Separator } from '@components/ui/separator';
 import { Avatar, AvatarFallback } from '@components/ui/avatar';
-import { Activity, CheckSquare, MessageSquare, FileText, Edit3, ArrowUpDown, ChevronDown, Loader2, BarChart2, Clock, PlusCircle, RefreshCw, Crown } from 'lucide-react';
+import { Activity, CheckSquare, MessageSquare, FileText, Edit3, ArrowUpDown, ChevronDown, BarChart2, Clock, PlusCircle, RefreshCw, Crown } from 'lucide-react';
 import { extractDateStr, toLocalDateStr, siteTodayStr } from '@lib/pm-utils';
 import { cn } from '@lib/utils';
 import { ACTION_SOFT_MAP, ACTION_LABELS } from './constants';
@@ -69,6 +69,7 @@ export default function ActivitiesPage() {
   }, [taskSheetOpen, taskModified]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const loadMore = async () => {
+    if (loadingMore) return;
     setLoadingMore(true);
     const nextPage = page + 1;
     try {
@@ -285,8 +286,8 @@ export default function ActivitiesPage() {
 
               {hasMore && (
                 <div className="text-center pt-2 pb-1">
-                  <Button variant="outline" size="sm" onClick={loadMore} disabled={loadingMore} className="gap-2 h-11 px-5">
-                    {loadingMore ? <Loader2 className="h-4 w-4 animate-spin" /> : <ChevronDown className="h-4 w-4" />}
+                  <Button variant="outline" size="sm" onClick={loadMore} busy={loadingMore} className="gap-2 h-11 px-5">
+                    <ChevronDown className="h-4 w-4" />
                     {__('Load More', 'wedevs-project-manager')}
                   </Button>
                   <p className="text-[13px] text-pm-text-muted/50 mt-1.5">

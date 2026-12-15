@@ -58,6 +58,7 @@ export default function KanbanBoard() {
   const [bgDialogOpen, setBgDialogOpen] = useState(false);
   const [bgFiles, setBgFiles] = useState([]);
   const [bgUploading, setBgUploading] = useState(false);
+  const [clearingBg, setClearingBg] = useState(false);
 
   useEffect(() => {
     if (!projectId) return;
@@ -75,13 +76,13 @@ export default function KanbanBoard() {
   const persistBg = useCallback((url, attachmentId = 0) => {
     setBoardBg(url);
     setBoardBgId(attachmentId);
-    api.post(`projects/${projectId}/kanboard-background`, { background: url, attachment_id: attachmentId })
+    return api.post(`projects/${projectId}/kanboard-background`, { background: url, attachment_id: attachmentId })
       .catch(() => toast.error(__("Couldn't save background", 'wedevs-project-manager')));
   }, [projectId]);
 
   const handleBgUpload = useCallback(async () => {
     const file = bgFiles[0];
-    if (!file) return;
+    if (!file || bgUploading) return;
     setBgUploading(true);
     try {
       const fd = new FormData();
@@ -99,16 +100,22 @@ export default function KanbanBoard() {
     } finally {
       setBgUploading(false);
     }
-  }, [bgFiles, projectId, persistBg]);
+  }, [bgFiles, bgUploading, projectId, persistBg]);
 
   const clearBoardBg = useCallback(async () => {
+    if (clearingBg) return;
     const ok = await confirm(
       __("Remove the board background image? The uploaded image will be deleted.", 'wedevs-project-manager'),
       __("Remove background", 'wedevs-project-manager'),
     );
     if (!ok) return;
-    persistBg("", 0); // server deletes the previously stored asset
-  }, [persistBg, confirm]);
+    setClearingBg(true);
+    try {
+      await persistBg("", 0); // server deletes the previously stored asset
+    } finally {
+      setClearingBg(false);
+    }
+  }, [clearingBg, persistBg, confirm]);
 
   const loadAllBoards = useCallback(() => {
     if (!projectId) return;
@@ -442,6 +449,7 @@ export default function KanbanBoard() {
                   variant="ghost"
                   className="h-8 w-8 p-0 text-pm-text-muted hover:text-pm-text-primary"
                   onClick={clearBoardBg}
+                  busy={clearingBg}
                   title={__("Remove background", 'wedevs-project-manager')}
                   aria-label={__("Remove background", 'wedevs-project-manager')}
                 >
@@ -469,6 +477,7 @@ export default function KanbanBoard() {
 
       <FilterPanel
         onActiveCountChange={setFilterCount}
+        busy={searching}
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
         projectId={projectId}
@@ -508,8 +517,8 @@ export default function KanbanBoard() {
             <Button className="h-11 px-5" variant="outline" onClick={() => { setBgDialogOpen(false); setBgFiles([]); }}>
               {__("Cancel", 'wedevs-project-manager')}
             </Button>
-            <Button className="h-11 px-5" onClick={handleBgUpload} disabled={!bgFiles.length || bgUploading}>
-              {bgUploading ? __("Uploading…", 'wedevs-project-manager') : __("Set background", 'wedevs-project-manager')}
+            <Button className="h-11 px-5" onClick={handleBgUpload} disabled={!bgFiles.length} busy={bgUploading}>
+              {__("Set background", 'wedevs-project-manager')}
             </Button>
           </DialogFooter>
         </DialogContent>

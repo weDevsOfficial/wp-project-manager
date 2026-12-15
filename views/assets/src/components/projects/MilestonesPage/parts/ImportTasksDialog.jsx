@@ -210,7 +210,7 @@ export default function ImportTasksDialog({ open, onOpenChange, milestone, proje
           <Button variant="outline" className="h-11 px-5" onClick={() => onOpenChange(false)}>
             {__("Cancel", 'wedevs-project-manager')}
           </Button>
-          <Button className="h-11 px-5" onClick={handleLink} disabled={selected.length === 0 || linking}>
+          <Button className="h-11 px-5" onClick={handleLink} disabled={selected.length === 0} busy={linking}>
             <ListChecks className="h-4 w-4 mr-1" />
             {__("Link", 'wedevs-project-manager')} {selected.length > 0 && `(${selected.length})`}
           </Button>

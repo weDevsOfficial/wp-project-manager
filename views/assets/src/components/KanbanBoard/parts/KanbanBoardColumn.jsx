@@ -97,6 +97,7 @@ export default function KanbanBoardColumn({
   const [colorOpen, setColorOpen] = useState(false);
   const [taskLists, setTaskLists] = useState([]);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const sentinelRef = useRef(null);
   const dueDateInputRef = useRef(null);
 
@@ -333,7 +334,12 @@ export default function KanbanBoardColumn({
                     {canManage && (
                       <DropdownMenuItem
                         className="text-destructive"
-                        onClick={() => onDelete(board.id)}
+                        disabled={deleting}
+                        onClick={async () => {
+                          if (deleting) return;
+                          setDeleting(true);
+                          try { await onDelete(board.id); } finally { setDeleting(false); }
+                        }}
                       >
                         <Trash2 className="h-4 w-4 mr-2" />
                         {__("Delete", 'wedevs-project-manager')}
@@ -624,10 +630,11 @@ export default function KanbanBoardColumn({
                     <Button
                       size="sm"
                       className="h-11 text-sm px-3"
-                      disabled={creating || !newTaskTitle.trim()}
+                      disabled={!newTaskTitle.trim()}
+                      busy={creating}
                       onClick={handleCreateTask}
                     >
-                      {creating ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__("Adding...", 'wedevs-project-manager')}</> : __("Add task", 'wedevs-project-manager')}
+                      {__("Add task", 'wedevs-project-manager')}
                     </Button>
                   </div>
                 </div>

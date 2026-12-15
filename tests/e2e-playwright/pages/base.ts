@@ -5,6 +5,7 @@ import { Urls, AdminPaths } from '../utils/testData';
 import { API_TIMEOUT, waitForApi, waitForIdle, waitForPmSpa } from '../utils/waits';
 import { faker } from '@faker-js/faker';
 import { assertNoFullPageLoad, guardSpa } from '../utils/spaGuard';
+import { slowApi } from '../utils/slowApi';
 
 export class Base {
   readonly page: Page;
@@ -32,6 +33,7 @@ export class Base {
   constructor(page: Page) {
     this.page = page;
     guardSpa(page);
+    slowApi(page);
   }
 
   // Locate by data-testid; with `text`, keep only the matches whose visible text

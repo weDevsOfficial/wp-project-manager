@@ -167,7 +167,7 @@ export default function StructurePreview({ data, onCreate, disabled, created }) 
 
       {!created && (
         <div className="mt-3 flex justify-end">
-          <Button onClick={handleCreate} disabled={disabled} className="gap-2 h-11 px-5">
+          <Button onClick={handleCreate} busy={disabled} className="gap-2 h-11 px-5">
             <AiMagic className="h-4 w-4" />
             {__('Create project', 'wedevs-project-manager')}
           </Button>
