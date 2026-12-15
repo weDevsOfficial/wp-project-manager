@@ -61,7 +61,6 @@
     "cmdk": "^1.1.1",
     "date-fns": "^4.4.0",
     "dompurify": "^3.5.1",
-    "lucide-react": "^0.400.0",
     "react": "^18.3.1",
     "react-day-picker": "^10.0.3",
     "react-dom": "^18.3.1",
