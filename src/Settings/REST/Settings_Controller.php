@@ -12,7 +12,7 @@ use WeDevs\PM\Settings\Models\Settings;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\Settings\Helper\Settings as Settings_Helper;
 use WeDevs\PM\Settings\Transformers\Settings_Transformer;
-use WeDevs\PM\Settings\Controllers\AI_Settings_Controller;
+use WeDevs\PM\Settings\AI\Api_Key;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -249,7 +249,7 @@ class Settings_Controller extends RestController {
 
         // AI API keys are encrypted at rest; decrypt for the reveal response only.
         if ( 0 === strpos( $key, 'ai_api_key_' ) ) {
-            $decrypted = AI_Settings_Controller::decrypt_api_key_static( $value );
+            $decrypted = Api_Key::decrypt( $value );
 
             if ( '' !== $decrypted ) {
                 $value = $decrypted;

@@ -3,7 +3,7 @@
 namespace WeDevs\PM\Settings\AI;
 
 use WeDevs\PM\Settings\Models\Settings;
-use WeDevs\PM\Settings\Controllers\AI_Settings_Controller;
+use WeDevs\PM\Settings\AI\Api_Key;
 
 /**
  * AI Configuration - Single Source of Truth
@@ -86,7 +86,7 @@ class Config {
         $api_key_setting = Settings::where('key', $api_key_key)->first();
 
         if ($api_key_setting && !empty($api_key_setting->value)) {
-            $decrypted = AI_Settings_Controller::decrypt_api_key_static($api_key_setting->value);
+            $decrypted = Api_Key::decrypt($api_key_setting->value);
             if (!empty($decrypted)) {
                 return $decrypted;
             }

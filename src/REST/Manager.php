@@ -24,6 +24,7 @@ class Manager {
         \WeDevs\PM\User\REST\Users_Controller::class,
         \WeDevs\PM\Settings\REST\Task_Types_Controller::class,
         \WeDevs\PM\Settings\REST\Settings_Controller::class,
+        \WeDevs\PM\Settings\REST\AI_Settings_Controller::class,
     ];
 
     /**
