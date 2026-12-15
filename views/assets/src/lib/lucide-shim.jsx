@@ -30,7 +30,7 @@ import {
   PlusSignIcon as Hi_PlusSignIcon,
   BarChartIcon as Hi_BarChartIcon,
   BellIcon as Hi_BellIcon,
-  Invoice01Icon as Hi_Invoice01Icon,
+  Invoice02Icon as Hi_Invoice02Icon,
   MailSend01Icon as Hi_MailSend01Icon,
   BoldIcon as Hi_BoldIcon,
   BookOpen01Icon as Hi_BookOpen01Icon,
@@ -325,7 +325,7 @@ export const Presentation = /*#__PURE__*/ make(Hi_Presentation01Icon);
 export const Puzzle = /*#__PURE__*/ make(Hi_PuzzleIcon);
 export const Quote = /*#__PURE__*/ make(Hi_QuoteDownIcon);
 export const Radio = /*#__PURE__*/ make(Hi_Radio01Icon);
-export const Receipt = /*#__PURE__*/ make(Hi_Invoice01Icon);
+export const Receipt = /*#__PURE__*/ make(Hi_Invoice02Icon);
 export const Redo = /*#__PURE__*/ make(Hi_RedoIcon);
 export const RefreshCw = /*#__PURE__*/ make(Hi_RefreshIcon);
 export const RemoveFormatting = /*#__PURE__*/ make(Hi_TextClearIcon);
