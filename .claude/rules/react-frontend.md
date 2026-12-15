@@ -56,6 +56,7 @@
 - **Quick-action size:** buttons in popovers and inline create/edit forms are small (`h-8 px-3 text-[13px]`, with matching inputs). Page actions, toolbars and dialog footers keep the 44px size.
 - **No animations or transitions.** Only loading indicators (`animate-spin`, `animate-pulse`, the indeterminate bar) and drag-and-drop motion (dnd-kit sorting transitions) move. Tailwind's transition utilities are off and `tailwindcss-animate` is removed.
 - **Empty states:** `components/common/EmptyState.jsx`. Default is a dashed frame. `bordered` makes it a card (page level). `bordered={false}` drops the frame inside framed parents and popovers. `compact` for tabs and panels.
+- **Current choice in a menu:** a single-choice menu (sort, priority, status) uses `DropdownMenuRadioGroup` + `DropdownMenuRadioItem`, which marks the current value with a check. Do not grey out or disable the current option.
 - **Filters:** Filter/Apply buttons are disabled until the draft differs from the applied filters (see `KanbanBoard/parts/FilterPanel.jsx`, My Tasks).
 - **Task quick actions:** shared in `components/tasks/TaskQuickActions.jsx` (`useTaskQuickActions`, `TaskQuickActionItems`), used by `TaskRow` and My Tasks rows. Edits send only the changed field.
 - **Task list sort:** `?sort=` in the URL (`due`, `priority`, `title`, `newest`); `sortTaskList()` and `TASK_SORTS` in `lib/pm-utils.js`. Sorting changes the display only; drag-and-drop reorder is off while a sort is active.
