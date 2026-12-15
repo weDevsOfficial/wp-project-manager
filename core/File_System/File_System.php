@@ -410,8 +410,17 @@ Class File_System {
         if ( $file ) {
             // Protected files have no public URL: url and thumb point at the gated route.
             $protected = self::is_protected( $attachment_id );
+
+            // Project files are private attachments; their names must not get the "Private: " prefix.
+            $bare_title = function () {
+                return '%s';
+            };
+            add_filter( 'private_title_format', $bare_title );
+            $name = get_the_title( $attachment_id );
+            remove_filter( 'private_title_format', $bare_title );
+
             $response  = array(
-                'name' => get_the_title( $attachment_id ),
+                'name' => $name,
                 'url'  => $protected ? self::gated_url( $attachment_id, $file_row ) : wp_get_attachment_url( $attachment_id ),
             );
 
