@@ -213,7 +213,10 @@ class Drive_Controller extends RestController {
             return new \WP_Error( 'pm_google_forbidden', __( 'Google Drive in comments is turned off.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
-        if ( ! $this->can_manage_attachable( $type, $id, $project_id ) ) {
+        // A task's assignees work on it, so they may add files to it too.
+        $works_on_task = 'task' === $type && current_user_can( 'pm_complete_task', $id, $project_id );
+
+        if ( ! $works_on_task && ! $this->can_manage_attachable( $type, $id, $project_id ) ) {
             return new \WP_Error( 'pm_google_forbidden', 'comment' === $type ? __( 'You can only attach Drive files to your own comment.', 'wedevs-project-manager' ) : __( 'You have no permission to change the Drive files of this item.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
@@ -270,7 +273,10 @@ class Drive_Controller extends RestController {
 
         $row = Google_Drive_File::where( 'id', $id )->where( 'project_id', $project_id )->first();
         if ( $row ) {
-            if ( ! $this->can_manage_attachable( $row->attachable_type, $row->attachable_id, $project_id ) ) {
+            // Whoever attached the file may take it off again.
+            $own = (int) $row->user_id === get_current_user_id();
+
+            if ( ! $own && ! $this->can_manage_attachable( $row->attachable_type, $row->attachable_id, $project_id ) ) {
                 return new \WP_Error( 'pm_google_forbidden', 'comment' === $row->attachable_type ? __( 'You can only remove Drive files from your own comment.', 'wedevs-project-manager' ) : __( 'You have no permission to change the Drive files of this item.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
             }
             do_action( 'pm_google_drive_file_detached', $row );
