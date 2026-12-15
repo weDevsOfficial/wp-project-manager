@@ -6,7 +6,6 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 * Email Notification When a new project created
 */
 use WeDevs\PM\Core\Notifications\Email;
-use WeDevs\PM\Project\Models\Project;
 
 class Update_Message_Notification extends Email {
     
@@ -24,7 +23,7 @@ class Update_Message_Notification extends Email {
         $message            = $message['data'];
         $project_id         = $message['project_id'];
         $project            = wedevs_pm_get_projects( ['id' => $project_id, 'with' => 'assignees'] );
-        $project            = $project['data']; //Project::with('assignees', 'managers')->find( $request['project_id'] );
+        $project            = $project['data'];;
         $message['project'] = $project;
         $users              = [];
         $notify_users       = is_array( $request['notify_users'] )

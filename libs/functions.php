@@ -8,8 +8,8 @@ use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Task\Controllers\Task_Controller;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
-use Illuminate\Database\Eloquent\Collection;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 
 /**
  * Get translated text (Deprecated)
@@ -357,9 +357,7 @@ function wedevs_pm_is_user_in_project( $project_id, $user_id = false ) {
     $project_id = (int) $project_id;
     $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $user_in_project = WeDevs\PM\User\Models\User_Role::where( 'project_id', $project_id )
-        ->where( 'user_id', $user_id )
-        ->first();
+    $user_in_project = ( new User_Role_Store() )->find_first( [ 'project_id' => $project_id, 'user_id' => $user_id ] );
 
     return $user_in_project ? true : false;
 }
@@ -388,9 +386,7 @@ function wedevs_pm_get_role( $project_id, $user_id = false ) {
     $project_id = (int) $project_id;
     $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $role = WeDevs\PM\User\Models\User_Role::where( 'project_id', $project_id )
-        ->where( 'user_id', $user_id )
-        ->first();
+    $role = ( new User_Role_Store() )->find_first( [ 'project_id' => $project_id, 'user_id' => $user_id ] );
     $role = $role ? ( new WeDevs\PM\Role\DataStore\Role_Store() )->read( $role->role_id ) : null;
 
     // The role row can point at a role that no longer exists (e.g. Pro's client
@@ -836,7 +832,7 @@ function wedevs_pm_get_project_page( $type = false ) {
 }
 
 function wedevs_pm_total_projects() {
-    $project = Project::count();
+    $project = ( new Project_Store() )->count();
     return $project;
 }
 

@@ -7,7 +7,8 @@ use Carbon\Carbon;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\User\Models\User_Role;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\User\Helper\Avatar;
 use WeDevs\PM\Dashboard\Services\Activity_Feed;
 use WeDevs\PM\Dashboard\Services\Team_Workload;
@@ -99,11 +100,7 @@ class Dashboard_Controller extends RestController {
 
     /** Client (role 3) in every project the caller belongs to. */
     protected function is_client_only() {
-        $roles = User_Role::where( 'user_id', $this->user_id )
-            ->distinct()
-            ->pluck( 'role_id' )
-            ->map( 'absint' )
-            ->all();
+        $roles = ( new User_Role_Store() )->distinct( 'role_id', [ 'user_id' => $this->user_id ] );
 
         return ! empty( $roles ) && ! array_diff( $roles, [ 3 ] );
     }
@@ -160,12 +157,7 @@ class Dashboard_Controller extends RestController {
 
     /** Projects where the caller holds the Manager role (role_id 1). */
     protected function managed_project_ids() {
-        return User_Role::where( 'user_id', $this->user_id )
-            ->where( 'role_id', 1 )
-            ->distinct()
-            ->pluck( 'project_id' )
-            ->map( 'absint' )
-            ->all();
+        return ( new User_Role_Store() )->distinct( 'project_id', [ 'user_id' => $this->user_id, 'role_id' => 1 ] );
     }
 
     /** @return array projects the caller manages (admin = every project). */
@@ -174,11 +166,7 @@ class Dashboard_Controller extends RestController {
     }
 
     protected function scoped_project_ids() {
-        return User_Role::where( 'user_id', $this->user_id )
-            ->distinct()
-            ->pluck( 'project_id' )
-            ->map( 'absint' )
-            ->all();
+        return ( new User_Role_Store() )->distinct( 'project_id', [ 'user_id' => $this->user_id ] );
     }
 
     /** @return array project ids the caller is limited to (admin = no limit). */
@@ -281,7 +269,7 @@ class Dashboard_Controller extends RestController {
     }
 
     /**
-     * Correlated count of a project's parent tasks for a Project query select.
+     * Correlated count of a project's parent tasks, a column for projects().
      *
      * @param string $where Prepared conditions on t (" AND ...").
      * @param string $alias Column alias.
@@ -295,14 +283,16 @@ class Dashboard_Controller extends RestController {
         return "( SELECT COUNT(*) FROM {$tasks} t WHERE {$projects}.id = t.project_id AND t.parent_id = 0{$where} ) AS {$alias}";
     }
 
-    protected function project_query() {
-        $query = Project::query();
-
-        if ( ! $this->is_admin ) {
-            $query->whereIn( 'id', $this->scope_ids() );
-        }
-
-        return $query;
+    /**
+     * The scoped projects, with extra columns.
+     *
+     * @param string[] $columns Column SQL from project_task_count().
+     * @param string   $where   Prepared conditions (" AND ...").
+     *
+     * @return Project[]
+     */
+    protected function projects( array $columns, $where = '' ) {
+        return ( new Project_Store() )->with_columns( $this->is_admin ? null : $this->scope_ids(), $columns, $where );
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -370,12 +360,9 @@ class Dashboard_Controller extends RestController {
         global $wpdb;
 
         $today    = Carbon::today();
-        $projects = (clone $this->project_query())
-            ->select( esc_sql( wedevs_pm_tb_prefix() . 'pm_projects' ) . '.*' )
-            ->selectRaw( $this->project_task_count( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, $today->format( 'Y-m-d' ) ), 'overdue_count' ) )
-            ->get();
+        $projects = $this->projects( [ $this->project_task_count( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, $today->format( 'Y-m-d' ) ), 'overdue_count' ) ] );
 
-        $total = $projects->count();
+        $total = count( $projects );
         $completed = $on_track = $at_risk = $archived = 0;
 
         $late_milestone_projects = array_flip( array_column( $this->milestone_rows( true, 0 ), 'project_id' ) );
@@ -842,16 +829,13 @@ class Dashboard_Controller extends RestController {
 
         global $wpdb;
 
-        $projects = (clone $this->project_query())
-            ->where( 'status', '!=', Project::COMPLETE )
-            ->where( 'status', '!=', Project::ARCHIVED )
-            ->select( esc_sql( wedevs_pm_tb_prefix() . 'pm_projects' ) . '.*' )
-            ->selectRaw( $this->project_task_count( '', 'total_tasks' ) )
-            ->selectRaw( $this->project_task_count( $wpdb->prepare( ' AND t.status = %d', Task::COMPLETE ), 'completed_tasks' ) )
-            ->selectRaw( $this->project_task_count( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, $today->format( 'Y-m-d' ) ), 'overdue_tasks' ) )
-            ->get();
+        $projects = $this->projects( [
+            $this->project_task_count( '', 'total_tasks' ),
+            $this->project_task_count( $wpdb->prepare( ' AND t.status = %d', Task::COMPLETE ), 'completed_tasks' ),
+            $this->project_task_count( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, $today->format( 'Y-m-d' ) ), 'overdue_tasks' ),
+        ], $wpdb->prepare( ' AND status != %d AND status != %d', Project::COMPLETE, Project::ARCHIVED ) );
 
-        $rows = $projects->map( function ( $p ) {
+        $rows = array_map( function ( $p ) {
             $total = (int) $p->total_tasks;
             $done  = (int) $p->completed_tasks;
             $pct   = $total > 0 ? (int) round( ( $done / $total ) * 100 ) : 0;
@@ -866,7 +850,7 @@ class Dashboard_Controller extends RestController {
                 'overdue'    => (int) $p->overdue_tasks,
                 'risk'       => $p->overdue_tasks > 0 ? 'at_risk' : 'on_track',
             ];
-        } )->all();
+        }, $projects );
 
         // Busiest / riskiest first.
         usort( $rows, function ( $a, $b ) {

@@ -39,9 +39,14 @@ function wedevs_pm_unique ($value, $args) {
     $id = empty( $args[2] ) ? 0 : intval( $args[2] );
     
 
-    $calssname = "WeDevs\PM\\" .$model. "\\Models\\" .$model;
-    if ( class_exists( $calssname ) ) {
-        return ! $calssname::where($collumn, $value )->where('id', '!=', $id)->exists();
+    // The model's store, e.g. Project_Store for pm_unique:Project,title.
+    $store = "WeDevs\\PM\\" . $model . "\\DataStore\\" . $model . "_Store";
+    $class = "WeDevs\\PM\\" . $model . "\\Models\\" . $model;
+
+    if ( class_exists( $store ) && class_exists( $class ) && in_array( $collumn, $class::FIELDS, true ) ) {
+        global $wpdb;
+
+        return ! ( new $store() )->count( [ 'where' => [ $collumn => $value ], 'extra' => $wpdb->prepare( ' AND id != %d', $id ) ] );
     }
 
     return true;

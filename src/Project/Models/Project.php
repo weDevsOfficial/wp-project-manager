@@ -2,107 +2,136 @@
 
 namespace WeDevs\PM\Project\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
+use ArrayAccess;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 use WeDevs\PM\Project\Project_Status;
-use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\User\Models\User;
-use WeDevs\PM\Role\DataStore\Role_Store;
+use WeDevs\PM\Common\DataStore\Meta_Store;
 
-class Project extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-	use Project_Status, Model_Events;
+/**
+ * A project: a pm_projects row. status reads as its name and favourite as the
+ * current user's favourite_project meta row, as the ORM model's accessors gave
+ * them to hooks and add-ons; get_prop() reads the stored value. ArrayAccess
+ * because templates and add-ons read a project as $project['title'] too.
+ */
+class Project extends Base_Model implements ArrayAccess {
 
-	const INCOMPLETE = 0;
-	const COMPLETE   = 1;
+    use Project_Status;
+
+    const TABLE = 'pm_projects';
+
+    const INCOMPLETE = 0;
+    const COMPLETE   = 1;
     const PENDING    = 2;
     const ARCHIVED   = 3;
 
-    protected $table = 'pm_projects';
-
-    protected $fillable = [
-		'title',
-		'description',
-		'status',
-		'budget',
-		'pay_rate',
-		'est_completion_date',
-		'color_code',
-		'order',
+    const FIELDS = [
+        'title',
+        'description',
+        'status',
+        'budget',
+        'pay_rate',
+        'est_completion_date',
+        'color_code',
+        'order',
         'projectable_type',
         'completed_at',
-		'created_by',
-		'updated_by',
+        'created_by',
+        'updated_by',
     ];
 
-    protected $dates = [
-    	'est_completion_date'
-    ];
+    /**
+     * @param string $key Column, or favourite.
+     *
+     * @return mixed
+     */
+    public function __get( $key ) {
+        if ( 'status' === $key ) {
+            $value = (int) $this->get_prop( 'status' );
 
-    public function scopeSearch( $query, $search ) { 
-        $query->where('title',  'LIKE', '%'.$search.'%' )->orWhere( 'description', 'LIKE', '%'.$search.'%');
+            return array_key_exists( $value, self::$status ) ? self::$status[ $value ] : self::$status[0];
+        }
+
+        if ( 'favourite' === $key ) {
+            return ( new Meta_Store() )->find_first( [
+                'project_id'  => $this->get_id(),
+                'meta_key'    => 'favourite_project', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+                'entity_type' => 'project',
+                'entity_id'   => get_current_user_id(),
+            ] );
+        }
+
+        return parent::__get( $key );
     }
 
     /**
-     *  we join pm_roles table with pm_role_user 
+     * @param string $key Column, or favourite.
+     *
+     * @return bool
      */
-    public function assignees() {
-        $role_id = array_map( function ( $role ) {
-            return $role->get_id();
-        }, ( new Role_Store() )->query( [ 'where' => [ 'status' => 1 ] ] ) );
-        
-        return $this->belongsToMany( 'WeDevs\PM\User\Models\User', wedevs_pm_tb_prefix() . 'pm_role_user', 'project_id', 'user_id' )
-            ->whereIn( 'role_id', $role_id)
-            ->withPivot( 'project_id', 'role_id' ); 
+    public function __isset( $key ) {
+        return null !== $this->__get( $key );
     }
 
     /**
-     * Projects with a pm_meta row of theirs (project_id), as
-     * whereHas('meta', $where) read them.
+     * The row as the ORM's toArray() gave it (to the wedevs_cpm_project_*
+     * hooks): id as an int, status as its name.
      *
-     * @param \Illuminate\Database\Eloquent\Builder $query Query.
-     * @param callable|null                         $where Narrows the pm_meta row.
-     *
-     * @return \Illuminate\Database\Eloquent\Builder
+     * @return array
      */
-    public function scopeWhereMeta( $query, $where = null ) {
-        $projects = $this->getTable();
-        $meta     = wedevs_pm_tb_prefix() . 'pm_meta';
+    public function toArray() {
+        $data = $this->to_array();
 
-        return $query->whereExists( function ( $q ) use ( $projects, $meta, $where ) {
-            $q->from( $meta )->whereColumn( "{$projects}.id", "{$meta}.project_id" );
-
-            if ( $where ) {
-                $where( $q );
+        foreach ( [ 'id', 'status' ] as $key ) {
+            if ( isset( $data[ $key ] ) ) {
+                $data[ $key ] = $this->__get( $key );
             }
-        } );
+        }
+
+        return $data;
     }
 
-    public function managers() {
-        $role    = ( new Role_Store() )->find_by_slug( 'manager' );
-        $role_id = $role ? $role->get_id() : 0;
-        return $this->assignees()->where('role_id', $role_id);
+    /**
+     * @param mixed $offset Column.
+     *
+     * @return bool
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetExists( $offset ) {
+        return $this->__isset( $offset );
     }
 
-    public function co_workers() {
-        $role    = ( new Role_Store() )->find_by_slug( 'co_worker' );
-        $role_id = $role ? $role->get_id() : 0;
-        return $this->assignees()->where('role_id', $role_id);
+    /**
+     * @param mixed $offset Column.
+     *
+     * @return mixed
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetGet( $offset ) {
+        return $this->__get( $offset );
     }
 
-    public function getFavouriteAttribute(  ) {
-        $user_id = get_current_user_id();
-        $favourite = ( new \WeDevs\PM\Common\DataStore\Meta_Store() )->find_first( [
-            'project_id'  => $this->id,
-            'meta_key'    => 'favourite_project', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
-            'entity_type' => 'project',
-            'entity_id'   => $user_id,
-        ] );
-        
-
-        return empty($favourite) ? null: $favourite;
+    /**
+     * @param mixed $offset Column.
+     * @param mixed $value  Value.
+     *
+     * @return void
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetSet( $offset, $value ) {
+        $this->set_prop( $offset, $value );
     }
 
-    public function labels() {
-        return  apply_filters( 'wedevs_pm_task_label', $this );
+    /**
+     * @param mixed $offset Column.
+     *
+     * @return void
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetUnset( $offset ) {
+        unset( $this->data[ $offset ] );
     }
 }

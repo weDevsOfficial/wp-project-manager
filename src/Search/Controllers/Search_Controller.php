@@ -3,17 +3,13 @@
 namespace WeDevs\PM\Search\Controllers;
 
 use WP_REST_Request;
-use League\Fractal\Resource\Item as Item;
-use League\Fractal\Resource\Collection as Collection;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
-use WeDevs\PM\User\Models\User_Role;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\Common\Traits\Request_Filter;
-use WeDevs\PM\User\Models\User;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
-use Illuminate\Database\Capsule\Manager as DB;
 use WeDevs\PM\REST\RestController;
 
 class Search_Controller extends RestController {
@@ -60,49 +56,6 @@ class Search_Controller extends RestController {
         return $this->get_all_result( $string );
     }
 
-	public function search_by_client( WP_REST_Request $request ) {
-        $string = $request->get_param('query');
-		$current_user_id = get_current_user_id();
-		$projects = [];
-
-		$project_ids = [];
-
-		if ( ! wedevs_pm_has_manage_capability( $current_user_id ) ) {
-			$project_ids = $this->user_in_projects( $current_user_id );
-		}
-
-
-        $users = User::with( 'projects' )
-                ->where( 'display_name', 'like', '%'.$string.'%' )
-                ->orWhere( 'user_login',  'like', '%'.$string.'%' )
-                ->orWhere( 'user_nicename',  'like', '%'.$string.'%' )
-                ->orWhere( 'user_email', 'like', '%'.$string.'%' )
-                ->get();
-
-
-        $users->map( function( $user ) use ( &$projects, $project_ids ) {
-            $user->projects->map( function( $project ) use ( &$projects, $project_ids ) {
-
-				if ( ! empty( $project_ids ) ) {
-					if (  in_array( $project->id, $project_ids ) ) {
-						$projects[] = $project->toArray();
-					}
-				} else {
-					$projects[] = $project->toArray();
-				}
-			});
-
-        });
-
-        if ( empty( $projects ) ) {
-            $projects = [ [ "no_result" => __( "No results found.", 'wedevs-project-manager' )] ];
-        }
-
-        return $projects;
-    }
-
-
-
 	public function get_result_for_project ( $string, $project_id, $model ) {
 		if ( ! $string ) {
 			return [];
@@ -145,43 +98,22 @@ class Search_Controller extends RestController {
 	}
 
 	function search_in_project ( $string, $user_id = false ) {
-		$user_id = empty($user_id) ? get_current_user_id() : $user_id;
+		global $wpdb;
 
-		$projects = Project::where( 'title', 'like', '%'. $string.'%')->orderBy( 'created_at', 'DESC' );;
+		$user_id = empty($user_id) ? get_current_user_id() : $user_id;
+		$extra   = $wpdb->prepare( ' AND title LIKE %s', '%' . $string . '%' );
 
 		// user is assigneed in project
 		if ( !wedevs_pm_has_manage_capability( $user_id ) ){
-    		$projects = $projects->whereHas('assignees', function( $q ) use ( $user_id ) {
-				$q->where('user_id', $user_id );
-			});
+			$extra .= ' AND ' . Project_Store::member_sql( $user_id );
 		}
 
-		$projects = $projects->get(['id', 'title', 'description']);
-
+		$projects = ( new Project_Store() )->query( [ 'extra' => $extra, 'orderby' => 'created_at', 'order' => 'DESC' ] );
 
 		return $this->format_items( $projects, 'project' );
 
 	}
 
-    function search_project_type ( $string, $type = 0, $user_id = false) {
-        $user_id = empty($user_id) ? get_current_user_id() : $user_id;
-
-        $projects = Project::where( 'title', 'like', '%'. $string.'%')
-            ->where( 'status', '=', $type);
-
-        // user is assigneed in project
-        if ( !wedevs_pm_has_manage_capability( $user_id ) ){
-            $projects = $projects->whereHas('assignees', function( $q ) use ( $user_id ) {
-                $q->where('user_id', $user_id );
-            });
-        }
-
-        $projects = $projects->get(['id', 'title', 'description']);
-
-
-        return $this->format_items( $projects, 'project' );
-
-    }
 	/**
 	 * Search i tasks
 	 *
@@ -424,32 +356,12 @@ class Search_Controller extends RestController {
 	function user_in_projects ( $user_id = false ) {
 		$user_id = empty( $user_id ) ? get_current_user_id() : $user_id;
 
-		$projects_ids =  User_Role::where( 'user_id', $user_id )->get(['project_id'])->toArray();
-
-		return wp_list_pluck( $projects_ids, 'project_id' );
+		return ( new User_Role_Store() )->pluck( 'project_id', [ 'user_id' => $user_id ] );
 	}
 
 	function get_default_result() {
 		$user_id = get_current_user_id();
-		$projects = Project::where( 'status', 0 );
-
-		if ( !wedevs_pm_has_manage_capability( $user_id ) ){
-    		$projects = $projects->whereHas('assignees', function( $q ) use ( $user_id ) {
-    					$q->where('user_id', $user_id );
-    				});
-    	}
-
-		$projects = $projects->leftJoin( wedevs_pm_tb_prefix() . 'pm_meta', function ( $join ) use( $user_id ) {
-			$join->on( wedevs_pm_tb_prefix().'pm_projects.id', '=',  wedevs_pm_tb_prefix().'pm_meta.project_id' )
-			->where('meta_key', '=', 'favourite_project')->where('entity_id', '=', $user_id);
-		})
-		->selectRaw( wedevs_pm_tb_prefix().'pm_projects.*' )
-		->groupBy( wedevs_pm_tb_prefix().'pm_projects.id' )
-		->orderBy( wedevs_pm_tb_prefix().'pm_meta.meta_value', 'DESC');
-
-		$projects = $projects->orderBy(  wedevs_pm_tb_prefix().'pm_projects.created_at', 'DESC' )->take(5);
-		$projects = $projects->get(['id', 'title', 'description']);
-
+		$projects = ( new Project_Store() )->open_favourites_first( $user_id, wedevs_pm_has_manage_capability( $user_id ), 5 );
 
 		return $this->format_items( $projects, 'project' );
 	}

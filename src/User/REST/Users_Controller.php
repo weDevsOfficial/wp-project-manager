@@ -6,14 +6,22 @@ use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
-use League\Fractal\Resource\Item;
-use League\Fractal\Resource\Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
-use Illuminate\Pagination\Paginator;
 use WeDevs\PM\REST\RestController;
-use WeDevs\PM\User\Models\User;
 use WeDevs\PM\User\Helper\Avatar;
-use WeDevs\PM\User\Transformers\User_Transformer;
+use WeDevs\PM\User\Helper\User_Response;
+use WeDevs\PM\User\DataStore\User_Store;
+use WeDevs\PM\User\DataStore\User_Role_Store;
+use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\Project\Controllers\Project_Controller;
+use WeDevs\PM\Role\DataStore\Role_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Task\Controllers\Task_Controller;
+use WeDevs\PM\Activity\Controllers\Activity_Controller;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
+use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Core\Router\WP_Router;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -160,25 +168,16 @@ class Users_Controller extends RestController {
         $ids = $this->url_param( $request, 'id' );
 
         if ( is_array( $ids ) ) {
-            $ids = array_values( array_filter( array_map( 'absint', $ids ) ) );
-
-            return $this->get_response( new Collection( $ids ? User::find( $ids ) : [], new User_Transformer() ) );
+            return [ 'data' => self::prepare_users( ( new User_Store() )->existing( $ids ) ) ];
         }
 
         $per_page = (int) $request->get_param( 'per_page' );
         $per_page = $per_page > 0 ? min( $per_page, 100 ) : 15;
         $page     = (int) $request->get_param( 'page' );
         $page     = $page ?: 1;
+        $users    = ( new User_Store() )->page( $per_page, $page );
 
-        Paginator::currentPageResolver( function () use ( $page ) {
-            return $page;
-        } );
-
-        $users    = User::paginate( $per_page );
-        $resource = new Collection( $users->getCollection(), new User_Transformer() );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $users ) );
-
-        return $this->get_response( $resource );
+        return $this->collection_response( self::prepare_users( $users['ids'] ), $users['total'], $per_page, $page );
     }
 
     /**
@@ -189,13 +188,13 @@ class Users_Controller extends RestController {
      * @return array|WP_Error
      */
     public function get_item( $request ) {
-        $user = User::find( $this->url_param( $request, 'id' ) );
+        $user = get_userdata( absint( $this->url_param( $request, 'id' ) ) );
 
         if ( ! $user ) {
             return new WP_Error( 'pm_user_not_found', __( 'User not found.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        return $this->get_response( new Item( $user, new User_Transformer() ) );
+        return $this->item_response( self::prepare_user( $user ) );
     }
 
     /**
@@ -210,7 +209,7 @@ class Users_Controller extends RestController {
 
         // Min query length: avoid bulk-dumping the user table via short LIKE patterns.
         if ( strlen( $query ) < 2 ) {
-            return $this->get_response( new Collection( [], new User_Transformer() ) );
+            return [ 'data' => [] ];
         }
 
         // Cap result count to limit email/PII harvesting per request.
@@ -219,18 +218,7 @@ class Users_Controller extends RestController {
 
         $by_email = current_user_can( 'list_users' ) || wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug() );
 
-        // Grouped, so the multisite scope applies to every match.
-        $users = User::where( function ( $q ) use ( $like, $by_email ) {
-            $q->where( 'user_login', 'LIKE', $like )
-                ->orWhere( 'user_nicename', 'LIKE', $like )
-                ->orWhere( 'display_name', 'LIKE', $like );
-
-            if ( $by_email ) {
-                $q->orWhere( 'user_email', 'LIKE', $like );
-            }
-        } );
-
-        return $this->get_response( new Collection( $users->multisite()->limit( $limit )->get(), new User_Transformer() ) );
+        return [ 'data' => self::prepare_users( ( new User_Store() )->search( $like, $by_email, $limit ) ) ];
     }
 
     /**
@@ -305,7 +293,7 @@ class Users_Controller extends RestController {
 
         // wp_insert_user() returns WP_Error on a duplicate login or email, and on
         // any other failed validation. Without this guard the error object fell
-        // through to User::find(), which fatals inside the query builder, so the
+        // through to the user lookup, which fataled inside the query builder, so the
         // client received a 500 carrying WordPress's critical-error page.
         if ( is_wp_error( $user_id ) ) {
             return new \WP_Error(
@@ -321,9 +309,8 @@ class Users_Controller extends RestController {
         }
 
         wp_send_new_user_notifications( $user_id );
-        $resource = new Item( User::find( $user_id ), new User_Transformer() );
 
-        return $this->get_response( $resource );
+        return $this->item_response( self::prepare_user( $user_id ) );
     }
 
     /**
@@ -416,5 +403,346 @@ class Users_Controller extends RestController {
 
         // Same body wp_send_json_success() sent, without ending the request.
         return [ 'success' => true, 'data' => $users ];
+    }
+
+    /**
+     * Users as the users endpoints answer them.
+     *
+     * @param int[] $ids User ids.
+     *
+     * @return array[]
+     */
+    public static function prepare_users( array $ids ) {
+        return array_map( function ( $id ) {
+            return self::prepare_user( $id );
+        }, $ids );
+    }
+
+    /**
+     * A user: User_Response's fields with the default roles include, plus
+     * the tasks, projects, activities, graph and meta includes asked for with
+     * ?with= at $scope.
+     *
+     * @param int|\WP_User $user       User or id.
+     * @param int|null     $project_id Project for the roles; null reads it from the route.
+     * @param string       $scope      Include path of the user, e.g. 'assignees.'.
+     * @param array|null   $projects   For the projects include: [ Project, Task[] ] pairs
+     *                                 the caller picked; null for all of the user's projects.
+     *
+     * @return array
+     */
+    public static function prepare_user( $user, $project_id = null, $scope = '', $projects = null ) {
+        $data = User_Response::prepare( $user, $project_id );
+
+        if ( ! $data ) {
+            return [];
+        }
+
+        $roles    = $data['roles'];
+        $user_id  = $data['id'];
+        $includes = self::includes( 'wedevs_pm_user_transformer_default_includes', [ 'roles' ], [ 'tasks', 'projects', 'activities', 'graph', 'meta' ], $scope );
+
+        unset( $data['roles'] );
+
+        foreach ( $includes as $include ) {
+            switch ( $include ) {
+                case 'roles':
+                    $data['roles'] = $roles;
+                    break;
+
+                case 'meta':
+                    $data['meta'] = [ 'data' => self::user_meta( $user_id ) ];
+                    break;
+
+                case 'tasks':
+                    $data['tasks'] = [ 'data' => self::user_tasks( $user_id, $scope . 'tasks.' ) ];
+                    break;
+
+                case 'projects':
+                    $data['projects'] = [ 'data' => self::user_projects( $user_id, $scope . 'projects.', $projects ) ];
+                    break;
+
+                case 'activities':
+                    $data['activities'] = self::user_activities( $user_id, $scope . 'activities.' );
+                    break;
+
+                case 'graph':
+                    $data['graph'] = [ 'data' => self::user_graph( $user_id ) ];
+                    break;
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Task and activity counts of a user, over the dates of ?start_at= and
+     * ?due_date= when both are given.
+     *
+     * @param int $user_id User id.
+     *
+     * @return array
+     */
+    private static function user_meta( $user_id ) {
+        $today = gmdate( 'Y-m-d', strtotime( current_time( 'mysql' ) ) );
+        $tasks = ( new Task_Store() )->assigned_to( $user_id, Task_Store::on_board_sql() . Task_Store::in_projects_sql( ( new User_Role_Store() )->pluck( 'project_id', [ 'user_id' => $user_id ] ) ) . ' AND t.parent_id = 0' . ( wedevs_pm_has_manage_capability() ? '' : Task_Store::not_private_sql() ) );
+
+        $incomplete = array_filter( $tasks, function ( $item ) {
+            return 'incomplete' == $item->status;
+        } );
+
+        $total_current_tasks = array_filter( $incomplete, function( $item ) use ( $today ) {
+            if ( empty( $item->due_date ) ) {
+                return true;
+            }
+            return gmdate( 'Y-m-d', strtotime( $item->due_date ) ) >=  $today;
+        });
+
+        $total_outstanding_tasks = array_filter( $incomplete, function( $item ) use ( $today ) {
+            if ( ! empty( $item->due_date ) ) {
+                return gmdate( 'Y-m-d', strtotime( $item->due_date ) ) <  $today;
+            }
+        });
+
+        $request  = WP_Router::$request;
+        $start_at = $request ? ( $request->get_param( 'start_at' ) ?? false ) : false;
+        $due_date = $request ? ( $request->get_param( 'due_date' ) ?? false ) : false;
+
+        if ( ! empty( $start_at ) && ! empty( $due_date ) ) {
+
+            $total_current_tasks = array_filter( $incomplete, function( $item ) use ( $start_at, $due_date ) {
+
+                $today         = gmdate( 'Y-m-d', strtotime( current_time('mysql') ) );
+                $item_start_at = empty( $item->start_at ) ? gmdate( 'Y-m-d', strtotime( $item->created_at ) ) : gmdate( 'Y-m-d', strtotime( $item->start_at ) );
+                $item_due_date = empty( $item->due_date ) ? '' : gmdate( 'Y-m-d', strtotime( $item->due_date ) );
+
+                if (
+                    $today <= $item_due_date
+                        &&
+                    $item_start_at >= $start_at
+                        &&
+                    $item_due_date <= $due_date
+                ) {
+                    return true;
+                } else if ( $item_start_at >= $start_at && empty( $item_due_date ) ) {
+                    return true;
+                }
+
+            });
+
+            $total_outstanding_tasks = array_filter( $incomplete, function( $item ) use ( $start_at, $due_date ) {
+
+                $today         = gmdate( 'Y-m-d', strtotime( current_time('mysql') ) );
+                $item_due_date = empty( $item->due_date ) ? '' : gmdate( 'Y-m-d', strtotime( $item->due_date ) );
+                $item_start_at = empty( $item->start_at ) ? gmdate( 'Y-m-d', strtotime( $item->created_at ) ) : gmdate( 'Y-m-d', strtotime( $item->start_at ) );
+
+                if (
+                    !empty( $item_due_date )
+                        &&
+                    $today > $item_due_date
+                        &&
+                    $item_start_at >= $start_at
+                        &&
+                    $item_due_date <= $due_date
+                ) {
+                    return true;
+                }
+
+            });
+
+            $total_complete_tasks = array_filter( $tasks, function( $item ) use ( $start_at, $due_date ) {
+                if ( 'complete' != $item->status ) {
+                    return false;
+                }
+
+                $item_due_date = empty( $item->due_date ) ? '' : gmdate( 'Y-m-d', strtotime( $item->due_date ) );
+                $item_start_at = empty( $item->start_at ) ? gmdate( 'Y-m-d', strtotime( $item->created_at ) ) : gmdate( 'Y-m-d', strtotime( $item->start_at ) );
+
+                if (
+                    $item_start_at >= $start_at
+                        &&
+                    $item_due_date <= $due_date
+                ) {
+                    return true;
+                }
+
+            });
+
+            $total_complete_tasks = count( $total_complete_tasks );
+            $total_activity = count( array_filter( ( new Activity_Store() )->query( [ 'where' => [ 'actor_id' => $user_id ] ] ), function ( $activity ) use ( $start_at, $due_date ) {
+                // Compared in PHP as the loaded collection's where() did.
+                return $activity->created_at >= $start_at && $activity->created_at <= $due_date;
+            } ) );
+        } else {
+            $total_complete_tasks = count( array_filter( $tasks, function ( $item ) {
+                return 'complete' == $item->status;
+            } ) );
+            $total_activity = ( new Activity_Store() )->count( [ 'where' => [ 'actor_id' => $user_id ] ] );
+        }
+
+        return [
+            'total_project'           => ( new Project_Store() )->count_for_user( $user_id ),
+            'total_task'              => count( $tasks ),
+            'total_complete_tasks'    => $total_complete_tasks,
+            'total_current_tasks'     => count( $total_current_tasks ),
+            'total_outstanding_tasks' => count( $total_outstanding_tasks ),
+            'total_activity'          => $total_activity
+        ];
+    }
+
+    /**
+     * The user's top-level tasks in projects the current user may see.
+     *
+     * @param int    $user_id User id.
+     * @param string $scope   Include path of the tasks.
+     *
+     * @return array
+     */
+    private static function user_tasks( $user_id, $scope ) {
+        $project_ids = self::visible_project_ids( ( new User_Role_Store() )->pluck( 'project_id', [ 'user_id' => $user_id ] ) );
+        $tasks       = ( new Task_Store() )->assigned_to( $user_id, Task_Store::in_projects_sql( $project_ids ) . ' AND t.parent_id = 0' . ( wedevs_pm_has_manage_capability() ? '' : Task_Store::not_private_sql() ) . Task_Store::visible_sql() );
+
+        // Read through the assignee link, which has no order: every task read order 0.
+        $orders = array_fill_keys( array_map( function ( $task ) {
+            return $task->get_id();
+        }, $tasks ), 0 );
+
+        return Task_Controller::prepare_tasks( $tasks, $scope, $orders );
+    }
+
+    /**
+     * The user's projects the current user may see, one per role row, each
+     * with its tasks (assignees only by default) as My Tasks lists them.
+     *
+     * @param int        $user_id  User id.
+     * @param string     $scope    Include path of the projects.
+     * @param array|null $projects [ Project, Task[] ] pairs, or null for all
+     *                             with the tasks the current user may see.
+     *
+     * @return array
+     */
+    private static function user_projects( $user_id, $scope, $projects ) {
+        if ( null === $projects ) {
+            $projects = array_map( function ( Project $project ) {
+                return [ $project, true ];
+            }, ( new Project_Store() )->for_user( $user_id ) );
+        }
+
+        $visible = self::visible_project_ids( array_map( function ( $pair ) {
+            return $pair[0]->get_id();
+        }, $projects ) );
+        $data    = [];
+
+        foreach ( $projects as $pair ) {
+            if ( in_array( $pair[0]->get_id(), $visible, true ) ) {
+                $data[] = Project_Controller::prepare_project( $pair[0], $scope, [ 'tasks' ], $pair[1] );
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * The projects among $project_ids the current user may see: all of them
+     * for PM managers, else the ones the current user is a member of too, as
+     * the project list endpoints scope them.
+     *
+     * @param array $project_ids Project ids.
+     *
+     * @return int[]
+     */
+    private static function visible_project_ids( array $project_ids ) {
+        $project_ids = array_map( 'intval', $project_ids );
+
+        if ( wedevs_pm_has_manage_capability() ) {
+            return $project_ids;
+        }
+
+        $mine = array_map( 'intval', wp_list_pluck( ( new Role_Store() )->for_user( get_current_user_id() ), 'pivot_project_id' ) );
+
+        return array_values( array_intersect( $project_ids, $mine ) );
+    }
+
+    /**
+     * A page of the user's activities in projects the current user may see.
+     *
+     * @param int    $user_id User id.
+     * @param string $scope   Include path of the activities.
+     *
+     * @return array { data, meta: { pagination } }
+     */
+    private static function user_activities( $user_id, $scope ) {
+        $project_ids = self::visible_project_ids( ( new User_Role_Store() )->pluck( 'project_id', [ 'user_id' => $user_id ] ) );
+
+        $request  = WP_Router::$request;
+        $page     = $request ? ( $request->get_param( 'mytask_activities_page' ) ?? 1 ) : 1;
+        $per_page = $request ? ( $request->get_param( 'mytask_activities_per_page' ) ?? 15 ) : 15;
+
+        $page       = is_scalar( $page ) ? max( 1, (int) $page ) : 1;
+        $per_page   = is_scalar( $per_page ) && (int) $per_page > 0 ? (int) $per_page : 15;
+        // Activities about private items stay out, as in the activities endpoint.
+        $activities = ( new Activity_Store() )->paginate( [ 'actor_id' => $user_id, 'project_id' => $project_ids ], $per_page, $page, 'created_at DESC', Privacy::where_activity_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_activities' ) ) );
+
+        return [
+            'data' => Activity_Controller::prepare_activities( $activities['items'], $scope ),
+            'meta' => [ 'pagination' => RestController::pagination( $activities['total'], count( $activities['items'] ), $per_page, $page ) ],
+        ];
+    }
+
+    /**
+     * Completed, assigned and activity counts of the user per day, over the
+     * last month or the dates of ?start_at= and ?due_date=.
+     *
+     * @param int $user_id User id.
+     *
+     * @return array
+     */
+    private static function user_graph( $user_id ) {
+        $request  = WP_Router::$request;
+        $start_at = $request ? ( $request->get_param( 'start_at' ) ?? false ) : false;
+        $due_date = $request ? ( $request->get_param( 'due_date' ) ?? false ) : false;
+
+        if ( $start_at && $due_date ) {
+            $first_day = gmdate( 'Y-m-d', strtotime( $start_at ) );
+            $today     = gmdate( 'Y-m-d', strtotime( $due_date ) );
+        } else {
+            $today     = gmdate( 'Y-m-d', strtotime( current_time( 'mysql' ) ) );
+            $first_day = gmdate( 'Y-m-d', strtotime( '-1 month' ) );
+        }
+
+        $per_day = function ( array $dates ) {
+            $counts = [];
+
+            foreach ( $dates as $date ) {
+                $day            = gmdate( 'Y-m-d', strtotime( $date ) );
+                $counts[ $day ] = isset( $counts[ $day ] ) ? $counts[ $day ] + 1 : 1;
+            }
+
+            return $counts;
+        };
+
+        $completed = $per_day( array_map( function ( $task ) {
+            return $task->updated_at;
+        }, array_filter( ( new Task_Store() )->assigned_to( $user_id ), function ( $task ) {
+            return 'complete' == $task->status;
+        } ) ) );
+        $assigned  = $per_day( array_map( function ( $row ) {
+            return $row->assigned_at;
+        }, ( new Assignee_Store() )->query( [ 'where' => [ 'assigned_to' => $user_id ] ] ) ) );
+        $activity  = $per_day( array_map( function ( $row ) {
+            return $row->created_at;
+        }, ( new Activity_Store() )->query( [ 'where' => [ 'actor_id' => $user_id ] ] ) ) );
+        $graph     = [];
+
+        for ( $dt = $first_day; $dt <= $today; $dt = gmdate( 'Y-m-d', strtotime( $dt . '+1 day' ) ) ) {
+            $graph[] = [
+                'date_time'       => wedevs_pm_format_date( $dt ),
+                'completed_tasks' => isset( $completed[ $dt ] ) ? $completed[ $dt ] : 0,
+                'assigned_tasks'  => isset( $assigned[ $dt ] ) ? $assigned[ $dt ] : 0,
+                'activities'      => isset( $activity[ $dt ] ) ? $activity[ $dt ] : 0,
+            ];
+        }
+
+        return $graph;
     }
 }

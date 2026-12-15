@@ -10,9 +10,9 @@ namespace WeDevs\PM\Tools\Helpers;
 
 use WeDevs\PM\Tools\Library\PM_Asana;
 use WP_Background_Process;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\DataStore\Task_Store;
-use WeDevs\PM\User\Models\User_Role;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
@@ -131,24 +131,20 @@ class ImportAsana extends WP_Background_Process
         if(isset($project_data->data)){
             $project = $project_data->data;
             error_log(print_r($project, true));
-//            $hasProject = Project::where('title', '=', trim($project->name))->get();
-//            if(isset($hasProject->title)) {
                 $project_members = $project->members;
                 // asana project to cpm project
-                $pm_project = new Project();
-                $pm_project->title = $project->name;
-                $pm_project->description = $project->notes;
-                $pm_project->status = $project->archived;
-                $pm_project->budget = null;
-                $pm_project->pay_rate = null;
-                $pm_project->est_completion_date = null;
-                $pm_project->color_code = null;
-                $pm_project->order = null;
-                $pm_project->projectable_type = null;
-                $pm_project->completed_at = null;
-                $pm_project->created_by = get_current_user_id();
-                $pm_project->updated_by = get_current_user_id();
-                $pm_project->save();
+                $pm_project = ( new Project_Store() )->create_item( [
+                    'title'               => $project->name,
+                    'description'         => $project->notes,
+                    'status'              => $project->archived,
+                    'budget'              => null,
+                    'pay_rate'            => null,
+                    'est_completion_date' => null,
+                    'color_code'          => null,
+                    'order'               => null,
+                    'projectable_type'    => null,
+                    'completed_at'        => null,
+                ] );
 
                 //migrating members to user
                 $this->migrateprojectsMembers($project_members, $pm_project->id);
@@ -156,7 +152,6 @@ class ImportAsana extends WP_Background_Process
                 $this->fetchAndSaveLists($project_id, $pm_project->id);
 
                 error_log($pm_project->name);
-//            }
         }
 
     }
@@ -325,7 +320,7 @@ class ImportAsana extends WP_Background_Process
                         'project_id' => $pm_project_id,
                         'assigned_by' => '0',
                     );
-                    User_Role::create($user_role);
+                    ( new User_Role_Store() )->create_item($user_role);
                 }
             }
         }

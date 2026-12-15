@@ -8,7 +8,7 @@ use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
@@ -432,7 +432,7 @@ class Task_Controller extends RestController {
             $data['board_id'] = $inbox->meta_value;
         }
 
-        $project       = Project::find( $project_id );
+        $project       = ( new Project_Store() )->read( $project_id );
         $board         = ( new Board_Store() )->read( $board_id );
         $task          = null;
 
@@ -491,7 +491,7 @@ class Task_Controller extends RestController {
             $data['board_id'] = $inbox->meta_value;
         }
 
-        $project       = Project::find( $project_id );
+        $project       = ( new Project_Store() )->read( $project_id );
         // The board must belong to the gated project, like every other id in the request.
         $board         = ( new Board_Store() )->in_project( $board_id, $project_id );
         $task          = null;
@@ -904,7 +904,7 @@ class Task_Controller extends RestController {
         $task_id    = $request->get_param( 'task_id' );
         $user_ids   = $request->get_param( 'users' );
 
-        $project    = Project::find( $project_id );
+        $project    = ( new Project_Store() )->read( $project_id );
         $task       = ( new Task_Store() )->in_project( $task_id, $project_id );
 
         if ( ! $task ) {

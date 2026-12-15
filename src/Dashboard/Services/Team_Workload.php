@@ -7,9 +7,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use Carbon\Carbon;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\User\Models\User_Role;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\User\Helper\Avatar;
 
 /**
@@ -48,15 +48,15 @@ class Team_Workload {
         $user_id = (int) $user_id;
 
         if ( wedevs_pm_has_admin_capability( $user_id ) ) {
-            $project_ids = Project::pluck( 'id' )->all();
+            $project_ids = ( new Project_Store() )->ids();
         } else {
-            $roles = User_Role::where( 'user_id', $user_id );
+            $where = [ 'user_id' => $user_id ];
 
             if ( ! wedevs_pm_has_manage_capability( $user_id ) ) {
-                $roles->where( 'role_id', 1 );
+                $where['role_id'] = 1;
             }
 
-            $project_ids = $roles->distinct()->pluck( 'project_id' )->all();
+            $project_ids = ( new User_Role_Store() )->distinct( 'project_id', $where );
         }
 
         return empty( $project_ids ) ? null : new self( $project_ids, $days );
@@ -75,11 +75,7 @@ class Team_Workload {
             return [];
         }
 
-        $ids = User_Role::whereIn( 'project_id', $this->project_ids )
-            ->distinct()
-            ->pluck( 'user_id' )
-            ->map( 'absint' )
-            ->all();
+        $ids = ( new User_Role_Store() )->distinct( 'user_id', [ 'project_id' => $this->project_ids ] );
 
         foreach ( $this->items() as $item ) {
             $ids[] = $item['user_id'];

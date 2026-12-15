@@ -4,11 +4,10 @@ namespace WeDevs\PM\Activity\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Common\Privacy;
-use League\Fractal\Resource\Item;
 use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
-use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Project\Transformers\Project_Transformer;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\Project\Controllers\Project_Controller;
 use WeDevs\PM\User\Helper\User_Response;
 use WeDevs\PM\REST\RestController;
 
@@ -84,7 +83,7 @@ class Activity_Controller extends RestController {
             $message = self::get_activity_message_by_action( $item->action );
         }
 
-        $project = Project::find( $item->project_id );
+        $project = ( new Project_Store() )->read( $item->project_id );
 
         return [
             'id'            => (int) $item->id,
@@ -96,7 +95,7 @@ class Activity_Controller extends RestController {
             'resource_id'   => $item->resource_id,
             'resource_type' => $item->resource_type,
             'actor'         => User_Response::item( $item->actor_id ),
-            'project'       => $project ? self::fractal( new Item( $project, ( new Project_Transformer() )->setDefaultIncludes( [] ) ), $scope . 'project.' ) : [ 'data' => [] ],
+            'project'       => $project ? [ 'data' => Project_Controller::prepare_project( $project, $scope . 'project.', [] ) ] : [ 'data' => [] ],
         ];
     }
 

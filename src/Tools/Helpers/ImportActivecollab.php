@@ -11,10 +11,10 @@ use Carbon\Carbon;
 use WP_Background_Process;
 use WP_Query;
 use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task\DataStore\Task_Store;
-use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM_Pro\User\Models\User;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
@@ -135,22 +135,23 @@ class ImportActivecollab extends WP_Background_Process
         $fr = new FileData();
         $this->projectDetails = $fr->get_content('acl/active_collab_project_'.$project_id.'.wppm');
         $this->migrateProjectMembers($this->projectDetails['members'], $project_id);
-        $pm_project = new Project();
-        $pm_project->title = $this->projectDetails['title'];
-        $pm_project->description = $this->projectDetails['description'];
-        $pm_project->status = $this->projectDetails['status'];
-        $pm_project->budget = $this->projectDetails['budget'];
-        $pm_project->pay_rate = $this->projectDetails['pay_rate'];
-        $pm_project->est_completion_date = $this->projectDetails['est_completion_date'];
-        $pm_project->color_code = $this->projectDetails['color_code'];
-        $pm_project->order = $this->projectDetails['order'];
-        $pm_project->projectable_type = $this->projectDetails['projectable_type'];
-        $pm_project->completed_at = $this->projectDetails['completed_at'];
-        $pm_project->created_by = $this->getOrCreateUserId($this->makeUname($this->projectDetails['created_by']), $this->projectDetails['created_by']);
-        $pm_project->updated_by = $this->getOrCreateUserId('xyz123', $this->projectDetails['created_by']);
-        $pm_project->created_at = $this->projectDetails['created_at'];
-        $pm_project->updated_at = $this->projectDetails['updated_at'];
-        $pm_project->save();
+        // The ORM stamped the current user over created_by and updated_by; the calls still create the imported users.
+        $this->getOrCreateUserId($this->makeUname($this->projectDetails['created_by']), $this->projectDetails['created_by']);
+        $this->getOrCreateUserId('xyz123', $this->projectDetails['created_by']);
+        $pm_project = ( new Project_Store() )->create_item( [
+            'title'               => $this->projectDetails['title'],
+            'description'         => $this->projectDetails['description'],
+            'status'              => $this->projectDetails['status'],
+            'budget'              => $this->projectDetails['budget'],
+            'pay_rate'            => $this->projectDetails['pay_rate'],
+            'est_completion_date' => $this->projectDetails['est_completion_date'],
+            'color_code'          => $this->projectDetails['color_code'],
+            'order'               => $this->projectDetails['order'],
+            'projectable_type'    => $this->projectDetails['projectable_type'],
+            'completed_at'        => $this->projectDetails['completed_at'],
+        ] );
+        // The import's own timestamps, which the model's save kept.
+        $GLOBALS['wpdb']->update( Project::table(), [ 'created_at' => $this->projectDetails['created_at'], 'updated_at' => $this->projectDetails['updated_at'] ], [ 'id' => $pm_project->id ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one import row.
         $this->fetchAndSaveLists($this->projectDetails['tasks_lists'], $project_id, $pm_project->id);
 
         error_log($this->projectDetails['title']);
@@ -351,7 +352,7 @@ class ImportActivecollab extends WP_Background_Process
                     'project_id' => $pm_project_id,
                     'assigned_by' => '0',
                 );
-                User_Role::create($user_role);
+                ( new User_Role_Store() )->create_item($user_role);
             }
             $this->members[$member['id']] = $user_id;
 

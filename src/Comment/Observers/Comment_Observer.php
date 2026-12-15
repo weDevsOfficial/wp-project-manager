@@ -10,6 +10,7 @@ use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Discussion_Board\Models\Discussion_Board as Board;
 use WeDevs\PM\Milestone\Models\Milestone;
@@ -310,7 +311,7 @@ class Comment_Observer extends Model_Observer {
                 break;
 
             case 'project':
-                $commentable = Project::find( $comment->commentable_id );
+                $commentable = ( new Project_Store() )->read( $comment->commentable_id );
                 break;
 
             case 'file':

@@ -5,7 +5,6 @@ use Reflection;
 use WP_REST_Request;
 use League\Fractal;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
-use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;

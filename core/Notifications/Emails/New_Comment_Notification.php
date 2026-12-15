@@ -6,7 +6,7 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 * Email Notification When a new project created
 */
 use WeDevs\PM\Core\Notifications\Email;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
@@ -51,7 +51,9 @@ class New_Comment_Notification extends Email {
             return ;
         }
         
-        $project      = Project::with('assignees', 'managers')->find( $request['project_id'] );
+        $projects     = new Project_Store();
+        $project      = $projects->read( $request['project_id'] );
+        $members      = $project ? $projects->user_ids( $project->id ) : [];
         $users        = array();
 
         foreach ( $notify_users as $u ) {
@@ -60,7 +62,7 @@ class New_Comment_Notification extends Email {
                     if ( ! $this->can_user_view_commentable( $u, $request ) ) {
                         continue;
                     }
-                    $member = $project->assignees->where( 'ID', $u )->first();
+                    $member = in_array( $u, $members ) ? get_userdata( (int) $u ) : false; // phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict -- loose, as the collection matched.
                     if ( $member ) {
                         $users[] = $member->user_email;
                     }
@@ -69,9 +71,9 @@ class New_Comment_Notification extends Email {
         }
 
         if( $this->notify_manager() ){
-            foreach ( $project->managers->toArray() as $u ) {
-                if ( !in_array( $u['user_email'], $users ) ) {
-                    $users[] = $u['user_email'];
+            foreach ( ( $project ? $projects->manager_emails( $project->id ) : [] ) as $email ) {
+                if ( ! in_array( $email, $users ) ) {
+                    $users[] = $email;
                 }
             }
         }

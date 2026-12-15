@@ -2,10 +2,10 @@
 namespace WeDevs\PM\Core\Upgrades;
 use WP_Background_Process;
 use WP_Query;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Role\DataStore\Role_Store;
-use WeDevs\PM\User\Models\User_Role;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
@@ -550,7 +550,8 @@ class Upgrade_2_0 extends WP_Background_Process
 
         $oldProject = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$wpdb->posts} WHERE ID=%d", $project_id ) );
 
-        $newProject = $this->save_object( new Project, [
+        // Events off, as save_object() saved it.
+        $newProject = ( new Project_Store() )->create_item( [
             'title'       => $oldProject->post_title,
             'description' => $oldProject->post_content,
             'status'      => get_post_meta($project_id, '_project_active', true) == 'yes' ? 0 : 1,
@@ -558,7 +559,7 @@ class Upgrade_2_0 extends WP_Background_Process
             'updated_by'  => $oldProject->post_author,
             'created_at'  => $oldProject->post_date,
             'updated_at'  => $oldProject->post_modified,
-        ] );
+        ], false );
 
         $this->create_project_role( $project_id, $newProject->id, $oldProject->post_author );
 
@@ -620,7 +621,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 }
                 $role_id = 3; 
             }
-            User_Role::firstOrCreate( [
+            ( new User_Role_Store() )->find_or_create( [
                 'user_id'       => $role['user_id'],
                 'role_id'       => $role_id,
                 'project_id'    => $newProjectID,
@@ -630,7 +631,7 @@ class Upgrade_2_0 extends WP_Background_Process
 
         // Assain project if not any user
         if ( empty( $oldroles ) ) {
-             User_Role::firstOrCreate( [
+             ( new User_Role_Store() )->find_or_create( [
                 'user_id'       => $assigned_by,
                 'role_id'       => 1,
                 'project_id'    => $newProjectID,

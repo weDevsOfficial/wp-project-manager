@@ -3,30 +3,24 @@
 namespace WeDevs\PM\My_Task\Controllers;
 
 use WP_REST_Request;
-use League\Fractal;
-use League\Fractal\Resource\Item as Item;
-use League\Fractal\Resource\Collection as Collection;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\Traits\Request_Filter;
-use WeDevs\PM\User\Models\User;
-use WeDevs\PM\User\Transformers\User_Transformer;
-use Illuminate\Support\Facades\Schema;
-use WeDevs\PM\Calendar\Transformers\Calendar_Transformer;
-use WeDevs\PM\User\Models\User_Role;
+use WeDevs\PM\User\REST\Users_Controller;
+use WeDevs\PM\User\DataStore\User_Role_Store;
+use WeDevs\PM\User\DataStore\User_Store;
 use WeDevs\PM\Activity\Controllers\Activity_Controller;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\User\Helper\Avatar;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\REST\RestController;
 
 
 class MyTask_Controller extends RestController {
-    use Transformer_Manager, Request_Filter;
+    use Request_Filter;
 
     /**
      * Register this controller's REST routes (pm/v2).
@@ -51,32 +45,29 @@ class MyTask_Controller extends RestController {
         $conditions = self::task_conditions( $id, $taskType, $today );
         $projects   = esc_sql( wedevs_pm_tb_prefix() . 'pm_projects' );
 
-        // Each project with a matching task, and those tasks with it (users/{id}?with=projects).
-        $user = User::with( [
-            'projects' => function ( $query ) use ( $tasks, $projects, $conditions ) {
-                $query->whereRaw( "EXISTS ( SELECT 1 FROM {$tasks} t WHERE {$projects}.id = t.project_id{$conditions} )" );
-            }
-        ] )->find( $id );
+        if ( ! get_userdata( $id ) ) {
+            return [ 'data' => [] ];
+        }
 
-        if ( $user && $user->projects->count() ) {
+        // Each project with a matching task, and those tasks with it (users/{id}?with=projects).
+        $user_projects = ( new Project_Store() )->for_user( $id, " AND EXISTS ( SELECT 1 FROM {$tasks} t WHERE {$projects}.id = t.project_id{$conditions} )" );
+        $by_project    = [];
+
+        if ( $user_projects ) {
             global $wpdb;
 
-            $by_project = [];
-            $ids        = array_map( 'absint', $user->projects->pluck( 'id' )->all() );
+            $ids = array_map( function ( $project ) {
+                return $project->get_id();
+            }, $user_projects );
 
             foreach ( (array) $wpdb->get_results( "SELECT t.* FROM {$tasks} t WHERE t.project_id IN (" . implode( ',', $ids ) . "){$conditions}" ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, ints, conditions prepared.
                 $by_project[ (int) $row->project_id ][] = new Task( $row );
             }
-
-            foreach ( $user->projects as $project ) {
-                $project->setRelation( 'tasks', isset( $by_project[ (int) $project->id ] ) ? $by_project[ (int) $project->id ] : [] );
-            }
         }
 
-        $resource = new Item( $user, new User_Transformer );
-        $resource = $this->get_response( $resource );
-
-        return $resource;
+        return [ 'data' => Users_Controller::prepare_user( $id, null, '', array_map( function ( $project ) use ( $by_project ) {
+            return [ $project, isset( $by_project[ $project->get_id() ] ) ? $by_project[ $project->get_id() ] : [] ];
+        }, $user_projects ) ) ];
     }
 
     /**
@@ -438,7 +429,7 @@ class MyTask_Controller extends RestController {
         }
 
         if ( ! empty( $project_ids ) ) {
-            $related['project_titles'] = Project::whereIn( 'id', $project_ids )->pluck( 'title', 'id' )->all();
+            $related['project_titles'] = ( new Project_Store() )->titles( $project_ids );
 
             $settings = ( new Settings_Store() )->query( [
                 'where' => [
@@ -674,63 +665,6 @@ class MyTask_Controller extends RestController {
         return '';
     }
 
-    // public function user_calender_tasks_x( WP_REST_Request $request ) {
-    //     $id = intval( $request->get_param( 'id' ) );
-    //     $start      = $request->get_param( 'start' );
-    //     $end        = $request->get_param( 'end' );
-
-    //     $tasks = User::find( $id )->tasks()
-    //             ->whereHas('boards',function( $query ) {
-    //                 $query->where( wedevs_pm_tb_prefix() . 'pm_boards.status', '1');
-    //             })
-    //             ->with('assignees')
-    //             ->parent()
-    //             ->where( function( $query ) use ($start, $end) {
-
-    //                 $query->where( function ( $q2 ) use ($start, $end) {
-    //                     $q2->where( 'start_at', '>=', $start)
-    //                         ->where( 'due_date', '<=', $end );
-    //                 })
-
-    //                 ->orWhere( function ( $q3 ) use ($start, $end) {
-    //                     $q3->whereNull( 'due_date' )
-    //                         ->where( function ( $qsub ) use ($start, $end) {
-    //                             $qsub->where( 'start_at', '>=', $start )
-    //                                 ->where(  wedevs_pm_tb_prefix() . 'pm_tasks.created_at', '<=', $end );
-    //                         });
-    //                 } )
-
-    //                 ->orWhere( function ($q4) use ($start, $end) {
-    //                     $q4->whereNull( 'start_at' )
-    //                         ->where( function ( $qsub ) use ($start, $end) {
-    //                             $qsub->where( 'due_date', '>=', $start )
-    //                                 ->where(  wedevs_pm_tb_prefix() . 'pm_tasks.created_at', '<=', $end );
-    //                         });
-    //                 } )
-
-    //                 ->orWhere( function( $q5 ) use ($start, $end) {
-    //                     $q5->whereNull( 'start_at' )
-    //                         ->orWhereNull( 'due_date' )
-    //                         ->whereBetween( wedevs_pm_tb_prefix() . 'pm_tasks.created_at', array($start, $end) );
-    //                 } );
-    //             } );
-
-    //     if ( !wedevs_pm_has_manage_capability() ){
-    //         $tasks = $tasks->doesntHave( 'metas', 'and', function ($query) {
-    //                     $query->where( 'meta_key', '=', 'privacy' )
-    //                         ->where( 'meta_value', '!=', '0' );
-    //                 });
-
-    //         $tasks = $tasks->doesntHave( 'task_lists.metas', 'and', function ($query) {
-    //             $query->where( 'meta_key', '=', 'privacy' )
-    //                 ->where( 'meta_value', '!=', '0' );
-    //             });
-    //     }
-    //     $tasks = $tasks->get()->toArray();
-    //     $resource = New Collection( $tasks, new Calendar_Transformer );
-    //     return $this->get_response( $resource );
-    // }
-
     public function assigned_users ( ?WP_REST_Request $request = null ) {
         $project_id  = $request ? intval( $request->get_param( 'project_id' ) ) : 0;
         $current_user = get_current_user_id();
@@ -741,25 +675,21 @@ class MyTask_Controller extends RestController {
 
         $is_manager = wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug() );
 
-        $query = User_Role::select( 'user_id' );
+        $roles = new User_Role_Store();
+        $where = [];
 
         if ( $project_id ) {
             // Non-managers must be a member of the requested project.
-            if ( ! $is_manager && ! User_Role::where( 'user_id', $current_user )->where( 'project_id', $project_id )->exists() ) {
+            if ( ! $is_manager && ! $roles->find_first( [ 'user_id' => $current_user, 'project_id' => $project_id ] ) ) {
                 return new \WP_Error( 'permission_denied', __( 'You have no permission to access this project.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
             }
-            $query->where( 'project_id', $project_id );
+            $where['project_id'] = $project_id;
         } elseif ( ! $is_manager ) {
             // Limit to projects the caller belongs to.
-            $query->whereIn( 'project_id', User_Role::where( 'user_id', $current_user )->pluck( 'project_id' ) );
+            $where['project_id'] = $roles->pluck( 'project_id', [ 'user_id' => $current_user ] );
         }
 
-        $roles    = $query->get()->toArray();
-        $user_ids = array_unique( wp_list_pluck( $roles, 'user_id' ) );
-        $users    = User::find($user_ids);
-
-        $resource = new Collection( $users, new User_Transformer );
-        $response = $this->get_response( $resource );
+        $response = [ 'data' => Users_Controller::prepare_users( ( new User_Store() )->existing( $roles->pluck( 'user_id', $where ) ) ) ];
 
         // Co-members' addresses are for PM managers; the key stays for the mobile app.
         if ( ! $is_manager && ! empty( $response['data'] ) ) {

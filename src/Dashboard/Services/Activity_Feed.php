@@ -11,7 +11,7 @@ use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\User\Helper\Avatar;
@@ -217,13 +217,17 @@ class Activity_Feed {
         $project_ids = array_values( array_unique( array_map( function ( $row ) {
             return (int) $row->project_id;
         }, $rows ) ) );
-        $projects    = $project_ids ? Project::whereIn( 'id', $project_ids )->get()->keyBy( 'id' ) : null;
+        $projects    = [];
+
+        foreach ( $project_ids ? ( new Project_Store() )->query( [ 'where' => [ 'id' => $project_ids ] ] ) : [] as $project ) {
+            $projects[ $project->get_id() ] = $project;
+        }
 
         foreach ( $rows as $row ) {
             $actor = $row->actor_id ? get_userdata( (int) $row->actor_id ) : false;
 
             $row->set_prop( 'actor', $actor ? $actor : null );
-            $row->set_prop( 'project', $projects ? $projects->get( (int) $row->project_id ) : null );
+            $row->set_prop( 'project', isset( $projects[ (int) $row->project_id ] ) ? $projects[ (int) $row->project_id ] : null );
         }
     }
 

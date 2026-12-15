@@ -5,7 +5,6 @@ namespace WeDevs\PM\Project\Observers;
 use WeDevs\PM\Core\Database\Model_Observer;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
-use Carbon\Carbon;
 
 class Project_Observer extends Model_Observer {
 
@@ -23,8 +22,8 @@ class Project_Observer extends Model_Observer {
         ]);
     }
 
-    public function updated( $resource ) {
-        $this->call_attribute_methods( $resource );
+    public function updated( $resource, $old = null ) {
+        $this->call_attribute_methods( $resource, $old );
     }
 
     protected function title( Project $item, $old_value ) {
@@ -114,8 +113,7 @@ class Project_Observer extends Model_Observer {
             'meta'          => [
                 'project_title'                   => $item->title,
                 'project_est_completion_date_old' => $old_value,
-                'project_est_completion_date_new' => $item->est_completion_date instanceof Carbon
-                    ? $item->est_completion_date->toDateTimeString() : null,
+                'project_est_completion_date_new' => $item->est_completion_date ? $item->est_completion_date : null,
             ],
             'project_id'    => $item->id,
         ]);

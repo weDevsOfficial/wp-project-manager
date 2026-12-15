@@ -4,7 +4,7 @@ namespace WeDevs\PM\Core\WP;
 
 use WeDevs\PM\Core\WP\Output as Output;
 use WeDevs\PM\Core\WP\Enqueue_Scripts as Enqueue_Scripts;
-use WeDevs\PM\User\Models\User_Role;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 
 class Menu {
 
@@ -109,8 +109,7 @@ class Menu {
 		$today = gmdate( 'Y-m-d', strtotime( current_time( 'mysql' ) ) );
 		$user_id = get_current_user_id();
 
-		$project_ids = User_Role::where( 'user_id', $user_id)->get(['project_id'])->toArray();
-        $project_ids = wp_list_pluck( $project_ids, 'project_id' );
+		$project_ids = ( new User_Role_Store() )->pluck( 'project_id', [ 'user_id' => $user_id ] );
 
         $project_ids = array_values( array_filter( array_map( 'absint', $project_ids ) ) );
 

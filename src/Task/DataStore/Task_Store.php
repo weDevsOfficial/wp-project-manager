@@ -5,6 +5,7 @@ namespace WeDevs\PM\Task\DataStore;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Core\Abstracts\Base_Model;
 use WeDevs\PM\Core\Abstracts\Base_Store;
+use WeDevs\PM\Common\Privacy;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -202,5 +203,82 @@ class Task_Store extends Base_Store {
         $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
 
         return (array) $wpdb->get_results( $wpdb->prepare( "SELECT u.ID, a.completed_at, a.assigned_at, a.started_at, a.status FROM {$wpdb->users} u INNER JOIN {$assignees} a ON u.ID = a.assigned_to WHERE a.task_id = %d", $task_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+    }
+
+    /**
+     * Tasks a user is assigned to, one per assignment row, as the user's
+     * tasks relation read them.
+     *
+     * @param int    $user_id User id.
+     * @param string $extra   Prepared conditions on t. (" AND ...").
+     *
+     * @return Task[]
+     */
+    public function assigned_to( $user_id, $extra = '' ) {
+        global $wpdb;
+
+        $tasks     = esc_sql( Task::table() );
+        $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+        $rows      = $wpdb->get_results( $wpdb->prepare( "SELECT t.* FROM {$tasks} t INNER JOIN {$assignees} a ON t.id = a.task_id WHERE a.assigned_to = %d", $user_id ) . $extra ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, extra prepared from code.
+
+        return array_map( function ( $row ) {
+            return new Task( $row );
+        }, (array) $rows );
+    }
+
+    /**
+     * Condition for assigned_to(): tasks linked to any board.
+     *
+     * @return string
+     */
+    public static function on_board_sql() {
+        $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+
+        return " AND EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.boardable_type = 'task' )";
+    }
+
+    /**
+     * Condition for assigned_to(): tasks of these projects (none for an empty list).
+     *
+     * @param array $project_ids Project ids.
+     *
+     * @return string
+     */
+    public static function in_projects_sql( array $project_ids ) {
+        $project_ids = array_map( 'absint', $project_ids );
+
+        return $project_ids ? ' AND t.project_id IN (' . implode( ',', $project_ids ) . ')' : ' AND 0 = 1';
+    }
+
+    /**
+     * Condition for assigned_to(): tasks without a privacy flag of their own
+     * or of a list they are in.
+     *
+     * @return string
+     */
+    public static function not_private_sql() {
+        $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $meta       = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+
+        return " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE t.id = m.entity_id AND m.entity_type = 'task' AND m.meta_key = 'privacy' AND m.meta_value != '0' )"
+            . " AND NOT EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list' AND EXISTS ( SELECT 1 FROM {$meta} lm WHERE b.id = lm.entity_id AND lm.entity_type = 'task_list' AND lm.meta_key = 'privacy' AND lm.meta_value != '0' ) )";
+    }
+
+    /**
+     * Condition for assigned_to(): private tasks (and tasks of private lists)
+     * the current user may not see stay out, unless they made the task or are
+     * assigned to it, as the task queries hide them.
+     *
+     * @return string
+     */
+    public static function visible_sql() {
+        global $wpdb;
+
+        $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+        $user_id   = get_current_user_id();
+
+        return Privacy::where_visible( 'task', 't.id', $wpdb->prepare( "t.created_by = %d OR t.id IN ( SELECT task_id FROM {$assignees} WHERE assigned_to = %d )", $user_id, $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
     }
 }

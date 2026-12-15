@@ -2,7 +2,7 @@
 namespace WeDevs\PM\Core\Cli;
 
 use WeDevs\PM\Core\Cli\Cli;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Project\Controllers\Project_Controller;
 use WeDevs\PM\Task_List\Controllers\Task_List_Controller;
@@ -836,8 +836,6 @@ class Commands extends Cli {
     }
 
     public function delete_project( $args, $assoc_args ) {
-        $projects           = Project::all();
-        $proejcts           = $projects->pluck('id');
         $project_controller = new Project_Controller();
         $project_controller->delete_projects_all( );
         \WP_CLI::success( "Project Deleted successfully!" );
@@ -853,7 +851,7 @@ class Commands extends Cli {
         if( !empty( $arguments['project_id'] ) && $arguments['count_generate'] > 0  ) {
             $count      = $arguments['count_generate'];
             $project_id = $arguments['project_id'];
-            $project    =  Project::find( $project_id );
+            $project    =  ( new Project_Store() )->read( $project_id );
 
             if( $project ) {
                 for ( $i=0; $i< $count; $i++  ) {
@@ -910,7 +908,7 @@ class Commands extends Cli {
 
         if(  !empty( $arguments['project_id'] ) &&  !empty( $arguments['board_id'] )   ) {
 
-            $project  = Project::find( $arguments['project_id'] );
+            $project  = ( new Project_Store() )->read( $arguments['project_id'] );
             $tasklist = ( new Task_List_Store() )->read( $arguments['board_id'] );
             $count    = $arguments['count_generate'];
 

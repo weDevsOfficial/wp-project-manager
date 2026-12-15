@@ -1,12 +1,12 @@
 <?php
 
 namespace WeDevs\PM\Imports\Helpers;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Imports\DataStore\Import_Store;
-use WeDevs\PM\User\Models\User_Role;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
 
 
@@ -33,7 +33,7 @@ class Import_helper {
                         'notify_users' => false,
                         'status' => ($brds->closed) ? 1 : 0,
                     ];
-                    $response = Project::create($data);
+                    $response = ( new Project_Store() )->create_item( $data );
                     $response_data = [
                         'type' => 'boards',
                         'remote_id' => $brds->id,
@@ -196,7 +196,7 @@ class Import_helper {
                     }
                     $local_project_id = $project_arr[0];
                     $local_task_id = $project_arr[2];
-                    User_Role::firstOrCreate([
+                    ( new User_Role_Store() )->find_or_create([
                         'user_id'    => $user_id,
                         'role_id'    => 2 , // co-worker ;
                         'project_id' => $local_project_id ,
