@@ -1,13 +1,13 @@
 import { Browser, BrowserContext, Page, test, chromium, expect } from '@playwright/test';
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { ProjectPage } from '../../pages/project';
+import { RolesPage } from '../../pages/roles';
 import { ProjectData, TaskData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
 
 // Task assignees are a FULL REPLACEMENT on update — a partial array WIPES the
-// rest (Task_Controller::update: whereNotIn(...) → Assignee::destroy, then
-// re-attach). TK0004 only assigns one user; nothing locked in the wipe contract.
+// rest (Task_Controller::update replaces the whole list). TK0004 only assigns one user; nothing locked in the wipe contract.
 // Assign two, then update with one and assert the other is removed server-side.
 let browser: Browser;
 let context: BrowserContext;
@@ -18,7 +18,7 @@ const task = TaskData.random();
 let projectId = '';
 let taskId = 0;
 const ADMIN_ID = 1;
-const MEMBER_ID = 3; // pm_manager_user (seeded)
+let MEMBER_ID = 0; // seeded coworker, made a project member: tasks take only members as assignees
 
 async function pmApi(page: Page, method: string, path: string, body?: unknown) {
   return page.evaluate(
@@ -53,6 +53,10 @@ test.beforeAll(async () => {
   await pp.createProject(proj.title, proj.description);
   await pp.openProject(proj.title);
   projectId = pp.currentProjectId();
+  const roles = new RolesPage(page);
+  MEMBER_ID = await roles.resolveUserId(Users.coworkerEmail);
+  expect(MEMBER_ID, 'seeded coworker user id').toBeGreaterThan(0);
+  expect(await roles.assignRoles(projectId, proj.title, [{ userId: MEMBER_ID, roleId: 2 }]), 'coworker added as project member').toBe(200);
   const created = await pmApi(page, 'POST', `projects/${projectId}/tasks`, {
     title: task.title,
     assignees: [ADMIN_ID, MEMBER_ID],
@@ -61,6 +65,7 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  if (projectId) await pmApi(page, 'POST', `projects/${projectId}/delete`);
   await context.close();
   await browser.close();
 });

@@ -24,7 +24,11 @@ const projectsUrl = `${Urls.baseUrl}${AdminPaths.pm}#/projects`;
 const archivedUrl = `${Urls.baseUrl}${AdminPaths.pm}#/projects/archived`;
 const status = async () => ok(await admin.call('GET', `pm/v2/projects/${pid}`), 'project').status;
 const isUpdate = (r: Response) => r.url().includes(`/projects/${pid}/update`) && r.request().method() === 'POST';
-const isListFetch = (r: Response) => /\/pm\/v2\/advanced\/projects\?/.test(r.url()) && r.request().method() === 'GET';
+// The page's list GET with this spec's search; the sidebar also GETs advanced/projects.
+const isListFetch = (r: Response) => {
+  const q = new URL(r.url()).searchParams;
+  return /\/pm\/v2\/advanced\/projects\?/.test(r.url()) && r.request().method() === 'GET' && q.get('project_meta') === 'all' && q.get('title') === title;
+};
 const card = (p: Page = page) => p.getByTestId(TestIds.projectCard).filter({ hasText: title });
 
 // Load a projects screen and search this spec's project (the site has hundreds).
