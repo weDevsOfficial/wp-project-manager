@@ -333,7 +333,10 @@ class Task_List {
         }
 
         foreach ( $results as $key => $result ) {
-            $items[$result->list_id][] = $key_tasks[$result->task_id];
+            // Tasks the viewer may not see are not in $key_tasks.
+            if ( isset( $key_tasks[ $result->task_id ] ) ) {
+                $items[$result->list_id][] = $key_tasks[$result->task_id];
+            }
         }
         
         foreach ( $this->lists as $key => $list ) {
@@ -399,7 +402,10 @@ class Task_List {
         }
 
         foreach ( $results as $key => $result ) {
-            $items[$result->list_id][] = $key_tasks[$result->task_id];
+            // Tasks the viewer may not see are not in $key_tasks.
+            if ( isset( $key_tasks[ $result->task_id ] ) ) {
+                $items[$result->list_id][] = $key_tasks[$result->task_id];
+            }
         }
         
         foreach ( $this->lists as $key => $list ) {
