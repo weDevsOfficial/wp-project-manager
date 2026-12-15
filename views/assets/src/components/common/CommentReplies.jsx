@@ -227,10 +227,10 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
                       )}
                       <FileUploadArea files={editNewFiles} onFilesChange={setEditNewFiles} compact />
                       <div className="flex items-center gap-2">
+                        <Button size="sm" variant="outline" className="h-9 text-sm" onClick={cancelEdit} disabled={saving}>{__('Cancel', 'wedevs-project-manager')}</Button>
                         <Button data-testid="pm-comment-reply-save" size="sm" className="h-9 text-sm" onClick={handleSave} disabled={!editText.trim()} busy={saving}>
                           {__('Save', 'wedevs-project-manager')}
                         </Button>
-                        <Button size="sm" variant="ghost" className="h-9 text-sm" onClick={cancelEdit} disabled={saving}>{__('Cancel', 'wedevs-project-manager')}</Button>
                       </div>
                     </div>
                   ) : (
@@ -275,10 +275,10 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
               />
               <FileUploadArea files={replyFiles} onFilesChange={setReplyFiles} compact />
               <div className="flex items-center gap-2">
+                <Button size="sm" variant="outline" className="h-9 text-sm" onClick={closeComposer} disabled={sending}>{__('Cancel', 'wedevs-project-manager')}</Button>
                 <Button size="sm" className="h-9 text-sm" data-testid="pm-reply-send" onClick={handleSend} disabled={!replyText.trim()} busy={sending}>
                   {__('Reply', 'wedevs-project-manager')}
                 </Button>
-                <Button size="sm" variant="ghost" className="h-9 text-sm" onClick={closeComposer} disabled={sending}>{__('Cancel', 'wedevs-project-manager')}</Button>
               </div>
             </div>
           )}
