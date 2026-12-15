@@ -3,14 +3,13 @@ namespace WeDevs\PM\Google_Workspace\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Google_Workspace\Google_Service;
-use WeDevs\PM\Google_Workspace\Models\Google_Drive_File;
+use WeDevs\PM\Google_Workspace\DataStore\Google_Drive_File_Store;
 use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Common\Privacy;
-use Carbon\Carbon;
 use WeDevs\PM\REST\RestController;
 
 if ( ! defined( 'ABSPATH' ) ) exit;
@@ -159,11 +158,15 @@ class Drive_Controller extends RestController {
             return new \WP_Error( 'pm_google_forbidden', __( 'This attachment target does not belong to the current project.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
-        $files = Google_Drive_File::where( 'attachable_type', $type )
-            ->where( 'attachable_id', $id )
-            ->where( 'project_id', $project_id )
-            ->orderBy( 'created_at', 'desc' )
-            ->get();
+        $files = ( new Google_Drive_File_Store() )->query( [
+            'where'   => [
+                'attachable_type' => $type,
+                'attachable_id'   => $id,
+                'project_id'      => $project_id,
+            ],
+            'orderby' => 'created_at',
+            'order'   => 'DESC',
+        ] );
 
         return [ 'data' => $this->transform_collection( $files ) ];
     }
@@ -224,15 +227,17 @@ class Drive_Controller extends RestController {
             return new \WP_Error( 'pm_google_bad_request', __( 'No file provided.', 'wedevs-project-manager' ), [ 'status' => 422 ] );
         }
 
-        $existing = Google_Drive_File::where( 'attachable_type', $type )
-            ->where( 'attachable_id', $id )
-            ->where( 'file_id', $file['id'] )
-            ->first();
+        $store    = new Google_Drive_File_Store();
+        $existing = $store->find_first( [
+            'attachable_type' => $type,
+            'attachable_id'   => $id,
+            'file_id'         => $file['id'],
+        ] );
         if ( $existing ) {
             return [ 'data' => $this->transform( $existing ) ];
         }
 
-        $row = Google_Drive_File::create( [
+        $row = $store->create_item( [
             'project_id'      => $project_id,
             'task_id'         => $type === 'task' ? $id : null,
             'attachable_type' => $type,
@@ -245,9 +250,11 @@ class Drive_Controller extends RestController {
             'thumbnail_link'  => isset( $file['thumbnailLink'] ) ? esc_url_raw( $file['thumbnailLink'] ) : '',
             'web_view_link'   => isset( $file['webViewLink'] ) ? esc_url_raw( $file['webViewLink'] ) : '',
             'modified_time'   => isset( $file['modifiedTime'] ) ? sanitize_text_field( $file['modifiedTime'] ) : '',
-            'created_at'      => Carbon::now(),
-            'updated_at'      => Carbon::now(),
         ] );
+
+        if ( ! $row ) {
+            return new \WP_Error( 'pm_google_save_failed', __( 'The Drive file could not be saved.', 'wedevs-project-manager' ), [ 'status' => 500 ] );
+        }
 
         do_action( 'pm_google_drive_file_attached', $row, $type, $id, $project_id );
 
@@ -271,7 +278,8 @@ class Drive_Controller extends RestController {
             return new \WP_Error( 'pm_google_forbidden', __( 'You are not allowed to remove Google Drive files in this project.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
-        $row = Google_Drive_File::where( 'id', $id )->where( 'project_id', $project_id )->first();
+        $store = new Google_Drive_File_Store();
+        $row   = $store->in_project( $id, $project_id );
         if ( $row ) {
             // Whoever attached the file may take it off again.
             $own = (int) $row->user_id === get_current_user_id();
@@ -287,7 +295,7 @@ class Drive_Controller extends RestController {
                 ] );
             }
 
-            $row->delete();
+            $store->delete( $row->id );
         }
 
         return [ 'data' => [ 'id' => $id, 'deleted' => true ] ];
