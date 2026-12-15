@@ -1,6 +1,6 @@
 {
   "name": "pmapi",
-  "version": "4.1.3",
+  "version": "4.2.0",
   "description": "Front-end package manager for project manager",
   "engines": {
     "node": ">=22.0.0",
