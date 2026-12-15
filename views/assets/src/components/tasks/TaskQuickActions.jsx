@@ -7,6 +7,8 @@ import { useToast } from '@hooks/useToast'
 import { formatPmDate, taskPriority } from '@lib/pm-utils'
 import {
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -178,21 +180,21 @@ export function TaskQuickActionItems({ task, actions, listId, mayEdit, mayComple
               <Flag className="h-4 w-4 mr-2" />
               {__('Priority', 'wedevs-project-manager')}
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent>
-              {[
-                { value: 'low', label: __('Low', 'wedevs-project-manager') },
-                { value: 'medium', label: __('Medium', 'wedevs-project-manager') },
-                { value: 'high', label: __('High', 'wedevs-project-manager') },
-              ].map((opt) => (
-                <DropdownMenuItem
-                  key={opt.value}
-                  data-testid={`pm-task-menu-priority-${opt.value}`}
-                  disabled={priority === opt.value}
-                  onClick={() => quickUpdate({ priority: opt.value }, __('Priority updated', 'wedevs-project-manager'))}
-                >
-                  {opt.label}
-                </DropdownMenuItem>
-              ))}
+            <DropdownMenuSubContent className="min-w-[140px]">
+              <DropdownMenuRadioGroup
+                value={priority ?? ''}
+                onValueChange={(value) => value !== priority && quickUpdate({ priority: value }, __('Priority updated', 'wedevs-project-manager'))}
+              >
+                {[
+                  { value: 'low', label: __('Low', 'wedevs-project-manager') },
+                  { value: 'medium', label: __('Medium', 'wedevs-project-manager') },
+                  { value: 'high', label: __('High', 'wedevs-project-manager') },
+                ].map((opt) => (
+                  <DropdownMenuRadioItem key={opt.value} value={opt.value} data-testid={`pm-task-menu-priority-${opt.value}`}>
+                    {opt.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
             </DropdownMenuSubContent>
           </DropdownMenuSub>
         </>
