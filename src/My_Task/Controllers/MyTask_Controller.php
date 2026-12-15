@@ -686,7 +686,7 @@ class MyTask_Controller extends RestController {
             $where['project_id'] = $project_id;
         } elseif ( ! $is_manager ) {
             // Limit to projects the caller belongs to.
-            $where['project_id'] = $roles->pluck( 'project_id', [ 'user_id' => $current_user ] );
+            $where['project_id'] = array_keys( $roles->role_ids( $current_user ) );
         }
 
         $response = [ 'data' => Users_Controller::prepare_users( ( new User_Store() )->existing( $roles->pluck( 'user_id', $where ) ) ) ];

@@ -1436,15 +1436,9 @@ class Task {
 		}
 
 		global $wpdb;
-		$user_id      = get_current_user_id();
-		$tb_role_user = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
 
-		$project_ids = $wpdb->get_col( $wpdb->prepare(
-			"SELECT DISTINCT project_id FROM {$tb_role_user} WHERE user_id = %d",
-			$user_id
-		) );
-
-		$project_ids = array_map( 'absint', (array) $project_ids );
+		// The projects the user may view (Core\Caps view_project), as the project routes allow.
+		$project_ids = array_keys( ( new \WeDevs\PM\User\DataStore\User_Role_Store() )->role_ids( get_current_user_id() ) );
 
 		if ( empty( $project_ids ) ) {
 			// Member of no project sees no tasks.

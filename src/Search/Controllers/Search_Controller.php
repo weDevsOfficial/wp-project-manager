@@ -259,7 +259,7 @@ class Search_Controller extends RestController {
 	function user_in_projects ( $user_id = false ) {
 		$user_id = empty( $user_id ) ? get_current_user_id() : $user_id;
 
-		return ( new User_Role_Store() )->pluck( 'project_id', [ 'user_id' => $user_id ] );
+		return array_keys( ( new User_Role_Store() )->role_ids( $user_id ) );
 	}
 
 	function get_default_result() {

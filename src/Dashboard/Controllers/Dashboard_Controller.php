@@ -166,7 +166,7 @@ class Dashboard_Controller extends RestController {
     }
 
     protected function scoped_project_ids() {
-        return ( new User_Role_Store() )->distinct( 'project_id', [ 'user_id' => $this->user_id ] );
+        return array_keys( ( new User_Role_Store() )->role_ids( $this->user_id ) );
     }
 
     /** @return array project ids the caller is limited to (admin = no limit). */

@@ -109,7 +109,7 @@ class Menu {
 		$today = gmdate( 'Y-m-d', strtotime( current_time( 'mysql' ) ) );
 		$user_id = get_current_user_id();
 
-		$project_ids = ( new User_Role_Store() )->pluck( 'project_id', [ 'user_id' => $user_id ] );
+		$project_ids = array_keys( ( new User_Role_Store() )->role_ids( $user_id ) );
 
         $project_ids = array_values( array_filter( array_map( 'absint', $project_ids ) ) );
 

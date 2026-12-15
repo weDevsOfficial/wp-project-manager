@@ -4,6 +4,7 @@ namespace WeDevs\PM\User\DataStore;
 
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM\Core\Abstracts\Base_Store;
+use WeDevs\PM\Role\DataStore\Role_Store;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -37,7 +38,9 @@ class User_Role_Store extends Base_Store {
 
     /**
      * The user's role id in each project they belong to, read once per request,
-     * so capability checks over many projects cost one query.
+     * so capability checks over many projects cost one query. A row whose role
+     * does not exist (Pro's client role without Pro) is no membership, as
+     * pm_view_project refuses that project too.
      *
      * @param int $user_id User id.
      *
@@ -47,12 +50,13 @@ class User_Role_Store extends Base_Store {
         $user_id = (int) $user_id;
 
         if ( ! isset( self::$roles[ $user_id ] ) ) {
-            $map = [];
+            $map   = [];
+            $roles = new Role_Store();
 
             foreach ( $this->query( [ 'where' => [ 'user_id' => $user_id ] ] ) as $row ) {
                 $project_id = (int) $row->project_id;
 
-                if ( ! isset( $map[ $project_id ] ) ) {
+                if ( ! isset( $map[ $project_id ] ) && null !== $roles->slug( $row->role_id ) ) {
                     $map[ $project_id ] = (int) $row->role_id;
                 }
             }
