@@ -125,6 +125,8 @@ export default function MyTasksPage() {
   const [taskStartDate, setTaskStartDate] = useState("");
   const [taskEndDate, setTaskEndDate] = useState("");
   const [taskDateError, setTaskDateError] = useState("");
+  // The filters the shown tasks were fetched with; Filter stays off until the draft differs.
+  const [appliedTaskFilters, setAppliedTaskFilters] = useState(() => JSON.stringify(["", "", "", ""]));
 
   const [newTaskOpen, setNewTaskOpen] = useState(false);
 
@@ -242,6 +244,7 @@ export default function MyTasksPage() {
         setTasks(res.data ?? []);
         setTaskTotalPages(res.meta?.total_page ?? 1);
         setTaskPage(page);
+        setAppliedTaskFilters(JSON.stringify([debouncedSearch, filterProjectId, taskStartDate, taskEndDate]));
       } catch {
         if (seq !== fetchSeqRef.current) return;
         setLoadFailed(true);
@@ -256,6 +259,11 @@ export default function MyTasksPage() {
     setTaskEndDate("");
     setTaskDateError("");
   }, [activeTab]);
+
+  // An invalid range keeps Filter on so a click can explain the error.
+  const taskFiltersUnchanged =
+    appliedTaskFilters === JSON.stringify([searchTitle.trim(), filterProjectId, taskStartDate, taskEndDate]) &&
+    !(taskStartDate && taskEndDate && taskStartDate > taskEndDate);
 
   useEffect(() => {
     const tab = TABS.find((t) => t.key === activeTab);
@@ -620,7 +628,7 @@ export default function MyTasksPage() {
                   <Filter className="h-4 w-4" />
                   {__('Activity Filter', 'wedevs-project-manager')}
                 </span>
-                {(overviewStartDate || overviewEndDate) && (
+                {(overviewStartDate || overviewEndDate || appliedFilterDates.start || appliedFilterDates.end) && (
                   <Button variant="outline" size="sm" className="h-11 text-sm gap-1" onClick={() => { setOverviewStartDate(''); setOverviewEndDate(''); setAppliedFilterDates({ start: '', end: '' }) }}>
                     <X className="h-3.5 w-3.5" />{__('Clear', 'wedevs-project-manager')}
                   </Button>
@@ -643,7 +651,7 @@ export default function MyTasksPage() {
                     className="h-11 text-sm w-auto sm:w-40"
                   />
                 </div>
-                <Button size="sm" className="h-11 text-sm gap-1" onClick={() => setAppliedFilterDates({ start: overviewStartDate, end: overviewEndDate })}>
+                <Button size="sm" className="h-11 text-sm gap-1" disabled={(overviewStartDate || '') === (appliedFilterDates.start || '') && (overviewEndDate || '') === (appliedFilterDates.end || '')} onClick={() => setAppliedFilterDates({ start: overviewStartDate, end: overviewEndDate })}>
                   <Filter className="h-4 w-4" />{__('Filter', 'wedevs-project-manager')}
                 </Button>
               </div>
@@ -823,7 +831,7 @@ export default function MyTasksPage() {
                 </label>
                 <DatePicker value={reportEnd} onChange={(v) => { setReportEnd(v); setShowReportDateError(false) }} className={cn("h-11 text-sm w-auto sm:w-36", showReportDateError && !reportEnd && "border-red-500 ring-1 ring-red-500")} />
               </div>
-              <Button size="sm" className="h-11" onClick={fetchReport} busy={reportLoading}>{__("Run Report", 'wedevs-project-manager')}</Button>
+              <Button size="sm" className="h-11" onClick={fetchReport} busy={reportLoading} disabled={reportStart === reportDates.start && reportEnd === reportDates.end}>{__("Run Report", 'wedevs-project-manager')}</Button>
             </div>
 
             <div className="flex items-center gap-3">
@@ -1072,6 +1080,7 @@ export default function MyTasksPage() {
               variant="outline"
               size="sm"
               busy={loading}
+              disabled={taskFiltersUnchanged}
               onClick={() => {
                 if (loading) return;
                 if (taskStartDate && taskEndDate && taskStartDate > taskEndDate) {

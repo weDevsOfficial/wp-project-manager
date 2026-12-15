@@ -484,6 +484,7 @@ export default function KanbanBoard() {
         users={users}
         onFilter={handleFilter}
         onClear={clearSearch}
+        appliedFilters={panelFilters}
       />
 
       <KanbanDndBoard
