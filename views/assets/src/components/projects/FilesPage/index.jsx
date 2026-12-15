@@ -291,7 +291,7 @@ export default function FilesPage() {
                 className={cn(
                   "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium ",
                   tab === t.key
-                    ? "bg-background text-pm-accent shadow-sm"
+                    ? "bg-background text-pm-accent shadow-xs"
                     : "text-pm-text-muted hover:text-pm-text-primary",
                 )}
               >
@@ -307,7 +307,7 @@ export default function FilesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={__("Search files", 'wedevs-project-manager')}
-            className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-none !border-0 !p-0 !shadow-none"
+            className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-hidden !border-0 !p-0 !shadow-none"
           />
           {query && (
             <button
@@ -361,7 +361,7 @@ export default function FilesPage() {
                       onClick={() => setSelectedId(r.id)}
                       className={cn(
                         "group shrink-0 w-48 rounded-xl border bg-card p-2 text-left hover:border-pm-accent/50",
-                        active ? "border-pm-accent bg-pm-accent-light/30 shadow-sm" : "border-pm-border",
+                        active ? "border-pm-accent bg-pm-accent-light/30 shadow-xs" : "border-pm-border",
                       )}
                     >
                       <div className={cn("h-24 rounded-lg flex items-center justify-center overflow-hidden mb-2", r.thumbUrl ?"bg-muted/40": cn("bg-muted/40", r.iconHover.bg))}>

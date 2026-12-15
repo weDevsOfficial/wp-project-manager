@@ -9,7 +9,7 @@ export default function TaskStatusCircle({ complete, hovered, size = 'sm', group
 
   if (complete) {
     return (
-      <span className={cn('flex items-center justify-center rounded-full bg-pm-accent text-white ring-1 ring-pm-accent/40 shadow-sm', box, className)}>
+      <span className={cn('flex items-center justify-center rounded-full bg-pm-accent text-white ring-1 ring-pm-accent/40 shadow-xs', box, className)}>
         <Check className={icon} strokeWidth={3} />
       </span>
     )

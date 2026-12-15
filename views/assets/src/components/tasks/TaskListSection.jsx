@@ -385,7 +385,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
               value={renameTitle}
               onChange={(e) => setRenameTitle(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') setRenaming(false); }}
-              className="text-sm font-medium text-pm-text-primary flex-1 bg-transparent border-b border-pm-accent outline-none px-0 py-0"
+              className="text-sm font-medium text-pm-text-primary flex-1 bg-transparent border-b border-pm-accent outline-hidden px-0 py-0"
             />
             <button type="button"data-testid="pm-tasklist-rename-save"onClick={handleRename} disabled={savingRename} aria-busy={savingRename || undefined} className="text-pm-accent hover:text-pm-accent/80 p-1 rounded hover:bg-muted disabled:opacity-50"title={__('Save','wedevs-project-manager')} aria-label={__('Save','wedevs-project-manager')}>{savingRename ? <Loader2 className="h-4 w-4 animate-spin"/> : <Check className="h-4 w-4"/>}</button>
             <button type="button"onClick={() => setRenaming(false)} className="text-pm-text-muted hover:text-pm-text p-1 rounded hover:bg-muted"title={__('Cancel','wedevs-project-manager')} aria-label={__('Cancel','wedevs-project-manager')}><X className="h-4 w-4"/></button>
@@ -647,7 +647,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                       <select
                         value={selectedMilestone}
                         onChange={e => setSelectedMilestone(e.target.value)}
-                        className="h-8 text-sm text-foreground rounded-md border border-input bg-background px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-48"
+                        className="h-8 text-sm text-foreground rounded-md border border-input bg-background px-2 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring w-48"
                       >
                         <option value="">{__('None', 'wedevs-project-manager')}</option>
                         {milestones.map(m => (
@@ -673,7 +673,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                         {/* In the page flow, not absolute: the list sits in a horizontal
                             scroller (overflow-x-auto), which clips anything that overflows it. */}
                         {assigneeOpen && assigneeResults.length > 0 && (
-                          <div className="mt-1 bg-background border rounded-lg shadow-sm max-h-72 overflow-y-auto p-1">
+                          <div className="mt-1 bg-background border rounded-lg shadow-xs max-h-72 overflow-y-auto p-1">
                             {assigneeResults.map(user => {
                               const isSelected = selectedAssignees.some(u => parseInt(u.id) === parseInt(user.id))
                               return (

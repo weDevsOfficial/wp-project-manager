@@ -293,7 +293,7 @@ export default function DiscussionsPage() {
                   value={query}
                   onChange={(e) => handleSearch(e.target.value)}
                   placeholder={__("Search discussions", 'wedevs-project-manager')}
-                  className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-none !border-0 !p-0 !shadow-none"
+                  className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-hidden !border-0 !p-0 !shadow-none"
                 />
                 {query && (
                   <button
@@ -411,7 +411,7 @@ export default function DiscussionsPage() {
                   <div
                     key={d.id}
                     data-testid="pm-discussion-row"
-                    className={`rounded-xl border cursor-pointer group ${active ?'border-pm-accent bg-pm-accent-light/40 shadow-sm':'border-pm-border bg-card hover:border-pm-accent/40 hover:bg-muted/30'}`}
+                    className={`rounded-xl border cursor-pointer group ${active ?'border-pm-accent bg-pm-accent-light/40 shadow-xs':'border-pm-border bg-card hover:border-pm-accent/40 hover:bg-muted/30'}`}
                     onClick={() => navigate(`/projects/${projectId}/discussions/${d.id}`)}
                   >
                     <div className="p-5">

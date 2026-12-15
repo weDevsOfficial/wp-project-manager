@@ -62,7 +62,7 @@ export default function SearchAddTask({
     <>
       <button
         onClick={() => setOpen(true)}
-        className="p-1 rounded-lg hover:bg-black/10 border-none outline-none shadow-none bg-transparent"
+        className="p-1 rounded-lg hover:bg-black/10 border-none outline-hidden shadow-none bg-transparent"
         style={iconStyle}
         title={__("Search & add existing task", 'wedevs-project-manager')}
         aria-label={__("Search & add existing task", 'wedevs-project-manager')}
@@ -86,7 +86,7 @@ export default function SearchAddTask({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={__("Search by title (min 3 chars)...", 'wedevs-project-manager')}
-              className="flex-1 min-w-0 h-full bg-transparent text-sm placeholder:text-muted-foreground/70 focus:outline-none !border-0 !p-0 !shadow-none"
+              className="flex-1 min-w-0 h-full bg-transparent text-sm placeholder:text-muted-foreground/70 focus:outline-hidden !border-0 !p-0 !shadow-none"
               autoFocus
             />
           </div>

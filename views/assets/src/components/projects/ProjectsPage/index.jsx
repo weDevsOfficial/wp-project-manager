@@ -885,7 +885,7 @@ export default function ProjectsPage({ archived = false }) {
                 className={cn(
                   "relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ",
                   isActive
-                    ? "bg-background text-pm-accent shadow-sm"
+                    ? "bg-background text-pm-accent shadow-xs"
                     : "text-pm-text-muted hover:text-pm-text-primary",
                 )}
               >
@@ -917,7 +917,7 @@ export default function ProjectsPage({ archived = false }) {
               value={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
               placeholder={__('Search projects...', 'wedevs-project-manager')}
-              className="flex-1 min-w-0 h-full bg-transparent text-sm placeholder:text-muted-foreground/70 focus:outline-none !border-0 !p-0 !shadow-none"
+              className="flex-1 min-w-0 h-full bg-transparent text-sm placeholder:text-muted-foreground/70 focus:outline-hidden !border-0 !p-0 !shadow-none"
             />
           </div>
           <Select
@@ -963,7 +963,7 @@ export default function ProjectsPage({ archived = false }) {
               aria-label={__("Grid view", 'wedevs-project-manager')}
               className={cn(
                 'inline-flex h-9 w-9 items-center justify-center rounded-md ',
-                viewMode === "grid" ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary',
+                viewMode === "grid" ? 'bg-background text-pm-accent shadow-xs' : 'text-pm-text-muted hover:text-pm-text-primary',
               )}
             >
               <LayoutGrid className="h-4 w-4" />
@@ -974,7 +974,7 @@ export default function ProjectsPage({ archived = false }) {
               aria-label={__("List view", 'wedevs-project-manager')}
               className={cn(
                 'inline-flex h-9 w-9 items-center justify-center rounded-md ',
-                viewMode === "list" ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary',
+                viewMode === "list" ? 'bg-background text-pm-accent shadow-xs' : 'text-pm-text-muted hover:text-pm-text-primary',
               )}
             >
               <List className="h-4 w-4" />

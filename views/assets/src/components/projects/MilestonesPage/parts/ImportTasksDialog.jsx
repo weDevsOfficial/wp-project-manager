@@ -128,7 +128,7 @@ export default function ImportTasksDialog({ open, onOpenChange, milestone, proje
                 className={cn(
                   "shrink-0 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium ",
                   tab === t.key
-                    ? "bg-background text-pm-accent shadow-sm"
+                    ? "bg-background text-pm-accent shadow-xs"
                     : "text-pm-text-muted hover:text-pm-text-primary",
                 )}
               >

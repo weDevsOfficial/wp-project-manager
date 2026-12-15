@@ -26,7 +26,7 @@ function KanbanMock() {
           </div>
           <div className="p-2">
             {col.tasks.map((t, i) => (
-              <div key={i} className="bg-pm-surface rounded-md px-3 py-2.5 mb-1.5 text-sm text-pm-text shadow-sm border border-pm-border">{t}</div>
+              <div key={i} className="bg-pm-surface rounded-md px-3 py-2.5 mb-1.5 text-sm text-pm-text shadow-xs border border-pm-border">{t}</div>
             ))}
           </div>
         </div>
@@ -99,7 +99,7 @@ function CalendarMock() {
       <div className="flex items-center justify-between mb-3">
         <div className="text-[15px] font-semibold text-pm-text">{now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</div>
         <div className="flex gap-1 rounded-md bg-pm-surface-muted p-0.5 text-[12px]">
-          <span className="rounded px-2 py-0.5 bg-pm-surface text-pm-text shadow-sm">{__('Month', 'wedevs-project-manager')}</span>
+          <span className="rounded px-2 py-0.5 bg-pm-surface text-pm-text shadow-xs">{__('Month', 'wedevs-project-manager')}</span>
           <span className="rounded px-2 py-0.5 text-pm-text-muted">{__('Week', 'wedevs-project-manager')}</span>
           <span className="rounded px-2 py-0.5 text-pm-text-muted">{__('Day', 'wedevs-project-manager')}</span>
         </div>

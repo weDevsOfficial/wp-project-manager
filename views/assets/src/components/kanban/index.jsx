@@ -184,7 +184,7 @@ export const KanbanCards = ({
     <ScrollArea className="overflow-hidden">
       <SortableContext items={items}>
         <div
-          className={cn("flex flex-grow flex-col gap-3 p-3", className)}
+          className={cn("flex grow flex-col gap-3 p-3", className)}
           {...props}
         >
           {filteredData.map(children)}

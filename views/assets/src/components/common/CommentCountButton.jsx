@@ -33,7 +33,7 @@ export function CommentCountButton({ task, count, className }) {
       onPointerDown={(e) => e.stopPropagation()}
       aria-label={sprintf(_n('%d comment, open', '%d comments, open', count, 'wedevs-project-manager'), count)}
       title={__('Open comments', 'wedevs-project-manager')}
-      className={cn('inline-flex items-center gap-0.5 rounded px-0.5 text-[12px] text-pm-text-muted shrink-0 hover:text-pm-accent hover:bg-pm-accent/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring', className)}
+      className={cn('inline-flex items-center gap-0.5 rounded px-0.5 text-[12px] text-pm-text-muted shrink-0 hover:text-pm-accent hover:bg-pm-accent/10 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring', className)}
     >
       <MessageSquare className="h-4 w-4" />
       {count}

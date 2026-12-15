@@ -41,7 +41,7 @@ export function CopyMarkdownButton({ html, className, showLabel = false }) {
       title={label}
       aria-label={label}
       className={cn(
-        'inline-flex items-center gap-1 rounded p-1 text-pm-text-muted hover:bg-muted hover:text-pm-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40',
+        'inline-flex items-center gap-1 rounded p-1 text-pm-text-muted hover:bg-muted hover:text-pm-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-pm-accent/40',
         className,
       )}
     >

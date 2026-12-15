@@ -397,7 +397,7 @@ export default function KanbanBoard() {
           data-testid="pm-kanban-heading"
           className={cn(
             "text-xl font-bold text-pm-text-primary",
-            boardBg && "rounded-lg bg-pm-surface/90 px-3 py-1.5 shadow-sm backdrop-blur",
+            boardBg && "rounded-lg bg-pm-surface/90 px-3 py-1.5 shadow-xs backdrop-blur-sm",
           )}
         >
           {__("Kanban Board", 'wedevs-project-manager')}
@@ -406,7 +406,7 @@ export default function KanbanBoard() {
           {/* Search is scoped to this project by the route it posts to. */}
           <div className={cn(
             "flex items-center gap-1.5 h-11 rounded-md border border-input bg-background px-2.5 w-[200px] sm:w-[260px] focus-within:border-pm-accent focus-within:ring-1 focus-within:ring-pm-accent/40 ",
-            boardBg && "bg-pm-surface/90 backdrop-blur",
+            boardBg && "bg-pm-surface/90 backdrop-blur-sm",
           )}>
             <Search className="h-4 w-4 text-pm-text-muted shrink-0" />
             <input
@@ -415,7 +415,7 @@ export default function KanbanBoard() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={__("Search tasks…", 'wedevs-project-manager')}
               aria-label={__("Search tasks on this board", 'wedevs-project-manager')}
-              className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-none !border-0 !p-0 !shadow-none [&::-webkit-search-cancel-button]:appearance-none"
+              className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-hidden !border-0 !p-0 !shadow-none [&::-webkit-search-cancel-button]:appearance-none"
             />
             {searching ? (
               <Loader2 className="h-3.5 w-3.5 text-pm-text-muted shrink-0 animate-spin" />

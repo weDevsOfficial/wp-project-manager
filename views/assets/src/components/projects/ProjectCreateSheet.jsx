@@ -327,7 +327,7 @@ export function ProjectCreateSheet() {
                 if ((e.target.value || '').trim()) setTitleError('')
               }}
               className={cn(
-                'flex h-11 w-full rounded-md border border-input bg-background text-foreground px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                'flex h-11 w-full rounded-md border border-input bg-background text-foreground px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                 titleError && 'border-destructive'
               )}
             />
@@ -400,7 +400,7 @@ export function ProjectCreateSheet() {
                   {__('Search and add members...', 'wedevs-project-manager')}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+              <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput
                     placeholder={__('Search users...', 'wedevs-project-manager')}

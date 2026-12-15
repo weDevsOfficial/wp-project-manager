@@ -31,7 +31,7 @@ export default function MilestoneFilterBar({ filter, sort, counts, onFilterChang
               className={cn(
                 "relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ",
                 isActive
-                  ? "bg-background text-pm-accent shadow-sm"
+                  ? "bg-background text-pm-accent shadow-xs"
                   : "text-pm-text-muted hover:text-pm-text-primary",
               )}
             >

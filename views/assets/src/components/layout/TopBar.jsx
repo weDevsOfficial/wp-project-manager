@@ -253,7 +253,7 @@ export function TopBar() {
               onClick={() => sidebarMode !== 'plugin' && toggleSidebarMode()}
               className={cn(
                 'p-1.5 rounded ',
-                sidebarMode === 'plugin' ? 'bg-background shadow-sm text-pm-accent' : 'text-pm-text-muted hover:text-pm-text'
+                sidebarMode === 'plugin' ? 'bg-background shadow-xs text-pm-accent' : 'text-pm-text-muted hover:text-pm-text'
               )}
               aria-label={__('Plugin sidebar', 'wedevs-project-manager')}
               aria-pressed={sidebarMode === 'plugin'}
@@ -266,7 +266,7 @@ export function TopBar() {
               onClick={() => sidebarMode !== 'wordpress' && toggleSidebarMode()}
               className={cn(
                 'p-1.5 rounded ',
-                sidebarMode === 'wordpress' ? 'bg-background shadow-sm text-pm-accent' : 'text-pm-text-muted hover:text-pm-text'
+                sidebarMode === 'wordpress' ? 'bg-background shadow-xs text-pm-accent' : 'text-pm-text-muted hover:text-pm-text'
               )}
               aria-label={__('WordPress sidebar', 'wedevs-project-manager')}
               aria-pressed={sidebarMode === 'wordpress'}

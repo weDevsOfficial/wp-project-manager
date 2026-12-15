@@ -257,7 +257,7 @@ export default function KanbanBoardColumn({
 
   return (
     <>
-      <KanbanBoardDnd id={column.id} className={boardBg ? "bg-pm-surface border-pm-border shadow-sm" : undefined}>
+      <KanbanBoardDnd id={column.id} className={boardBg ? "bg-pm-surface border-pm-border shadow-xs" : undefined}>
         <KanbanHeaderDnd className="!p-0">
           <div
             className="flex items-center justify-between w-full px-3 py-2.5"
@@ -305,7 +305,7 @@ export default function KanbanBoardColumn({
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button aria-label={__('Column actions', 'wedevs-project-manager')}
-                      className="p-1 rounded-lg hover:bg-muted border-none outline-none shadow-none bg-transparent"
+                      className="p-1 rounded-lg hover:bg-muted border-none outline-hidden shadow-none bg-transparent"
                       style={{ color: "var(--pm-text-muted)" }}
                     >
                       <MoreVertical className="h-4 w-4" />
@@ -390,14 +390,14 @@ export default function KanbanBoardColumn({
         {canCreate && (
           <div className="mt-2 px-2 pb-2.5 pt-2.5 border-t border-pm-border/60">
             {addingTask ? (
-              <div className="rounded-lg bg-pm-surface border border-pm-border shadow-sm p-3 space-y-2.5 focus-within:border-pm-accent/50">
+              <div className="rounded-lg bg-pm-surface border border-pm-border shadow-xs p-3 space-y-2.5 focus-within:border-pm-accent/50">
                 <textarea
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
                   placeholder={__("What needs to be done?", 'wedevs-project-manager')}
                   autoFocus
                   rows={3}
-                  className="w-full min-h-[88px] text-[13px] font-medium text-pm-text-primary placeholder:text-pm-text-muted bg-transparent outline-none border-none resize-none p-0 leading-snug"
+                  className="w-full min-h-[88px] text-[13px] font-medium text-pm-text-primary placeholder:text-pm-text-muted bg-transparent outline-hidden border-none resize-none p-0 leading-snug"
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && !e.shiftKey) {
                       e.preventDefault();
@@ -542,7 +542,7 @@ export default function KanbanBoardColumn({
                         el.focus();
                         el.click();
                       }}
-                      className="inline-flex items-center gap-1.5 h-full px-3 rounded-md border-none outline-none shadow-none bg-transparent cursor-pointer"
+                      className="inline-flex items-center gap-1.5 h-full px-3 rounded-md border-none outline-hidden shadow-none bg-transparent cursor-pointer"
                       title={__("Pick due date", 'wedevs-project-manager')}
                     >
                       <Calendar className="h-3.5 w-3.5 shrink-0" />
@@ -563,7 +563,7 @@ export default function KanbanBoardColumn({
                           e.stopPropagation();
                           setNewTaskDueDate("");
                         }}
-                        className="mr-1.5 p-0.5 rounded-full hover:bg-pm-accent/10 border-none outline-none shadow-none bg-transparent cursor-pointer"
+                        className="mr-1.5 p-0.5 rounded-full hover:bg-pm-accent/10 border-none outline-hidden shadow-none bg-transparent cursor-pointer"
                         title={__("Clear", 'wedevs-project-manager')}
                         aria-label={__("Clear", 'wedevs-project-manager')}
                       >

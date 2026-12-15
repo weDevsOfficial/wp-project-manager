@@ -27,7 +27,7 @@ export default function StatCard({ icon: Icon, label, value, sub, trend, accent 
       onKeyDown={onKeyDown}
       className={cn(
         'rounded-xl border p-4 flex flex-col gap-2 text-left w-full',
-        onClick && 'cursor-pointer hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40',
+        onClick && 'cursor-pointer hover:shadow-md focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-pm-accent/40',
         accent
           ? 'bg-pm-accent text-white border-transparent'
           : 'bg-card border-pm-border',

@@ -195,7 +195,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           data-testid="pm-task-status"
-          className="shrink-0 focus:outline-none"
+          className="shrink-0 focus:outline-hidden"
           disabled={toggling}
           aria-busy={toggling || undefined}
           aria-pressed={isComplete}

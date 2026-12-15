@@ -93,7 +93,7 @@ export default function StructurePreview({ data, onCreate, disabled, created }) 
   };
 
   return (
-    <div className="rounded-2xl border border-pm-border bg-card p-3.5 shadow-sm">
+    <div className="rounded-2xl border border-pm-border bg-card p-3.5 shadow-xs">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-2">
           <p className="text-sm font-medium text-pm-text-primary">

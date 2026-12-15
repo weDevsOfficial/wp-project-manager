@@ -84,7 +84,7 @@ export default function GitHubPreviewCard({ previewData, loading, url, onRefresh
   return (
     <div
       className={cn(
-        'rounded-lg border border-pm-border p-3 bg-pm-surface max-w-md cursor-pointer hover:border-pm-accent/40 hover:shadow-sm '
+        'rounded-lg border border-pm-border p-3 bg-pm-surface max-w-md cursor-pointer hover:border-pm-accent/40 hover:shadow-xs '
       )}
       onClick={openInGitHubLogo}
       role="button"

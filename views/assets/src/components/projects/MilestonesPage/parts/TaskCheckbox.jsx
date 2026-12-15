@@ -12,7 +12,7 @@ export default function TaskCheckbox({ complete, onClick, taskTitle = "", disabl
       disabled={disabled}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      className="shrink-0 focus:outline-none disabled:opacity-50"
+      className="shrink-0 focus:outline-hidden disabled:opacity-50"
       aria-pressed={complete}
       aria-label={(complete
         ? __('Mark "%s" incomplete', 'wedevs-project-manager')

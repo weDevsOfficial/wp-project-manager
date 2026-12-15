@@ -602,7 +602,7 @@ export function AppSidebar() {
       {!isFrontend && !isPro && !collapsed && canSeeUpgrade && (
         <div className="px-3 pb-3">
           <div className="rounded-lg border border-pm-border bg-pm-accent-light/50 p-4 text-center">
-            <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-lg bg-pm-accent text-white shadow-sm">
+            <div className="mx-auto mb-2.5 flex h-10 w-10 items-center justify-center rounded-lg bg-pm-accent text-white shadow-xs">
               <Crown className="h-5 w-5" />
             </div>
             <p className="text-[13px] font-medium text-pm-text-primary">

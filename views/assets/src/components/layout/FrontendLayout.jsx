@@ -49,7 +49,7 @@ export function FrontendLayout() {
   return (
     <div className="min-h-screen bg-pm-surface-muted">
       {/* Header */}
-      <header className="sticky top-0 z-50 bg-pm-surface border-b border-pm-border shadow-sm">
+      <header className="sticky top-0 z-50 bg-pm-surface border-b border-pm-border shadow-xs">
         <div className="px-4">
           <div className="flex items-center justify-between h-14">
             {/* Logo + Nav */}
@@ -145,7 +145,7 @@ export function FrontendLayout() {
       {/* Sidebar + Main content — main is a rounded white card like the admin panel */}
       <div className="flex min-h-[calc(100vh-56px)]">
         {!hideSidebar && <AppSidebar />}
-        <main className="flex-1 min-w-0 overflow-auto m-2 rounded-xl border border-pm-border bg-pm-surface shadow-sm">
+        <main className="flex-1 min-w-0 overflow-auto m-2 rounded-xl border border-pm-border bg-pm-surface shadow-xs">
           <PageOutlet />
         </main>
       </div>

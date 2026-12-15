@@ -147,7 +147,7 @@ function FeatureCard({ feature, __, index = 0 }) {
             className="w-full h-auto block group-hover:scale-105"
           />
           <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 bg-black/20">
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center shadow-lg">
+            <div className="h-12 w-12 rounded-full bg-linear-to-br/srgb from-pink-400 to-purple-500 flex items-center justify-center shadow-lg">
               <Play className="h-5 w-5 text-white ml-0.5" fill="white" />
             </div>
           </div>

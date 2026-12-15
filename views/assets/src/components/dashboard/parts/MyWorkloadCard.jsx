@@ -42,7 +42,7 @@ export default function MyWorkloadCard({ workload, range = 7 }) {
             key={r.key}
             type="button"
             onClick={() => navigate('/my-tasks')}
-            className="w-full flex items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-pm-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40"
+            className="w-full flex items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-pm-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-pm-accent/40"
           >
             <span className={cn('flex items-center justify-center w-8 h-8 rounded-lg shrink-0', r.tone)}>
               <r.icon className="w-4 h-4" />

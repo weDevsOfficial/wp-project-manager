@@ -186,7 +186,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
   return (
     <>
     <ConfirmDialog />
-    <Card data-testid="pm-milestone-card"className="overflow-hidden rounded-xl hover:shadow-sm">
+    <Card data-testid="pm-milestone-card"className="overflow-hidden rounded-xl hover:shadow-xs">
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
           <button

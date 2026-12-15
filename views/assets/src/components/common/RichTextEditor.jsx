@@ -331,7 +331,7 @@ export default function RichTextEditor({
     editorProps: {
       attributes: {
         class: cn(
-          'prose prose-sm max-w-none focus:outline-none text-foreground',
+          'prose prose-sm max-w-none focus:outline-hidden text-foreground',
           '[&>*:first-child]:mt-0 [&>*:last-child]:mb-0',
           '[&_table]:border-collapse [&_table]:w-full [&_table]:my-2',
           '[&_th]:border [&_th]:border-border [&_th]:bg-pm-surface-muted [&_th]:p-2 [&_th]:font-semibold',

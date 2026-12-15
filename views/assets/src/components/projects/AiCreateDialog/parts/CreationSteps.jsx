@@ -13,7 +13,7 @@ export default function CreationSteps({ title, items = [] }) {
   const anyActive = items.some((s) => s.status === 'active');
 
   return (
-    <div className="rounded-xl border border-pm-border bg-card p-3 shadow-sm">
+    <div className="rounded-xl border border-pm-border bg-card p-3 shadow-xs">
       <div className="mb-2 flex items-center justify-between">
         <div className="flex items-center gap-1.5 text-[12px] font-semibold text-pm-text-primary">
           <AiMagic className="h-3.5 w-3.5 text-pm-accent" />

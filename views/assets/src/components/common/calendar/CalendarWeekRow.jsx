@@ -126,7 +126,7 @@ export function CalendarWeekRow({ dates, events, eventsByDate, todayStr, maxLane
               <PopoverTrigger asChild>
                 <button
                   type="button"
-                  className="px-2 py-0.5 rounded text-[13px] font-medium text-pm-accent hover:bg-pm-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40"
+                  className="px-2 py-0.5 rounded text-[13px] font-medium text-pm-accent hover:bg-pm-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-pm-accent/40"
                 >
                   {/* translators: %d: number of tasks not shown on this day */}
                   {sprintf(__('+%d more', 'wedevs-project-manager'), hiddenByCol[col])}

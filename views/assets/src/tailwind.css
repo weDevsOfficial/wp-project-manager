@@ -1,38 +1,16 @@
-/* DO NOT use @tailwind base — Preflight is disabled in config */
-@tailwind components;
-@tailwind utilities;
-
-/* Preflight is disabled, so Tailwind never initialises its per-element
-   transform variables. Without these defaults a single-axis utility like
-   -translate-y-1/2 compiles to `transform: translate(, -50%)` — invalid, so
-   the browser drops it and the element isn't centered. Seed the same
-   defaults Preflight would (low specificity, so transform utilities still
-   win). Only Tailwind's own transform utilities read these vars, so setting
-   them globally is inert for the rest of wp-admin. */
-*,
-::before,
-::after {
-  --tw-translate-x: 0;
-  --tw-translate-y: 0;
-  --tw-rotate: 0;
-  --tw-skew-x: 0;
-  --tw-skew-y: 0;
-  --tw-scale-x: 1;
-  --tw-scale-y: 1;
-  /* Same reason for backdrop filters: `backdrop-blur` sets only
-     --tw-backdrop-blur and then composes eight more vars. With Preflight off
-     none of them exist, the shorthand is invalid and the blur silently does
-     nothing (the scrim behind the Kanban board header). */
-  --tw-backdrop-blur: ;
-  --tw-backdrop-brightness: ;
-  --tw-backdrop-contrast: ;
-  --tw-backdrop-grayscale: ;
-  --tw-backdrop-hue-rotate: ;
-  --tw-backdrop-invert: ;
-  --tw-backdrop-opacity: ;
-  --tw-backdrop-saturate: ;
-  --tw-backdrop-sepia: ;
-}
+/* Tailwind 4. Preflight (Tailwind's base reset) is never imported: it would reset
+   WP admin styles globally. The imports carry no layer(), so theme variables and
+   utilities stay unlayered and cascade against WordPress CSS as Tailwind 3 output
+   did. source(none) limits class scanning to the content paths in the config. */
+@import 'tailwindcss/theme.css';
+@import 'tailwindcss/utilities.css' source(none);
+@config '../../../tailwind.config.js';
+/* Tailwind 3 hover (v4 wraps it in @media (hover: hover)). */
+@custom-variant hover (&:hover);
+/* No motion in the app: the transition utilities generate nothing (Tailwind 3
+   had them off through corePlugins, which v4 dropped). Loading indicators keep
+   animate-spin / animate-pulse. */
+@source not inline('{,hover:,focus:,focus-visible:,group-hover:,data-[state=open]:,data-[state=closed]:}{transition{,-all,-colors,-opacity,-shadow,-transform,-none},duration-{0,75,100,150,200,300,500,700,1000},ease-{linear,in,out,in-out},delay-{0,75,100,150,200,300,500,700,1000}}');
 
 /* Inter — self-hosted variable font (OFL) */
 @font-face {
@@ -742,6 +720,15 @@ body.pm-fullscreen-settings.pm-mode-wordpress.folded #wedevs-pm {
   transform: translate(-50%, -50%) !important;
 }
 
+/* Tailwind 4 translate-* utilities set the separate `translate` property, which
+   would stack on the transforms above. Kept in its own rule: Lightning CSS folds a
+   `translate` next to a `transform` into the transform. */
+[data-pm-dialog],
+[data-pm-alert-content],
+#wedevs-project-manager button[role="switch"] > span {
+  translate: none !important;
+}
+
 /* Radix dialogs only — exclude WP media modal (.media-modal) */
 [role="dialog"][data-state]:not(.media-modal) *:not(button[role="radio"]),
 [role="dialog"][data-state]:not(.media-modal) *::before,
@@ -1243,8 +1230,8 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose h6,
 [role="dialog"][data-state] .pm-rich-comment-content h6,
 [role="dialog"][data-state] .ProseMirror h6 {
-  font-weight: theme('fontWeight.semibold');
-  margin: theme('spacing.4') 0 theme('spacing.2');
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
 }
 #wedevs-project-manager .prose h1,
 #wedevs-project-manager .pm-rich-comment-content h1,
@@ -1252,8 +1239,8 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose h1,
 [role="dialog"][data-state] .pm-rich-comment-content h1,
 [role="dialog"][data-state] .ProseMirror h1 {
-  font-size: theme('fontSize.lg');
-  line-height: theme('lineHeight.7');
+  font-size: 1.125rem;
+  line-height: 1.75rem;
 }
 #wedevs-project-manager .prose h2,
 #wedevs-project-manager .pm-rich-comment-content h2,
@@ -1261,8 +1248,8 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose h2,
 [role="dialog"][data-state] .pm-rich-comment-content h2,
 [role="dialog"][data-state] .ProseMirror h2 {
-  font-size: theme('fontSize.base');
-  line-height: theme('lineHeight.6');
+  font-size: 1rem;
+  line-height: 1.5rem;
 }
 #wedevs-project-manager .prose h3,
 #wedevs-project-manager .pm-rich-comment-content h3,
@@ -1288,8 +1275,8 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose h6,
 [role="dialog"][data-state] .pm-rich-comment-content h6,
 [role="dialog"][data-state] .ProseMirror h6 {
-  font-size: theme('fontSize.sm');
-  line-height: theme('lineHeight.5');
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 #wedevs-project-manager .prose > h1:first-child,
 #wedevs-project-manager .pm-rich-comment-content > h1:first-child,
@@ -1344,7 +1331,7 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose pre,
 [role="dialog"][data-state] .pm-rich-comment-content pre,
 [role="dialog"][data-state] .ProseMirror pre {
-  font-size: theme('fontSize.xs');
+  font-size: 0.75rem;
 }
 #wedevs-project-manager .prose pre,
 #wedevs-project-manager .pm-rich-comment-content pre,
@@ -1352,7 +1339,7 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose pre,
 [role="dialog"][data-state] .pm-rich-comment-content pre,
 [role="dialog"][data-state] .ProseMirror pre {
-  line-height: theme('lineHeight.5');
+  line-height: 1.25rem;
 }
 #wedevs-project-manager .prose pre code,
 #wedevs-project-manager .pm-rich-comment-content pre code,
@@ -1388,9 +1375,9 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose blockquote,
 [role="dialog"][data-state] .pm-rich-comment-content blockquote,
 [role="dialog"][data-state] .ProseMirror blockquote {
-  margin: theme('spacing.2') 0;
-  padding-left: theme('spacing.3');
-  box-shadow: inset theme('borderWidth.4') 0 0 hsl(var(--border));
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  box-shadow: inset 4px 0 0 hsl(var(--border));
   color: rgb(var(--pm-text-muted-rgb));
   font-style: normal;
   quotes: none;
@@ -1442,18 +1429,18 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0;
-  margin: theme('spacing.2') 0;
+  margin: 0.5rem 0;
 }
 #wedevs-project-manager ul[data-type="taskList"] ul[data-type="taskList"],
 [role="dialog"][data-state] ul[data-type="taskList"] ul[data-type="taskList"] {
-  margin: theme('spacing.1') 0 0;
+  margin: 0.25rem 0 0;
 }
 #wedevs-project-manager li[data-type="taskItem"],
 [role="dialog"][data-state] li[data-type="taskItem"] {
   display: flex;
   align-items: flex-start;
-  gap: theme('spacing.2');
-  margin: theme('spacing.1') 0;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
   padding-left: 0;
 }
 #wedevs-project-manager li[data-type="taskItem"] > div,
@@ -1472,10 +1459,10 @@ body.admin-bar [data-sonner-toaster] {
   content: '';
   flex: none;
   box-sizing: border-box;
-  width: theme('spacing.[3.5]');
-  height: theme('spacing.[3.5]');
+  width: 0.875rem;
+  height: 0.875rem;
   /* centre the box on the first line of body text */
-  margin: calc((theme('lineHeight.5') - theme('spacing.[3.5]')) / 2) 0 0;
+  margin: calc((1.25rem - 0.875rem) / 2) 0 0;
   border: 1.5px solid rgb(var(--pm-text-muted-rgb) / 0.6);
   border-radius: calc(var(--radius) - 4px);
   background: hsl(var(--background));
@@ -1512,7 +1499,7 @@ body.admin-bar [data-sonner-toaster] {
    has to allow inline SVG. */
 #wedevs-project-manager a.pm-integration-link,
 [role="dialog"][data-state] a.pm-integration-link {
-  font-weight: theme('fontWeight.medium');
+  font-weight: 500;
   word-break: normal;
   overflow-wrap: anywhere;
 }
@@ -1520,9 +1507,9 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] a.pm-integration-link::before {
   content: '';
   display: inline-block;
-  width: theme('spacing.[3.5]');
-  height: theme('spacing.[3.5]');
-  margin-right: theme('spacing.1');
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-right: 0.25rem;
   vertical-align: -0.15em;
   background-color: currentColor;
   -webkit-mask: var(--pm-integration-icon) center / contain no-repeat;

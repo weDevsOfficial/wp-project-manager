@@ -176,7 +176,7 @@ export default function CalendarPage() {
                               <button
                                 key={task.id}
                                 onClick={() => handleTaskClick(task)}
-                                className={`h-1.5 rounded-full w-full block origin-center hover:scale-y-[1.333] hover:opacity-100 opacity-80 ${task.color} hover:shadow-sm cursor-pointer`}
+                                className={`h-1.5 rounded-full w-full block origin-center hover:scale-y-[1.333] hover:opacity-100 opacity-80 ${task.color} hover:shadow-xs cursor-pointer`}
                                 title={task.title}
                               />
                             ))}

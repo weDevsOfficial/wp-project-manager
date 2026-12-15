@@ -1164,7 +1164,7 @@ export default function TaskDetailSheet() {
                     data-testid={`pm-task-sheet-tab-${t.key}`}
                     type="button"
                     onClick={() => { setDetailTab(t.key); if (t.key === 'activities' && !showActivities) handleLoadActivities() }}
-                    className={cn('relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium', detailTab === t.key ?'bg-background text-pm-accent shadow-sm':'text-pm-text-muted hover:text-pm-text-primary')}
+                    className={cn('relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium', detailTab === t.key ?'bg-background text-pm-accent shadow-xs':'text-pm-text-muted hover:text-pm-text-primary')}
                   >
                     {t.icon && <t.icon className="h-4 w-4" />}
                     {t.label}

@@ -37,7 +37,7 @@ export default function ChatComposer({ onSend, disabled, busy = false, placehold
 
   return (
     <div className="px-4 pb-4 pt-1">
-      <div className="rounded-2xl border border-pm-border bg-pm-surface shadow-sm focus-within:border-pm-accent/50">
+      <div className="rounded-2xl border border-pm-border bg-pm-surface shadow-xs focus-within:border-pm-accent/50">
         <textarea
           data-testid="pm-ai-prompt"
           ref={taRef}
@@ -47,7 +47,7 @@ export default function ChatComposer({ onSend, disabled, busy = false, placehold
           rows={1}
           disabled={disabled}
           placeholder={placeholder || __('Describe your project…', 'wedevs-project-manager')}
-          className="block min-h-[120px] w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm text-pm-text-primary placeholder:text-pm-text-muted/60 focus:outline-none disabled:opacity-60"
+          className="block min-h-[120px] w-full resize-none bg-transparent px-4 pt-3 pb-1 text-sm text-pm-text-primary placeholder:text-pm-text-muted/60 focus:outline-hidden disabled:opacity-60"
         />
         <div className="flex items-center justify-between px-2.5 pb-2.5 pt-1">
           <span
@@ -64,7 +64,7 @@ export default function ChatComposer({ onSend, disabled, busy = false, placehold
             aria-busy={busy || undefined}
             data-testid="pm-ai-send"
             aria-label={__('Send', 'wedevs-project-manager')}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-pm-accent text-white shadow-sm hover:bg-pm-accent/90 disabled:cursor-not-allowed disabled:opacity-40"
+            className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-pm-accent text-white shadow-xs hover:bg-pm-accent/90 disabled:cursor-not-allowed disabled:opacity-40"
           >
             {busy ? <Loader2 className="h-5 w-5 animate-spin" /> : <ArrowUp className="h-5 w-5" />}
           </button>

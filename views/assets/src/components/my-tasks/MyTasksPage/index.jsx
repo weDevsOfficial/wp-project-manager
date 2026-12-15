@@ -567,7 +567,7 @@ export default function MyTasksPage() {
               }}
               className={`relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ${
                 isActive
-                  ? "bg-background text-pm-accent shadow-sm"
+                  ? "bg-background text-pm-accent shadow-xs"
                   : "text-pm-text-muted hover:text-pm-text-primary"
               }`}
             >
@@ -1045,7 +1045,7 @@ export default function MyTasksPage() {
                 value={searchTitle}
                 onChange={(e) => setSearchTitle(e.target.value)}
                 placeholder={__("Search by Task Title", 'wedevs-project-manager')}
-                className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-none !border-0 !p-0 !shadow-none"
+                className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-hidden !border-0 !p-0 !shadow-none"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") fetchTasks(1);
                 }}
