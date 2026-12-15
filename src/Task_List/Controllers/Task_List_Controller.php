@@ -159,23 +159,7 @@ class Task_List_Controller extends RestController {
             if ( ! empty( $filter_tasks[$list['id']] ) ) {
                 $lists['data'][$key]['incomplete_tasks']['data'] = $filter_tasks[ $list['id'] ];
             }
-       
-            if(isset($lists['data'][$key]['creator']->data->user_pass)){
-                unset($lists['data'][$key]['creator']->data->user_pass);
-            }
-            if(isset($lists['data'][$key]['creator']->data->user_registered)){
-                unset($lists['data'][$key]['creator']->data->user_registered);
-            }
-            if(isset($lists['data'][$key]['creator']->data->user_activation_key)){
-                unset($lists['data'][$key]['creator']->data->user_activation_key);
-            }
-            if(isset($lists['data'][$key]['creator']->data->user_status)){
-                unset($lists['data'][$key]['creator']->data->user_status);
-            }
-            if(isset($lists['data'][$key]['creator']->allcaps)){
-                unset($lists['data'][$key]['creator']->allcaps);
-            }
-           
+
         }
 
         return $lists;
@@ -355,8 +339,8 @@ class Task_List_Controller extends RestController {
             return ( ! empty( $counts ) && ! empty( $counts->$key ) && is_array( $counts->$key ) ) ? count( $counts->$key ) : 0;
         };
 
-        // The creator is the WP_User object, as this response always carried it.
-        $creator = empty( $list->created_by ) ? [] : get_user_by( 'id', $list->created_by );
+        // The whitelisted user shape: a raw WP_User carried the password hash and capabilities.
+        $creator = empty( $list->created_by ) ? [] : User_Response::item( $list->created_by );
 
         $data = [
             'id'               => (int) $list->id,
@@ -377,7 +361,7 @@ class Task_List_Controller extends RestController {
             'milestone'        => $milestone,
             'incomplete_tasks' => ['data' => []],
             'complete_tasks'   => ['data' => []],
-            'creator'          => $creator ? $creator : [],
+            'creator'          => $creator && $creator['data'] ? $creator : [],
             'project_id'       => $list->project_id
         ];
 
