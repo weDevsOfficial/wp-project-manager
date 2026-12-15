@@ -57,8 +57,8 @@ import {
   CircleIcon as Hi_CircleIcon,
   CirclePlusIcon as Hi_CirclePlusIcon,
   CircleXIcon as Hi_CircleXIcon,
-  ClipboardCheckIcon as Hi_ClipboardCheckIcon,
-  ClipboardListIcon as Hi_ClipboardListIcon,
+  TaskDone01Icon as Hi_TaskDone01Icon,
+  Task01Icon as Hi_Task01Icon,
   Clock01Icon as Hi_Clock01Icon,
   CloudIcon as Hi_CloudIcon,
   CodeIcon as Hi_CodeIcon,
@@ -233,8 +233,8 @@ export const Circle = /*#__PURE__*/ make(Hi_CircleIcon);
 export const CircleCheck = /*#__PURE__*/ make(Hi_CircleCheckIcon);
 export const CircleDot = /*#__PURE__*/ make(Hi_CircleDotIcon);
 export const CircleX = /*#__PURE__*/ make(Hi_CircleXIcon);
-export const ClipboardCheck = /*#__PURE__*/ make(Hi_ClipboardCheckIcon);
-export const ClipboardList = /*#__PURE__*/ make(Hi_ClipboardListIcon);
+export const ClipboardCheck = /*#__PURE__*/ make(Hi_TaskDone01Icon);
+export const ClipboardList = /*#__PURE__*/ make(Hi_Task01Icon);
 export const Clock = /*#__PURE__*/ make(Hi_Clock01Icon);
 export const Cloud = /*#__PURE__*/ make(Hi_CloudIcon);
 export const Code = /*#__PURE__*/ make(Hi_CodeIcon);
