@@ -119,7 +119,7 @@ class Task_Store extends Base_Store {
 
         $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, b.id FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list' ORDER BY l.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
+        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, b.id FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.board_type = 'task_list' AND l.boardable_type IN ( 'task', 'sub_task' ) AND b.type = 'task_list' ORDER BY l.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids; sub-tasks are linked as sub_task.
         $ids        = [];
 
         foreach ( (array) $rows as $row ) {
