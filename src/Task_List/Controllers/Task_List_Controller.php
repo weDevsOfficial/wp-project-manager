@@ -285,7 +285,8 @@ class Task_List_Controller extends RestController {
                     break;
 
                 case 'tasks':
-                    $tasks = ( new Task_Store() )->on_board( $list->id, 'task_list' );
+                    // Private tasks stay out, as in task_page().
+                    $tasks = ( new Task_Store() )->on_board( $list->id, 'task_list', [ 'extra' => Privacy::where_visible( 'task', 't.id' ) ] );
 
                     $data['tasks'] = [ 'data' => Task_Controller::prepare_tasks( $tasks['items'], $scope . 'tasks.', $tasks['orders'] ) ];
                     break;
