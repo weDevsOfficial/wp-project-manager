@@ -107,8 +107,12 @@ class Privacy {
 
         $in      = self::in( $projects );
         $tb_meta = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+        // Files keep their flag under 'private' (any truthy value), the others under 'privacy' = '1'.
+        $flag    = 'file' === $type
+            ? "meta_key = 'private' AND meta_value NOT IN ( '0', '', 'false' )"
+            : "meta_key = 'privacy' AND meta_value = '1'";
         $ids     = $wpdb->get_col( $wpdb->prepare(
-            "SELECT entity_id FROM {$tb_meta} WHERE entity_type = %s AND meta_key = 'privacy' AND meta_value = '1' AND project_id IN ({$in})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $in is a list of ints.
+            "SELECT entity_id FROM {$tb_meta} WHERE entity_type = %s AND {$flag} AND project_id IN ({$in})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $flag is a constant, $in is a list of ints.
             $type
         ) );
 
@@ -144,6 +148,19 @@ class Privacy {
         global $wpdb;
 
         $ids = self::hidden_ids( $type, $user_id );
+
+        if ( ! $ids ) {
+            return [];
+        }
+
+        // The item's creator still sees its comments, as item lists let them see the item.
+        $tables = [ 'task' => 'pm_tasks', 'file' => 'pm_files' ];
+        $table  = esc_sql( wedevs_pm_tb_prefix() . ( isset( $tables[ $type ] ) ? $tables[ $type ] : 'pm_boards' ) );
+        $own    = $wpdb->get_col( $wpdb->prepare(
+            "SELECT id FROM {$table} WHERE created_by = %d AND id IN (" . self::in( $ids ) . ')', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, list of ints.
+            $user_id ? (int) $user_id : get_current_user_id()
+        ) );
+        $ids    = array_values( array_diff( $ids, array_map( 'absint', $own ) ) );
 
         if ( ! $ids ) {
             return [];
