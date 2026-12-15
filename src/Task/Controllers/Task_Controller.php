@@ -33,10 +33,40 @@ use WeDevs\PM\Settings\Models\Task_Type_Task;
 use WeDevs\PM\task\Helper\Task as Task_Helper;
 use WeDevs\PM\Task\Observers\Task_Observer;
 use WeDevs\PM\Core\Router\WP_Router;
+use WeDevs\PM\REST\RestController;
 
-class Task_Controller {
+class Task_Controller extends RestController {
 
     use Transformer_Manager, Request_Filter, Last_activity;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'projects/{project_id}/tasks', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'tasks', [ new \WeDevs\PM\Task\Helper\Task(), 'get_tasks' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'advanced/tasks', [ new \WeDevs\PM\Task\Helper\Task(), 'get_tasks' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'advanced/taskscsv', [ new \WeDevs\PM\Task\Helper\Task(), 'get_taskscsv' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks', 'store', [ \WeDevs\PM\Core\Permissions\Create_Task::class ], \WeDevs\PM\Task\Validators\Create_Task::class, \WeDevs\PM\Task\Sanitizers\Task_Sanitizer::class );
+        $this->route( 'POST', 'projects/{project_id}/tasks/sorting', 'task_sorting', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'projects/{project_id}/tasks/{task_id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/update', 'update', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ], \WeDevs\PM\Task\Validators\Create_Task::class, \WeDevs\PM\Task\Sanitizers\Task_Sanitizer::class );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/change-status', 'change_status', [ \WeDevs\PM\Core\Permissions\Complete_Task::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/tasks/{task_id}/attach-users', 'attach_users', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/tasks/{task_id}/detach-users', 'detach_users', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/tasks/{task_id}/boards', 'attach_to_board', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'DELETE', 'projects/{project_id}/tasks/{task_id}/boards', 'detach_from_board', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/tasks/reorder', 'reorder', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/privacy/{task_id}', 'privacy', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/filter', 'filter', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/activity', 'activities', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'tasks/{task_id}/duplicate', 'duplicate', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'GET', 'projects/{project_id}/task-lists/{list_id}/more/tasks', 'load_more_tasks', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+    }
+
 
 
     private static $_instance;

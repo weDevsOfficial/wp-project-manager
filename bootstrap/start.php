@@ -18,8 +18,6 @@ require __DIR__.'/../vendor/autoload.php';
 wedevs_pm_load_libs();
 wedevs_pm_user_tracking();
 wedevs_pm_view();
-wedevs_pm_load_routes();
-wedevs_pm_register_routes();
 
 // Project Manager meta capabilities (pm_view_project, pm_edit_task, ...).
 \WeDevs\PM\Core\Caps::register();

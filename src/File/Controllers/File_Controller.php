@@ -14,10 +14,27 @@ use WeDevs\PM\Core\File_System\File_System;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use Illuminate\Pagination\Paginator;
 use WeDevs\PM\Common\Models\Meta;
+use WeDevs\PM\REST\RestController;
 
-class File_Controller {
+class File_Controller extends RestController {
 
     use Transformer_Manager, Request_Filter;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'projects/{project_id}/files', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/files', 'store', [ \WeDevs\PM\Core\Permissions\Create_File::class ], null, \WeDevs\PM\File\Sanitizers\File_Sanitizer::class );
+        $this->route( 'GET', 'projects/{project_id}/files/{file_id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/files/{file_id}/update', 'rename', [ \WeDevs\PM\Core\Permissions\Edit_File::class ], null, \WeDevs\PM\File\Sanitizers\File_Sanitizer::class );
+        $this->route( 'POST', 'projects/{project_id}/files/{file_id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Edit_File::class ] );
+        $this->route( 'GET', 'projects/{project_id}/files/{file_id}/users/{user_id}/download', 'download', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'get-mime-type-icon', 'get_mime_type_icon', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+    }
+
 
     public function index( WP_REST_Request $request ) {
         $project_id = intval( $request->get_param( 'project_id' ) );

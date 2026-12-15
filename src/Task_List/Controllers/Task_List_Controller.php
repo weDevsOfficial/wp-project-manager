@@ -25,11 +25,32 @@ use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
 use WeDevs\PM\Task\Controllers\Task_Controller as Task_Controller;
 use WeDevs\PM\task\Helper\Task as Helper_Task;
 use WeDevs\PM\Task_List\Helper\Task_List as Helper_List;
+use WeDevs\PM\REST\RestController;
 
 
-class Task_List_Controller {
+class Task_List_Controller extends RestController {
 
     use Transformer_Manager, Request_Filter;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'projects/{project_id}/task-lists', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'advanced/{project_id}/task-lists', [ new \WeDevs\PM\Task_List\Helper\Task_List(), 'get_task_lists' ], [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/task-lists', 'store', [ \WeDevs\PM\Core\Permissions\Create_Task_List::class ], \WeDevs\PM\Task_List\Validators\Create_Task_List::class, \WeDevs\PM\Task_List\Validators\Task_List_Sanitizer::class );
+        $this->route( 'GET', 'projects/{project_id}/task-lists/{task_list_id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/task-lists/{task_list_id}/update', 'update', [ \WeDevs\PM\Core\Permissions\Edit_Task_List::class ], \WeDevs\PM\Task_List\Validators\Update_Task_List::class, \WeDevs\PM\Task_List\Validators\Task_List_Sanitizer::class );
+        $this->route( 'POST', 'projects/{project_id}/task-lists/{task_list_id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Edit_Task_List::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/task-lists/{task_list_id}/attach-users', 'attach_users', [ \WeDevs\PM\Core\Permissions\Edit_Task_List::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/task-lists/{task_list_id}/detach-users', 'detach_users', [ \WeDevs\PM\Core\Permissions\Edit_Task_List::class ] );
+        $this->route( 'POST', 'projects/{project_id}/task-lists/privacy/{task_list_id}', 'privacy', [ \WeDevs\PM\Core\Permissions\Edit_Task_List::class ] );
+        $this->route( 'POST', 'projects/{project_id}/lists/sorting', 'list_sorting', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ] );
+        $this->route( 'GET', 'projects/{project_id}/lists/search', 'list_search', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+    }
+
 
     private static $_instance;
 

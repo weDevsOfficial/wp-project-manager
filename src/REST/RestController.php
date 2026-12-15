@@ -6,6 +6,8 @@ use WP_Error;
 use WP_REST_Controller;
 use WP_REST_Request;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
+use WeDevs\PM\Core\Router\WP_Router;
+use WeDevs\PM\Core\Router\Uri_Parser;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -28,6 +30,31 @@ abstract class RestController extends WP_REST_Controller {
      */
     public function __construct() {
         $this->namespace = wedevs_pm_api_namespace();
+    }
+
+    /**
+     * Register a route with the permission classes, validator and sanitizer
+     * this plugin's routes have always used (same checks, errors and args).
+     * `{name}` placeholders become digit-only route parameters.
+     *
+     * @param string      $http_verb   GET, POST, PUT, DELETE, PATCH.
+     * @param string      $uri         e.g. 'projects/{project_id}/tasks'.
+     * @param string|callable $method   Method of this controller, or a helper callable.
+     * @param array       $permissions Permission class names.
+     * @param string|null $validator   Validator class name.
+     * @param string|null $sanitizer   Sanitizer class name.
+     *
+     * @return void
+     */
+    protected function route( $http_verb, $uri, $method, array $permissions, $validator = null, $sanitizer = null ) {
+        ( new WP_Router() )->register_route(
+            $http_verb,
+            ( new Uri_Parser() )->convert_to_wp_uri( $uri ),
+            is_array( $method ) ? $method : [ $this, $method ],
+            $permissions,
+            $validator,
+            $sanitizer
+        );
     }
 
     /**

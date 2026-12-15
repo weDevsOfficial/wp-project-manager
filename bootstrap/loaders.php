@@ -1,8 +1,6 @@
 <?php
 
 use Illuminate\Database\Capsule\Manager as Capsule;
-use WeDevs\PM\Core\Router\Router;
-use WeDevs\PM\Core\Router\WP_Router;
 use WeDevs\PM\Core\Database\Migrater;
 use WeDevs\PM\Core\WP\Frontend;
 use enshrined\svgSanitize\Sanitizer;
@@ -39,26 +37,6 @@ function wedevs_pm_load_libs() {
     }
 
     foreach ($files as $file) {
-        require_once $file;
-    }
-
-    unset( $file );
-    unset( $files );
-}
-
-/**
- * All php files in the routes directory will be loaded automatically.
- * These files will be considered as route files only, nothing else.
- * So make files in that directoy carefully.
- */
-function wedevs_pm_load_routes() {
-    $files = glob( __DIR__ . "/../routes/*.php" );
-
-    if ( $files === false ) {
-        throw new RuntimeException( "Failed to glob for route files" );
-    }
-
-    foreach ( $files as $file ) {
         require_once $file;
     }
 
@@ -108,12 +86,6 @@ function wedevs_pm_migrate_db() {
 
 function wedevs_pm_seed_db() {
     (new WeDevs_PM_RoleTableSeeder())->run();
-}
-
-function wedevs_pm_register_routes() {
-    $routes = Router::get_routes();
-
-    WP_Router::register($routes);
 }
 
 function wedevs_pm_view() {

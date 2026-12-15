@@ -11,6 +11,7 @@ use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM\User\Helper\Avatar;
 use WeDevs\PM\Dashboard\Services\Activity_Feed;
 use WeDevs\PM\Dashboard\Services\Team_Workload;
+use WeDevs\PM\REST\RestController;
 
 /**
  * Aggregated data for the specialized PM Dashboard (home page).
@@ -23,9 +24,20 @@ use WeDevs\PM\Dashboard\Services\Team_Workload;
  * The single `index` endpoint returns every widget's data in one request so the
  * React dashboard mounts with one round-trip.
  */
-class Dashboard_Controller {
+class Dashboard_Controller extends RestController {
 
     use Transformer_Manager;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'dashboard', 'index', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'dashboard/heatmap', 'heatmap_data', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+    }
+
 
     /** @var int */
     protected $user_id;

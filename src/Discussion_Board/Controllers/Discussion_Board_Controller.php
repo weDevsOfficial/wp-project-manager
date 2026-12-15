@@ -20,10 +20,28 @@ use Illuminate\Pagination\Paginator;
 use WeDevs\PM\File\Helper\File as HelperFile;
 
 use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\REST\RestController;
 
-class Discussion_Board_Controller {
+class Discussion_Board_Controller extends RestController {
 
     use Transformer_Manager, Request_Filter, File_Attachment;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'projects/{project_id}/discussion-boards', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/discussion-boards', 'store', [ \WeDevs\PM\Core\Permissions\Create_Discuss::class ], \WeDevs\PM\Discussion_Board\Validators\Create_Discussion_Board::class, \WeDevs\PM\Discussion_Board\Validators\Discussion_Board_Sanitizer::class );
+        $this->route( 'GET', 'projects/{project_id}/discussion-boards/{discussion_board_id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/discussion-boards/{discussion_board_id}', 'update', [ \WeDevs\PM\Core\Permissions\Edit_Discuss::class ], \WeDevs\PM\Discussion_Board\Validators\Create_Discussion_Board::class, \WeDevs\PM\Discussion_Board\Validators\Discussion_Board_Sanitizer::class );
+        $this->route( 'POST', 'projects/{project_id}/discussion-boards/privacy/{discussion_board_id}', 'privacy', [ \WeDevs\PM\Core\Permissions\Edit_Discuss::class ] );
+        $this->route( 'POST', 'projects/{project_id}/discussion-boards/{discussion_board_id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Edit_Discuss::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/discussion-boards/{discussion_board_id}/attach-users', 'attach_users', [ \WeDevs\PM\Core\Permissions\Edit_Discuss::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/discussion-boards/{discussion_board_id}/detach-users', 'detach_users', [ \WeDevs\PM\Core\Permissions\Edit_Discuss::class ] );
+    }
+
 
     public function index( WP_REST_Request $request ) {
         $project_id = intval( $request->get_param( 'project_id' ) );

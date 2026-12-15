@@ -22,10 +22,24 @@ use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Meta;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\REST\RestController;
 
 
-class MyTask_Controller {
+class MyTask_Controller extends RestController {
     use Transformer_Manager, Request_Filter;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'users/{id}/user-activities', 'user_activities', [ \WeDevs\PM\Core\Permissions\Access_User::class ] );
+        $this->route( 'GET', 'users/{id}/tasks', 'user_tasks_by_type', [ \WeDevs\PM\Core\Permissions\Access_User::class ] );
+        $this->route( 'GET', 'users/{id}/tasks/calender', 'user_calender_tasks', [ \WeDevs\PM\Core\Permissions\Access_User::class ] );
+        $this->route( 'GET', 'assigned_users', 'assigned_users', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+    }
+
 
     public function user_tasks_by_type ( WP_REST_Request $request ) {
         $id       = intval( $request->get_param( 'id' ) );

@@ -13,10 +13,22 @@ use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Activity\Transformers\Activity_Transformer;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Database\Capsule\Manager as DB;
+use WeDevs\PM\REST\RestController;
 
-class Activity_Controller {
+class Activity_Controller extends RestController {
 
     use Transformer_Manager;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'projects/{project_id}/activities', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'activities', [ new \WeDevs\PM\Activity\Helper\Activity(), 'get_activities' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+    }
+
 
     public function index( WP_REST_Request $request ) {
         

@@ -16,10 +16,28 @@ use WeDevs\PM\Common\Models\Boardable;
 use Carbon\Carbon;
 use Illuminate\Database\Capsule\Manager as DB;
 use Illuminate\Pagination\Paginator;
+use WeDevs\PM\REST\RestController;
 
-class Milestone_Controller {
+class Milestone_Controller extends RestController {
 
     use Transformer_Manager, Request_Filter;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'projects/{project_id}/milestones', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/milestones', 'store', [ \WeDevs\PM\Core\Permissions\Create_Milestone::class ], \WeDevs\PM\Milestone\Validators\Create_Milestone::class, \WeDevs\PM\Milestone\Sanitizers\Milestone_Sanitizer::class );
+        $this->route( 'GET', 'projects/{project_id}/milestones/{milestone_id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/milestones/{milestone_id}/update', 'update', [ \WeDevs\PM\Core\Permissions\Edit_Milestone::class ], \WeDevs\PM\Milestone\Validators\Create_Milestone::class, \WeDevs\PM\Milestone\Sanitizers\Milestone_Sanitizer::class );
+        $this->route( 'POST', 'projects/{project_id}/milestones/{milestone_id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Edit_Milestone::class ] );
+        $this->route( 'POST', 'projects/{project_id}/milestones/{milestone_id}/attach-tasks', 'attach_tasks', [ \WeDevs\PM\Core\Permissions\Edit_Milestone::class ] );
+        $this->route( 'POST', 'projects/{project_id}/milestones/{milestone_id}/detach-task/{task_id}', 'detach_task', [ \WeDevs\PM\Core\Permissions\Edit_Milestone::class ] );
+        $this->route( 'POST', 'projects/{project_id}/milestones/privacy/{milestone_id}', 'privacy', [ \WeDevs\PM\Core\Permissions\Edit_Milestone::class ] );
+    }
+
 
     private static $_instance;
 

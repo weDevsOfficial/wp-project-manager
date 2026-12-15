@@ -504,7 +504,8 @@ function wedevs_pm_user_can_access( $cap = false, $user_id = false ) {
     $user_id = $user_id ? $user_id : get_current_user_id();
     $cap = empty( $cap ) ? wedevs_pm_manager_cap_slug() : $cap;
 
-    if ( wedevs_pm_has_manage_capability() ) {
+    // Evaluate $user_id, not the current user (matters when checking someone else).
+    if ( wedevs_pm_has_manage_capability( $user_id ) ) {
         return true;
     }
 

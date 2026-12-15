@@ -10,6 +10,7 @@ use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
 use WeDevs\PM\File\Models\File;
 use WeDevs\PM\Activity\Models\Activity;
 use Carbon\Carbon;
+use WeDevs\PM\REST\RestController;
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
@@ -17,7 +18,25 @@ if ( ! defined( 'ABSPATH' ) ) exit;
  * Hands the user their own access token + Picker keys, and stores file
  * references (drive.file scope) attached to tasks. No file content is copied.
  */
-class Drive_Controller {
+class Drive_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'google-workspace/drive/picker-config', 'picker_config', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'projects/{project_id}/google-workspace/access', 'get_access', [ \WeDevs\PM\Core\Permissions\Project_Settings_Page_Access::class ] );
+        $this->route( 'POST', 'projects/{project_id}/google-workspace/access', 'save_access', [ \WeDevs\PM\Core\Permissions\Project_Settings_Page_Access::class ] );
+        $this->route( 'GET', 'projects/{project_id}/google-workspace/can-use', 'can_use', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'projects/{project_id}/google-drive', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/google-drive', 'attach', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'DELETE', 'projects/{project_id}/google-drive/{id}', 'destroy', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'projects/{project_id}/tasks/{task_id}/google-drive', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/google-drive', 'attach', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+    }
+
 
     /** GET google-workspace/drive/picker-config */
     public function picker_config( WP_REST_Request $request ) {

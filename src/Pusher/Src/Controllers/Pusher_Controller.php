@@ -11,11 +11,23 @@ use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Pusher\Core\Auth\Auth;
 use WeDevs\PM\Pusher\Core\Pusher\Pusher;
+use WeDevs\PM\REST\RestController;
 
 
-class Pusher_Controller {
+class Pusher_Controller extends RestController {
 
     use Transformer_Manager, Request_Filter;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'POST', 'user/{user_id}/pusher/auth', 'authentication', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'POST', 'pusher/test', 'test_connection', [ \WeDevs\PM\Core\Permissions\Administrator::class ] );
+    }
+
 
     private static $_instance;
 

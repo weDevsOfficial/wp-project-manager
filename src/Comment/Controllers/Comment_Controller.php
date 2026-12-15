@@ -21,10 +21,25 @@ use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
 use WeDevs\PM\Milestone\Models\Milestone;
+use WeDevs\PM\REST\RestController;
 
-class Comment_Controller {
+class Comment_Controller extends RestController {
 
     use Transformer_Manager, Request_Filter, File_Attachment, Last_Activity;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'projects/{project_id}/comments', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/comments', 'store', [ \WeDevs\PM\Core\Permissions\Access_Project::class ], \WeDevs\PM\Comment\Validators\Create_Comment::class, \WeDevs\PM\Comment\Validators\Comment_Sanitizer::class );
+        $this->route( 'GET', 'projects/{project_id}/comments/{comment_id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/comments/{comment_id}', 'update', [ \WeDevs\PM\Core\Permissions\Edit_Comment::class ], \WeDevs\PM\Comment\Validators\Create_Comment::class, \WeDevs\PM\Comment\Validators\Comment_Sanitizer::class );
+        $this->route( 'POST', 'projects/{project_id}/comments/{comment_id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Edit_Comment::class ] );
+    }
+
 
     public function index( WP_REST_Request $request ) {
         $project_id = intval( $request->get_param( 'project_id' ) );

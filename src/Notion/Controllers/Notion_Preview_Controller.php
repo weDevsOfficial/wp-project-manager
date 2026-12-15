@@ -4,6 +4,7 @@ namespace WeDevs\PM\Notion\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\REST\RestController;
 
 /**
  * Notion Preview Controller
@@ -11,7 +12,19 @@ use WeDevs\PM\Settings\Models\Settings;
  * Handles fetching Notion page/database preview data via the Notion API.
  * Requires an internal integration token for all requests.
  */
-class Notion_Preview_Controller {
+class Notion_Preview_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'POST', 'notion/preview', 'preview', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'notion/batch-preview', 'batch_preview', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'notion/test-connection', 'test_connection', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+    }
+
 
     /**
      * Notion API version header value.

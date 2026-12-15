@@ -25,10 +25,28 @@ use WeDevs\PM\Project\Helper\Project_Role_Relation;
 use WeDevs\PM\Settings\Models\Settings;
 use WeDevs\PM\Settings\AI\Api_Key;
 use WeDevs\PM\Settings\AI\Config as AI_Config;
+use WeDevs\PM\REST\RestController;
 
-class Project_Controller {
+class Project_Controller extends RestController {
 
 	use Transformer_Manager, Request_Filter, File_Attachment;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'advanced/projects', 'index', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'projects', [ new \WeDevs\PM\Project\Helper\Project(), 'get_projects' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'projects/{id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects', 'store', [ \WeDevs\PM\Core\Permissions\Project_Create_Capability::class ], \WeDevs\PM\Project\Validators\Create_Project::class, \WeDevs\PM\Project\Sanitizers\Project_Sanitizer::class );
+        $this->route( 'POST', 'projects/{id}/update', 'update', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ], \WeDevs\PM\Project\Validators\Update_Project::class, \WeDevs\PM\Project\Sanitizers\Project_Sanitizer::class );
+        $this->route( 'POST', 'projects/{id}/favourite', 'favourite_project', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ], null, \WeDevs\PM\Project\Sanitizers\Delete_Sanitizer::class );
+        $this->route( 'POST', 'projects/ai/generate', 'ai_generate', [ \WeDevs\PM\Core\Permissions\Project_Create_Capability::class ] );
+    }
+
 
 	// Token limit constants for AI generation
 	const MIN_MAX_TOKENS = 500;
