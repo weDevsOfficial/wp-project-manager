@@ -96,8 +96,8 @@ import {
   GripVerticalIcon as Hi_GripVerticalIcon,
   HardDriveIcon as Hi_HardDriveIcon,
   Heading01Icon as Hi_Heading01Icon,
-  Heading1Icon as Hi_Heading1Icon,
-  Heading2Icon as Hi_Heading2Icon,
+  Heading02Icon as Hi_Heading02Icon,
+  Heading03Icon as Hi_Heading03Icon,
   HighlighterIcon as Hi_HighlighterIcon,
   HistoryIcon as Hi_HistoryIcon,
   Home01Icon as Hi_Home01Icon,
@@ -268,9 +268,9 @@ export const Github = /*#__PURE__*/ make(Hi_Github01Icon);
 export const Globe = /*#__PURE__*/ make(Hi_GlobeIcon);
 export const GripVertical = /*#__PURE__*/ make(Hi_GripVerticalIcon);
 export const HardDrive = /*#__PURE__*/ make(Hi_HardDriveIcon);
-export const Heading1 = /*#__PURE__*/ make(Hi_Heading1Icon);
-export const Heading2 = /*#__PURE__*/ make(Hi_Heading2Icon);
-export const Heading3 = /*#__PURE__*/ make(Hi_Heading01Icon);
+export const Heading1 = /*#__PURE__*/ make(Hi_Heading01Icon);
+export const Heading2 = /*#__PURE__*/ make(Hi_Heading02Icon);
+export const Heading3 = /*#__PURE__*/ make(Hi_Heading03Icon);
 export const Highlighter = /*#__PURE__*/ make(Hi_HighlighterIcon);
 export const History = /*#__PURE__*/ make(Hi_HistoryIcon);
 export const Home = /*#__PURE__*/ make(Hi_Home01Icon);
