@@ -63,10 +63,6 @@ class Menu {
      * @return void
      */
 	public function scripts() {
-        wp_enqueue_style( 'swiffy-slider' );
         wp_enqueue_style( 'pm-pro-styles' );
-
-        wp_enqueue_script( 'swiffy-slider' );
-        wp_enqueue_script( 'swiffy-slider-extension' );
 	}
 }

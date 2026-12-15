@@ -287,7 +287,7 @@ export default function ProjectsPage({ archived = false }) {
     }
     await withProjectBusy(project.id, async () => {
       try {
-        await proApi.post(`duplicate/project/${project.id}`);
+        await proApi.post(`duplicate/project/${project.id}`, {}, { timeout: 0 });
         toast.success(__('Project duplicated', 'wedevs-project-manager'));
         dispatch(fetchProjects({ status: activeFilter === 'all' ? '' : activeFilter }));
       } catch {

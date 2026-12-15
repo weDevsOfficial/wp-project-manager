@@ -112,7 +112,7 @@ const AiCreateDialog = ({ open, onOpenChange }) => {
     };
 
     try {
-      const res = await api.post('projects/ai/generate', { prompt });
+      const res = await api.post('projects/ai/generate', { prompt }, { timeout: 300000 });
       clearGenTimers();
 
       if (res.message && !res.data?.title) {

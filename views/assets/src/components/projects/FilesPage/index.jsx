@@ -48,7 +48,6 @@ import {
   getFileIconHover,
   getAttachedLabel,
   getAttachedURL,
-  getDownloadPermissionUrl,
   checkPermissionAndDownload,
 } from "./utils";
 
@@ -184,7 +183,7 @@ export default function FilesPage() {
     if (!r?.url || downloadingId) return;
     setDownloadingId(r.id);
     try {
-      await checkPermissionAndDownload(getDownloadPermissionUrl(r.raw, projectId), r.url, __);
+      await checkPermissionAndDownload(r.raw, projectId, r.url, __);
     } finally {
       setDownloadingId(null);
     }

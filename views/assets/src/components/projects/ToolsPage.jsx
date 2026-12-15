@@ -23,7 +23,8 @@ function TrelloImportCard() {
   const [done, setDone]           = useState(false)
 
   const callStep = useCallback(async (endpoint, data) => {
-    const res = await api.post(endpoint, data)
+    // Import steps run as long as the remote board takes (the server lifts its time limit).
+    const res = await api.post(endpoint, data, { timeout: 0 })
     return res
   }, [api])
 

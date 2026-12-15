@@ -238,9 +238,6 @@ const tasksSlice = createSlice({
       state.currentTask = null
       state.taskComments = []
     },
-    setCurrentTask(state, action) {
-      state.currentTask = action.payload
-    },
     updateCurrentTaskMeta(state, action) {
       if (state.currentTask) {
         state.currentTask = {
@@ -326,5 +323,5 @@ const tasksSlice = createSlice({
   },
 })
 
-export const { openTaskSheet, focusTaskSheet, closeTaskSheet, setCurrentTask, updateCurrentTaskMeta, markTaskModified, setCommentReplies } = tasksSlice.actions
+export const { openTaskSheet, focusTaskSheet, closeTaskSheet, updateCurrentTaskMeta, markTaskModified, setCommentReplies } = tasksSlice.actions
 export default tasksSlice.reducer

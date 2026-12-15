@@ -6,7 +6,6 @@ const initialState = {
   boards: [],
   loading: false,
   saving: false,
-  dragState: null,
 }
 
 export const fetchBoards = createAsyncThunk(
@@ -69,18 +68,6 @@ export const reorderBoards = createAsyncThunk(
   },
 )
 
-export const reorderTasks = createAsyncThunk(
-  'kanban/reorderTasks',
-  async ({ projectId, boardId, taskOrders }, { rejectWithValue }) => {
-    try {
-      await api.post(`projects/${projectId}/kanboard/task-order`, { board_id: boardId, task_orders: taskOrders })
-      return { boardId, taskOrders }
-    } catch (e) {
-      return rejectWithValue(e.message)
-    }
-  },
-)
-
 export const addTaskToBoard = createAsyncThunk(
   'kanban/addTaskToBoard',
   async ({ projectId, boardId, taskId }, { rejectWithValue }) => {
@@ -91,18 +78,6 @@ export const addTaskToBoard = createAsyncThunk(
         task_id: taskId,
       })
       return res.data ?? res
-    } catch (e) {
-      return rejectWithValue(e.message)
-    }
-  },
-)
-
-export const removeTaskFromBoard = createAsyncThunk(
-  'kanban/removeTaskFromBoard',
-  async ({ projectId, boardId, taskId }, { rejectWithValue }) => {
-    try {
-      await api.post(`projects/${projectId}/kanboard/${boardId}/tasks/${taskId}/delete`)
-      return { boardId, taskId }
     } catch (e) {
       return rejectWithValue(e.message)
     }
@@ -126,18 +101,6 @@ export const saveAutomation = createAsyncThunk(
   async ({ projectId, boardId, automation }, { rejectWithValue }) => {
     try {
       const res = await api.post(`projects/${projectId}/boards/${boardId}/automation`, automation)
-      return res.data ?? res
-    } catch (e) {
-      return rejectWithValue(e.message)
-    }
-  },
-)
-
-export const filterTasks = createAsyncThunk(
-  'kanban/filterTasks',
-  async ({ projectId, filters }, { rejectWithValue }) => {
-    try {
-      const res = await api.post(`projects/${projectId}/kanboard/filter`, filters)
       return res.data ?? res
     } catch (e) {
       return rejectWithValue(e.message)
@@ -200,8 +163,6 @@ const kanbanSlice = createSlice({
   name: 'kanban',
   initialState,
   reducers: {
-    setDragState(state, action) { state.dragState = action.payload },
-    clearDragState(state) { state.dragState = null },
     reorderBoardsLocal(state, action) {
       // action.payload = reordered array of board ids
       const orderedIds = action.payload
@@ -236,7 +197,6 @@ const kanbanSlice = createSlice({
       if (!Array.isArray(board.tasks)) board.tasks = tasks
       adjustBoardTotals(board, 1)
     },
-    resetKanban() { return initialState },
   },
   extraReducers: (builder) => {
     // Global project reset
@@ -288,16 +248,6 @@ const kanbanSlice = createSlice({
           const merged = existing.concat(newOnes.filter(t => !ids.has(t.id)))
           board.tasks = merged
           board.tasksMeta = meta
-        }
-      })
-      .addCase(removeTaskFromBoard.fulfilled, (state, action) => {
-        const { boardId, taskId } = action.payload
-        const board = state.boards.find(b => b.id === boardId)
-        if (board) {
-          const tasks = Array.isArray(board.tasks) ? board.tasks : (board.tasks?.data ?? [])
-          const remaining = tasks.filter(t => t.id !== taskId)
-          if (remaining.length !== tasks.length) adjustBoardTotals(board, -1)
-          board.tasks = remaining
         }
       })
       .addCase(addTaskToBoard.fulfilled, (state, action) => {
@@ -386,5 +336,5 @@ const kanbanSlice = createSlice({
   },
 })
 
-export const { setDragState, clearDragState, reorderBoardsLocal, moveTaskBetweenBoards, taskAddedToBoard, resetKanban } = kanbanSlice.actions
+export const { reorderBoardsLocal, moveTaskBetweenBoards, taskAddedToBoard } = kanbanSlice.actions
 export default kanbanSlice.reducer

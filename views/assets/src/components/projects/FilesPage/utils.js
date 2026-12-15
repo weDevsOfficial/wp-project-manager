@@ -1,4 +1,5 @@
 import { __ } from '@wordpress/i18n';
+import { api } from '@hooks/useApi';
 import { File, Image, FileArchive, FileSpreadsheet, FileText, Presentation, Video } from "lucide-react";
 
 function normalizeFileType(type) {
@@ -106,44 +107,29 @@ export function getAttachedURL(file, projectId) {
   }
 }
 
-// Vue files.vue checkPermissionAndDownload(): HEAD request before downloading
-// to verify backend permission. Mirrors that flow.
-export async function checkPermissionAndDownload(permissionUrl, downloadUrl, __) {
+// Vue files.vue checkPermissionAndDownload(): ask the backend
+// (projects/X/files/permission_check) before downloading. Mirrors that flow.
+export async function checkPermissionAndDownload(file, projectId, downloadUrl, __) {
   if (!downloadUrl) return;
-  if (!permissionUrl) {
+  if (!file?.attachment_id) {
     window.open(downloadUrl, "_blank");
     return;
   }
   try {
-    const res = await fetch(permissionUrl, {
-      method: "GET",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: {
-        "Content-Type": "application/json",
-        "X-WP-Nonce": (typeof PM_Vars !== "undefined" && PM_Vars.permission) || "",
-      },
-    });
-    if (res.ok) {
-      const a = document.createElement("a");
-      a.href = downloadUrl;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } else {
+    await api.get(`projects/${projectId}/files/permission_check`, { attachment_id: file.attachment_id });
+    const a = document.createElement("a");
+    a.href = downloadUrl;
+    a.target = "_blank";
+    a.rel = "noopener noreferrer";
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+  } catch (e) {
+    // An HTTP refusal is a denial; no response at all falls back to a plain open.
+    if (e.status) {
       alert(__ ? __("Permission denied.", 'wedevs-project-manager') : "Permission denied.");
+    } else {
+      window.open(downloadUrl, "_blank");
     }
-  } catch {
-    window.open(downloadUrl, "_blank");
   }
-}
-
-// Vue mixin getDownloadUrl(): pm/v2/projects/X/files/permission_check?attachment_id=
-export function getDownloadPermissionUrl(file, projectId) {
-  if (!file?.attachment_id) return "";
-  const base = (typeof PM_Vars !== "undefined" && PM_Vars.rest_url) || "";
-  if (!base) return "";
-  return `${base}projects/${projectId}/files/permission_check?attachment_id=${file.attachment_id}`;
 }

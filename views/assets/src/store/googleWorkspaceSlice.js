@@ -10,13 +10,11 @@ const initialState = {
   statusFetched: false, // true once status/settings resolved — lets UI prefer live store over stale PM_Vars
   settingsLoading: false,
   saving: false,
-  attachmentsByTask: {},
   attachmentsByKey: {},   // { 'type:id': [files] }
   attachLoading: false,
 
   // Per-project Drive role access
   canUseByProject: {},      // { [projectId]: bool }
-  accessByProject: {},      // { [projectId]: { co_worker, client } }
 }
 
 export const fetchStatus = createAsyncThunk(
@@ -81,26 +79,6 @@ export const fetchPickerConfig = createAsyncThunk(
   },
 )
 
-export const fetchAttachments = createAsyncThunk(
-  'googleWorkspace/fetchAttachments',
-  async ({ projectId, taskId }, { rejectWithValue }) => {
-    try {
-      const res = await api.get(`projects/${projectId}/tasks/${taskId}/google-drive`)
-      return { taskId, files: res.data ?? res }
-    } catch (e) { return rejectWithValue(e.message) }
-  },
-)
-
-export const attachFile = createAsyncThunk(
-  'googleWorkspace/attachFile',
-  async ({ projectId, taskId, file }, { rejectWithValue }) => {
-    try {
-      const res = await api.post(`projects/${projectId}/tasks/${taskId}/google-drive`, { file })
-      return { taskId, file: res.data ?? res }
-    } catch (e) { return rejectWithValue(e.message) }
-  },
-)
-
 const akey = (type, id) => `${type}:${id}`
 
 export const fetchAttachmentsFor = createAsyncThunk(
@@ -143,36 +121,6 @@ export const fetchCanUse = createAsyncThunk(
   },
 )
 
-export const fetchProjectAccess = createAsyncThunk(
-  'googleWorkspace/fetchProjectAccess',
-  async ({ projectId }, { rejectWithValue }) => {
-    try {
-      const res = await api.get(`projects/${projectId}/google-workspace/access`)
-      return { projectId, access: res.data ?? res }
-    } catch (e) { return rejectWithValue(e.message) }
-  },
-)
-
-export const saveProjectAccess = createAsyncThunk(
-  'googleWorkspace/saveProjectAccess',
-  async ({ projectId, co_worker, client }, { rejectWithValue }) => {
-    try {
-      const res = await api.post(`projects/${projectId}/google-workspace/access`, { co_worker, client })
-      return { projectId, access: res.data ?? res }
-    } catch (e) { return rejectWithValue(e.message) }
-  },
-)
-
-export const detachFile = createAsyncThunk(
-  'googleWorkspace/detachFile',
-  async ({ projectId, taskId, id }, { rejectWithValue }) => {
-    try {
-      await api.del(`projects/${projectId}/tasks/${taskId}/google-drive/${id}`)
-      return { taskId, id }
-    } catch (e) { return rejectWithValue(e.message) }
-  },
-)
-
 const slice = createSlice({
   name: 'googleWorkspace',
   initialState,
@@ -210,24 +158,6 @@ const slice = createSlice({
       })
 
       .addCase(fetchCanUse.fulfilled, (s, a) => { s.canUseByProject[a.payload.projectId] = a.payload.canUse })
-      .addCase(fetchProjectAccess.fulfilled, (s, a) => { s.accessByProject[a.payload.projectId] = a.payload.access })
-      .addCase(saveProjectAccess.fulfilled, (s, a) => { s.accessByProject[a.payload.projectId] = a.payload.access })
-
-      .addCase(fetchAttachments.fulfilled, (s, a) => { s.attachmentsByTask[a.payload.taskId] = a.payload.files })
-      .addCase(attachFile.pending,   (s) => { s.attachLoading = true })
-      .addCase(attachFile.fulfilled, (s, a) => {
-        s.attachLoading = false
-        const list = s.attachmentsByTask[a.payload.taskId] || []
-        if (!list.some(f => f.id === a.payload.file.id)) {
-          s.attachmentsByTask[a.payload.taskId] = [a.payload.file, ...list]
-        }
-      })
-      .addCase(attachFile.rejected,  (s) => { s.attachLoading = false })
-
-      .addCase(detachFile.fulfilled, (s, a) => {
-        const list = s.attachmentsByTask[a.payload.taskId] || []
-        s.attachmentsByTask[a.payload.taskId] = list.filter(f => f.id !== a.payload.id)
-      })
   },
 })
 
