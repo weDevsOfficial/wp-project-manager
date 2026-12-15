@@ -108,6 +108,10 @@ class Discussion_Board_Controller extends RestController {
             return new \WP_Error( 'pm_file_too_large', $size_error, [ 'status' => 400 ] );
         }
 
+        if ( $files && ! current_user_can( 'pm_create_file', $project_id ) ) {
+            return new \WP_Error( 'pm_discussion_board', __( 'You have no permission to upload files.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+        }
+
         $milestone = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );
         $discussion_board = $this->store->create_item( $data );
 
@@ -166,6 +170,10 @@ class Discussion_Board_Controller extends RestController {
 
         if ( $size_error ) {
             return new \WP_Error( 'pm_file_too_large', $size_error, [ 'status' => 400 ] );
+        }
+
+        if ( $files && ! current_user_can( 'pm_create_file', $project_id ) ) {
+            return new \WP_Error( 'pm_discussion_board', __( 'You have no permission to upload files.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
         $discussion_board = $this->store->update_item( $discussion_board, $data );

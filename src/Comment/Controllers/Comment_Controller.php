@@ -184,6 +184,10 @@ class Comment_Controller extends RestController {
             return new \WP_Error( 'pm_file_too_large', $size_error, [ 'status' => 400 ] );
         }
 
+        if ( $files && ! current_user_can( 'pm_create_file', $project_id ) ) {
+            return new \WP_Error( 'pm_comment', __( 'You have no permission to upload files.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+        }
+
         $comment = $this->store->create_item( $data );
 
         if ( ! $comment ) {
@@ -351,6 +355,10 @@ class Comment_Controller extends RestController {
 
         if ( $size_error ) {
             return new \WP_Error( 'pm_file_too_large', $size_error, [ 'status' => 400 ] );
+        }
+
+        if ( $files && ! current_user_can( 'pm_create_file', $project_id ) ) {
+            return new \WP_Error( 'pm_comment', __( 'You have no permission to upload files.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
         // The response lists the files the comment had before this request, as it always did.
