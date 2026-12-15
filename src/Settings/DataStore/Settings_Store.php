@@ -25,11 +25,62 @@ class Settings_Store extends Base_Store {
     protected $model = Settings::class;
 
     /**
+     * Per request: "project:key" => row or null, for project and global key reads.
+     *
+     * @var array
+     */
+    private static $cache = [];
+
+    /**
+     * Forget the per-request rows after a write.
+     *
+     * @return void
+     */
+    public static function flush() {
+        self::$cache = [];
+    }
+
+    /**
+     * Read one key of many projects in one query for later lookup() calls.
+     *
+     * @param int[]  $project_ids Project ids.
+     * @param string $key         Setting key.
+     *
+     * @return void
+     */
+    public function prime( array $project_ids, $key ) {
+        $missing = [];
+
+        foreach ( array_unique( array_filter( array_map( 'absint', $project_ids ) ) ) as $project_id ) {
+            if ( ! array_key_exists( $project_id . ':' . $key, self::$cache ) ) {
+                $missing[] = $project_id;
+            }
+        }
+
+        if ( ! $missing ) {
+            return;
+        }
+
+        // Ordered by id like first(), so the first row of a project wins.
+        $rows = $this->query( [ 'where' => [ 'project_id' => $missing, 'key' => (string) $key ] ] );
+
+        foreach ( $missing as $project_id ) {
+            self::$cache[ $project_id . ':' . $key ] = null;
+        }
+
+        foreach ( array_reverse( $rows ) as $row ) {
+            self::$cache[ (int) $row->project_id . ':' . $key ] = $row;
+        }
+    }
+
+    /**
      * @param array $data Column values; value is stored encoded.
      *
      * @return int New id, or 0 on failure.
      */
     public function create( array $data ) {
+        self::flush();
+
         return parent::create( $this->encode( $data ) );
     }
 
@@ -40,7 +91,20 @@ class Settings_Store extends Base_Store {
      * @return bool
      */
     public function update( $id, array $data ) {
+        self::flush();
+
         return parent::update( $id, $this->encode( $data ) );
+    }
+
+    /**
+     * @param int $id Row id.
+     *
+     * @return bool
+     */
+    public function delete( $id ) {
+        self::flush();
+
+        return parent::delete( $id );
     }
 
     /**
@@ -54,7 +118,13 @@ class Settings_Store extends Base_Store {
      */
     public function lookup( $project_id, $key ) {
         if ( $project_id && $key ) {
-            return $this->first( [ 'project_id' => $project_id, 'key' => $key ] );
+            $cache_key = (int) $project_id . ':' . $key;
+
+            if ( ! array_key_exists( $cache_key, self::$cache ) ) {
+                self::$cache[ $cache_key ] = $this->first( [ 'project_id' => $project_id, 'key' => $key ] );
+            }
+
+            return self::$cache[ $cache_key ];
         }
 
         if ( $project_id ) {
@@ -90,7 +160,13 @@ class Settings_Store extends Base_Store {
      * @return Settings|null
      */
     public function find_global( $key ) {
-        return $this->first( [ 'key' => (string) $key ], self::GLOBAL_ROWS );
+        $cache_key = '0:' . $key;
+
+        if ( ! array_key_exists( $cache_key, self::$cache ) ) {
+            self::$cache[ $cache_key ] = $this->first( [ 'key' => (string) $key ], self::GLOBAL_ROWS );
+        }
+
+        return self::$cache[ $cache_key ];
     }
 
     /**
@@ -164,6 +240,7 @@ class Settings_Store extends Base_Store {
 
         $table = esc_sql( Settings::table() );
 
+        self::flush();
         $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE project_id = %d", $project_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
     }
 

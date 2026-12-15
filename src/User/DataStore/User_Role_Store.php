@@ -20,6 +20,89 @@ class User_Role_Store extends Base_Store {
     protected $model = User_Role::class;
 
     /**
+     * Per request: user id => [ project id => role id ] (first row per project).
+     *
+     * @var array
+     */
+    private static $roles = [];
+
+    /**
+     * Forget the per-request membership after a write.
+     *
+     * @return void
+     */
+    public static function flush() {
+        self::$roles = [];
+    }
+
+    /**
+     * The user's role id in each project they belong to, read once per request,
+     * so capability checks over many projects cost one query.
+     *
+     * @param int $user_id User id.
+     *
+     * @return int[] Project id => role id (the first row by id, as find_first() read it).
+     */
+    public function role_ids( $user_id ) {
+        $user_id = (int) $user_id;
+
+        if ( ! isset( self::$roles[ $user_id ] ) ) {
+            $map = [];
+
+            foreach ( $this->query( [ 'where' => [ 'user_id' => $user_id ] ] ) as $row ) {
+                $project_id = (int) $row->project_id;
+
+                if ( ! isset( $map[ $project_id ] ) ) {
+                    $map[ $project_id ] = (int) $row->role_id;
+                }
+            }
+
+            self::$roles[ $user_id ] = $map;
+        }
+
+        return self::$roles[ $user_id ];
+    }
+
+    /**
+     * Writes drop the membership cache (some of them fire no hook).
+     */
+    public function create( array $data ) {
+        self::flush();
+
+        return parent::create( $data );
+    }
+
+    public function update( $id, array $data ) {
+        self::flush();
+
+        return parent::update( $id, $data );
+    }
+
+    public function delete( $id ) {
+        self::flush();
+
+        return parent::delete( $id );
+    }
+
+    public function delete_where( array $where ) {
+        self::flush();
+
+        parent::delete_where( $where );
+    }
+
+    public function update_where( array $where, array $data, $extra = '' ) {
+        self::flush();
+
+        parent::update_where( $where, $data, $extra );
+    }
+
+    public function insert_rows( array $rows ) {
+        self::flush();
+
+        parent::insert_rows( $rows );
+    }
+
+    /**
      * Distinct values of one column over the rows matching $where.
      *
      * @param string $column user_id, role_id or project_id.

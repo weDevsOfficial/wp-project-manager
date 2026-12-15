@@ -357,9 +357,10 @@ function wedevs_pm_is_user_in_project( $project_id, $user_id = false ) {
     $project_id = (int) $project_id;
     $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $user_in_project = ( new User_Role_Store() )->find_first( [ 'project_id' => $project_id, 'user_id' => $user_id ] );
+    // One membership read per user and request (capability checks run per project and type).
+    $roles = ( new User_Role_Store() )->role_ids( $user_id );
 
-    return $user_in_project ? true : false;
+    return isset( $roles[ $project_id ] );
 }
 
 function wedevs_pm_is_user_in_task( $project_id, $user_id = false ) {
@@ -386,13 +387,13 @@ function wedevs_pm_get_role( $project_id, $user_id = false ) {
     $project_id = (int) $project_id;
     $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $role = ( new User_Role_Store() )->find_first( [ 'project_id' => $project_id, 'user_id' => $user_id ] );
-    $role = $role ? ( new WeDevs\PM\Role\DataStore\Role_Store() )->read( $role->role_id ) : null;
+    $roles = ( new User_Role_Store() )->role_ids( $user_id );
+    $slug  = isset( $roles[ $project_id ] ) ? ( new WeDevs\PM\Role\DataStore\Role_Store() )->slug( $roles[ $project_id ] ) : null;
 
     // The role row can point at a role that no longer exists (e.g. Pro's client
     // role after Pro was removed): treat that as no role instead of a PHP warning.
-    if ( $role ) {
-        return $role->slug;
+    if ( null !== $slug ) {
+        return $slug;
     }
 
     return false;

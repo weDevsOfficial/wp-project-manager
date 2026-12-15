@@ -2,6 +2,9 @@
 
 namespace WeDevs\PM\Common;
 
+use WeDevs\PM\Settings\DataStore\Settings_Store;
+use WeDevs\PM\User\DataStore\User_Role_Store;
+
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
@@ -65,8 +68,6 @@ class Privacy {
      * @return int[]
      */
     public static function hidden_projects( $type, $user_id = 0 ) {
-        global $wpdb;
-
         $user_id = $user_id ? (int) $user_id : get_current_user_id();
         $key     = $type . ':' . $user_id;
 
@@ -78,13 +79,11 @@ class Privacy {
             return self::$hidden[ $key ] = [];
         }
 
-        $tb_role_user = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
-        $project_ids  = array_map( 'absint', (array) $wpdb->get_col( $wpdb->prepare(
-            "SELECT DISTINCT project_id FROM {$tb_role_user} WHERE user_id = %d",
-            $user_id
-        ) ) );
+        $project_ids = array_keys( ( new User_Role_Store() )->role_ids( $user_id ) );
+        $cap         = self::TYPES[ $type ][0];
 
-        $cap = self::TYPES[ $type ][0];
+        // The role capabilities of every member project in one query, not one per project and type.
+        ( new Settings_Store() )->prime( $project_ids, 'capabilities' );
 
         return self::$hidden[ $key ] = array_values( array_filter( $project_ids, function ( $project_id ) use ( $cap, $user_id ) {
             return ! wedevs_pm_user_can( $cap, $project_id, $user_id );

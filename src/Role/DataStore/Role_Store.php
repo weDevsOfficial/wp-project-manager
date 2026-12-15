@@ -20,6 +20,41 @@ class Role_Store extends Base_Store {
     protected $model = Role::class;
 
     /**
+     * Per request: role id => slug, null until read.
+     *
+     * @var array|null
+     */
+    private static $slugs = null;
+
+    /**
+     * Forget the per-request slugs after a write.
+     *
+     * @return void
+     */
+    public static function flush() {
+        self::$slugs = null;
+    }
+
+    /**
+     * A role's slug; all roles are read once per request.
+     *
+     * @param int $role_id Role id.
+     *
+     * @return string|null Null when the role does not exist.
+     */
+    public function slug( $role_id ) {
+        if ( null === self::$slugs ) {
+            self::$slugs = [];
+
+            foreach ( $this->query() as $role ) {
+                self::$slugs[ $role->get_id() ] = $role->slug;
+            }
+        }
+
+        return isset( self::$slugs[ (int) $role_id ] ) ? self::$slugs[ (int) $role_id ] : null;
+    }
+
+    /**
      * @param string $slug Role slug.
      *
      * @return Role|null
@@ -76,6 +111,8 @@ class Role_Store extends Base_Store {
         global $wpdb;
 
         $row = array_intersect_key( $row, array_flip( array_merge( Role::FIELDS, [ 'created_at', 'updated_at' ] ) ) );
+
+        self::flush();
 
         return $wpdb->insert( Role::table(), $row ) ? (int) $wpdb->insert_id : 0;
     }

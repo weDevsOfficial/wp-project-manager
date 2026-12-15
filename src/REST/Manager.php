@@ -77,6 +77,9 @@ class Manager {
     public static function flush_caches() {
         \WeDevs\PM\Common\Privacy::flush();
         \WeDevs\PM\User\Helper\User_Response::flush();
+        \WeDevs\PM\User\DataStore\User_Role_Store::flush();
+        \WeDevs\PM\Role\DataStore\Role_Store::flush();
+        \WeDevs\PM\Settings\DataStore\Settings_Store::flush();
     }
 
     /**
