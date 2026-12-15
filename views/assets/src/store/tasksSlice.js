@@ -11,6 +11,9 @@ const initialState = {
   taskSheetOpen:       false,
   taskModifiedInSheet: false,
   taskComments:        [],
+  // Bumped by every comment add/edit/delete: a task fetch started before one keeps the local comments.
+  commentsRev:         0,
+  fetchRevs:           {},
   loading:             false,
   saving:              false,
 }
@@ -259,19 +262,33 @@ const tasksSlice = createSlice({
     },
   },
   extraReducers: (builder) => {
-    builder.addCase(fetchTask.pending, (state) => { state.loading = true })
+    builder.addCase(fetchTask.pending, (state, action) => {
+      state.loading = true
+      state.fetchRevs[action.meta.requestId] = state.commentsRev
+    })
     builder.addCase(fetchTask.fulfilled, (state, action) => {
       state.loading = false
+      const startRev = state.fetchRevs[action.meta.requestId]
+      delete state.fetchRevs[action.meta.requestId]
       const incomingId = action.payload?.id
       const currentId = state.currentTask?.id
       // Drop late responses for tasks the user has navigated away from.
       // Without this guard, slow servers can deliver task A's response after
       // the user opens task B, overwriting B and causing a re-fetch ping-pong.
       if (currentId == null || String(currentId) !== String(incomingId)) return
+      // A comment changed while this fetch ran: its comments are older than ours.
+      if (startRev !== state.commentsRev && state.currentTask) {
+        const total = state.currentTask.meta?.total_comment
+        state.currentTask = { ...action.payload, comments: state.currentTask.comments, meta: { ...(action.payload?.meta || {}), total_comment: total } }
+        return
+      }
       state.currentTask = action.payload
       state.taskComments = action.payload?.comments?.data ?? []
     })
-    builder.addCase(fetchTask.rejected, (state) => { state.loading = false })
+    builder.addCase(fetchTask.rejected, (state, action) => {
+      state.loading = false
+      delete state.fetchRevs[action.meta.requestId]
+    })
 
     builder.addCase(createTask.pending, (state) => { state.saving = true })
     builder.addCase(createTask.fulfilled, (state) => { state.saving = false })
@@ -295,6 +312,7 @@ const tasksSlice = createSlice({
     })
 
     builder.addCase(addTaskComment.fulfilled, (state, action) => {
+      state.commentsRev++
       if (action.payload) {
         state.taskComments.push(action.payload)
         if (state.currentTask?.meta) {
@@ -303,6 +321,7 @@ const tasksSlice = createSlice({
       }
     })
     builder.addCase(updateTaskComment.fulfilled, (state, action) => {
+      state.commentsRev++
       const { commentId, content, data } = action.payload
       const idx = state.taskComments.findIndex(c => c.id === commentId)
       if (idx >= 0) {
@@ -312,6 +331,7 @@ const tasksSlice = createSlice({
       }
     })
     builder.addCase(deleteTaskComment.fulfilled, (state, action) => {
+      state.commentsRev++
       state.taskComments = state.taskComments.filter(c => c.id !== action.payload.commentId)
       if (state.currentTask?.meta) {
         state.currentTask.meta.total_comment = Math.max(0, (parseInt(state.currentTask.meta.total_comment, 10) || 0) - 1)
