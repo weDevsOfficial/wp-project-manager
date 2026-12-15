@@ -492,8 +492,13 @@ class Task_Controller extends RestController {
         }
 
         $project       = Project::find( $project_id );
-        $board         = ( new Board_Store() )->read( $board_id );
+        // The board must belong to the gated project, like every other id in the request.
+        $board         = ( new Board_Store() )->in_project( $board_id, $project_id );
         $task          = null;
+
+        if ( $board_id && ! $board ) {
+            return new \WP_Error( 'pm_task', __( 'The list was not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
 
         if ( $project ) {
             $data = apply_filters( 'wedevs_pm_before_create_task', $data, $board_id, $request->get_params() );
@@ -940,6 +945,11 @@ class Task_Controller extends RestController {
         $board_type = $request->get_param( 'board_type' );
         $task_orders = $request->get_param( 'task_orders' );
 
+        // Only the boards of the gated project.
+        if ( ! ( new Board_Store() )->in_project( is_scalar( $board_id ) ? absint( $board_id ) : 0, $this->url_param( $request, 'project_id' ) ) ) {
+            return new \WP_Error( 'pm_task', __( 'The list was not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
         if ( is_array( $task_orders ) ) {
             $boardables = new Boardable_Store();
 
@@ -1257,8 +1267,8 @@ class Task_Controller extends RestController {
         $task_id = intval( $request->get_param( 'task_id' ) );
         $project_id = intval( $request->get_param( 'project_id' ) );
 
-        // Bind the task to the gated project (IDOR guard).
-        if ( ! ( new Task_Store() )->in_project( $task_id, $project_id ) ) {
+        // Bind the task to the gated project (IDOR guard); a private task reads as missing, as in show().
+        if ( ! ( new Task_Store() )->in_project( $task_id, $project_id ) || ! self::can_view_task( $task_id, $project_id ) ) {
             return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
