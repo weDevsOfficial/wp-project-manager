@@ -3,45 +3,21 @@
 namespace WeDevs\PM\Role\DataStore;
 
 use WeDevs\PM\Role\Models\Role;
+use WeDevs\PM\Core\Abstracts\Base_Store;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
 /**
- * Role persistence. Writes go through the Role model so model events and the
- * activity log keep firing (see Category_Store).
+ * Role persistence (pm_roles).
  */
-class Role_Store {
+class Role_Store extends Base_Store {
 
     /**
-     * Active roles, one page.
-     *
-     * @return \Illuminate\Contracts\Pagination\LengthAwarePaginator
+     * @var string
      */
-    public function paginate_active() {
-        return Role::where( 'status', 1 )->paginate();
-    }
-
-    /**
-     * An active role.
-     *
-     * @param int $id Role id.
-     *
-     * @return Role|null
-     */
-    public function find_active( $id ) {
-        return Role::where( 'status', 1 )->find( $id );
-    }
-
-    /**
-     * @param int $id Role id.
-     *
-     * @return Role|null
-     */
-    public function find( $id ) {
-        return Role::find( $id );
-    }
+    protected $model = Role::class;
 
     /**
      * @param string $slug Role slug.
@@ -49,36 +25,58 @@ class Role_Store {
      * @return Role|null
      */
     public function find_by_slug( $slug ) {
-        return Role::where( 'slug', $slug )->first();
+        $found = $this->query( [ 'where' => [ 'slug' => (string) $slug ], 'per_page' => 1 ] );
+
+        return $found ? $found[0] : null;
     }
 
     /**
-     * @param array $data Role fields.
+     * A user's roles, one per pm_role_user row, with that row's project as
+     * pivot_project_id.
      *
-     * @return Role
-     */
-    public function create( array $data ) {
-        return Role::create( $data );
-    }
-
-    /**
-     * @param Role  $role Role.
-     * @param array $data Changed fields.
+     * @param int $user_id User id.
      *
-     * @return Role
+     * @return Role[]
      */
-    public function update( Role $role, array $data ) {
-        $role->update( $data );
+    public function for_user( $user_id ) {
+        global $wpdb;
 
-        return $role;
+        $table = esc_sql( Role::table() );
+        $pivot = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
+        $rows  = $wpdb->get_results( $wpdb->prepare( "SELECT r.*, ru.project_id AS pivot_project_id FROM {$table} r INNER JOIN {$pivot} ru ON r.id = ru.role_id WHERE ru.user_id = %d", $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+
+        return array_map( function ( $row ) {
+            return new Role( $row );
+        }, (array) $rows );
     }
 
     /**
-     * @param Role $role Role.
+     * Set the status of every role with this slug (Pro turns the client role
+     * on and off).
+     *
+     * @param string $slug   Role slug.
+     * @param int    $status 1 active, 0 inactive.
      *
      * @return void
      */
-    public function delete( Role $role ) {
-        $role->delete();
+    public function set_status_by_slug( $slug, $status ) {
+        foreach ( $this->query( [ 'where' => [ 'slug' => (string) $slug ] ] ) as $role ) {
+            $this->update( $role->get_id(), [ 'status' => (int) $status ] );
+        }
+    }
+
+    /**
+     * Insert a seed row as given, timestamps included, without hooks.
+     *
+     * @param array $row Role columns plus created_at and updated_at.
+     *
+     * @return int New id, or 0 on failure.
+     */
+    public function insert( array $row ) {
+        global $wpdb;
+
+        $row = array_intersect_key( $row, array_flip( array_merge( Role::FIELDS, [ 'created_at', 'updated_at' ] ) ) );
+
+        return $wpdb->insert( Role::table(), $row ) ? (int) $wpdb->insert_id : 0;
     }
 }

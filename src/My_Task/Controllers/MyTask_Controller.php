@@ -21,7 +21,7 @@ use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Meta;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\REST\RestController;
 
 
@@ -458,16 +458,17 @@ class MyTask_Controller extends RestController {
         if ( ! empty( $project_ids ) ) {
             $related['project_titles'] = Project::whereIn( 'id', $project_ids )->pluck( 'title', 'id' )->all();
 
-            $settings = Settings::select( 'project_id', 'value' )
-                ->whereIn( 'project_id', $project_ids )
-                ->where( 'key', 'capabilities' )
-                ->orderBy( 'id' )
-                ->get();
+            $settings = ( new Settings_Store() )->query( [
+                'where' => [
+                    'project_id' => array_values( $project_ids ),
+                    'key'        => 'capabilities',
+                ],
+            ] );
 
             foreach ( $settings as $setting ) {
                 if ( ! isset( $related['settings'][ $setting->project_id ] ) ) {
                     // Raw column, unserialized the same way get_settings_value() does.
-                    $value = $setting->getAttributes()['value'] ?? '';
+                    $value = $setting->to_array()['value'] ?? '';
 
                     $related['settings'][ $setting->project_id ] = ! empty( $value ) ? wedevs_pm_safe_unserialize( $value ) : '';
                 }

@@ -9,7 +9,8 @@ use WeDevs\PM\User\Models\User_Role;
 
 
 use WeDevs\PM\My_Task\Transformers\Project_Transformer;
-use WeDevs\PM\Role\Transformers\Role_Transformer;
+use WeDevs\PM\Role\DataStore\Role_Store;
+use WeDevs\PM\Role\REST\Roles_Controller;
 use WeDevs\PM\Task\Transformers\Task_Transformer;
 use WeDevs\PM\Activity\Transformers\Activity_Transformer;
 use Carbon\Carbon;
@@ -103,15 +104,17 @@ class User_Transformer extends TransformerAbstract {
 
         //pmpr( $request_uri ); die();
         $project_id = $this->project_id;
-        if ( !$project_id ) {
-            $roles = $user->roles->unique( 'id' )->all();
-        } else {
-            $roles = $user->roles->filter( function( $role ) use ( $project_id ) {
-                return $role['pivot']['project_id'] == $project_id;
-            });
+        $roles = [];
+
+        foreach ( ( new Role_Store() )->for_user( $user->ID ) as $role ) {
+            if ( ! $project_id ) {
+                $roles += [ $role->get_id() => $role ];
+            } elseif ( $role->pivot_project_id == $project_id ) {
+                $roles[] = $role;
+            }
         }
 
-        return $this->collection( $roles, new Role_Transformer );
+        return $this->collection( array_values( $roles ), [ Roles_Controller::class, 'prepare_role' ] );
     }
 
     public function includeMeta ( User $user ) {

@@ -22,7 +22,7 @@ use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Project\Helper\Project_Role_Relation;
-use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\Settings\AI\Api_Key;
 use WeDevs\PM\Settings\AI\Config as AI_Config;
 use WeDevs\PM\REST\RestController;
@@ -416,7 +416,7 @@ class Project_Controller extends RestController {
 			$project->comments()->delete();
 			$project->assignees()->detach();
 			$this->detach_files( $project );
-			$project->settings()->delete();
+			( new Settings_Store() )->delete_for_project( $project->id );
 			$project->activities()->delete();
 			$project->meta()->delete();
 			(new Project_Role_Relation)->after_delete_project( $project->id );
@@ -473,7 +473,7 @@ class Project_Controller extends RestController {
 		$project->comments()->delete();
 		$project->assignees()->detach();
 		$this->detach_files( $project );
-		$project->settings()->delete();
+		( new Settings_Store() )->delete_for_project( $project->id );
 		$project->activities()->delete();
 		$project->meta()->delete();
 		(new Project_Role_Relation)->after_delete_project( $id );
@@ -620,7 +620,7 @@ class Project_Controller extends RestController {
 
 		// Get AI settings - combine into single query for better performance
 		$settings_keys = [ 'ai_provider', 'ai_model', 'ai_max_tokens', 'ai_temperature' ];
-		$settings = Settings::whereIn( 'key', $settings_keys )->get()->keyBy( 'key' );
+		$settings = ( new Settings_Store() )->by_keys( $settings_keys );
 
 		$provider = isset( $settings['ai_provider'] ) ? sanitize_text_field( $settings['ai_provider']->value ) : 'openai';
 		$model = isset( $settings['ai_model'] ) ? sanitize_text_field( $settings['ai_model']->value ) : 'gpt-3.5-turbo';
@@ -640,7 +640,7 @@ class Project_Controller extends RestController {
 
 		// Get API key (separate query as it's provider-specific)
 		$api_key_key = 'ai_api_key_' . $provider;
-		$api_key_setting = Settings::where( 'key', $api_key_key )->first();
+		$api_key_setting = ( new Settings_Store() )->find_by_key( $api_key_key );
 
 		if ( !$api_key_setting || empty( $api_key_setting->value ) ) {
 			return $this->get_response( null, [

@@ -5,12 +5,9 @@ namespace WeDevs\PM\Role\REST;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Server;
-use League\Fractal\Resource\Item;
-use League\Fractal\Resource\Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
 use WeDevs\PM\REST\RestController;
 use WeDevs\PM\Role\DataStore\Role_Store;
-use WeDevs\PM\Role\Transformers\Role_Transformer;
+use WeDevs\PM\Role\Models\Role;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -104,18 +101,18 @@ class Roles_Controller extends RestController {
     }
 
     /**
-     * GET roles.
+     * GET roles: active roles, first page of 15 (the size and page the list
+     * has always had).
      *
      * @param WP_REST_Request $request Request.
      *
      * @return array
      */
     public function get_items( $request ) {
-        $roles    = $this->store->paginate_active();
-        $resource = new Collection( $roles->getCollection(), new Role_Transformer() );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $roles ) );
+        $where = [ 'status' => 1 ];
+        $roles = $this->store->query( [ 'where' => $where, 'per_page' => 15 ] );
 
-        return $this->get_response( $resource );
+        return $this->collection_response( array_map( [ __CLASS__, 'prepare_role' ], $roles ), $this->store->count( [ 'where' => $where ] ), 15, 1 );
     }
 
     /**
@@ -126,9 +123,9 @@ class Roles_Controller extends RestController {
      * @return array|WP_Error
      */
     public function get_item( $request ) {
-        $role = $this->store->find_active( $request->get_param( 'id' ) );
+        $role = $this->store->read( $this->url_param( $request, 'id' ) );
 
-        return $role ? $this->get_response( new Item( $role, new Role_Transformer() ) ) : $this->not_found();
+        return $role && 1 === (int) $role->status ? $this->item_response( self::prepare_role( $role ) ) : $this->not_found();
     }
 
     /**
@@ -136,7 +133,7 @@ class Roles_Controller extends RestController {
      *
      * @param WP_REST_Request $request Request.
      *
-     * @return array
+     * @return array|WP_Error
      */
     public function create_item( $request ) {
         $data = $this->fields( $request );
@@ -145,11 +142,17 @@ class Roles_Controller extends RestController {
             $existing = $this->store->find_by_slug( $data['slug'] );
 
             if ( $existing ) {
-                return $this->get_response( new Item( $existing, new Role_Transformer() ) );
+                return $this->item_response( self::prepare_role( $existing ) );
             }
         }
 
-        return $this->get_response( new Item( $this->store->create( $data ), new Role_Transformer() ) );
+        $role = $this->store->read( $this->store->create( $data ) );
+
+        if ( ! $role ) {
+            return new WP_Error( 'pm_role_not_saved', __( 'The role could not be saved.', 'wedevs-project-manager' ), [ 'status' => 500 ] );
+        }
+
+        return $this->item_response( self::prepare_role( $role ) );
     }
 
     /**
@@ -160,13 +163,15 @@ class Roles_Controller extends RestController {
      * @return array|WP_Error
      */
     public function update_item( $request ) {
-        $role = $this->store->find( $request->get_param( 'id' ) );
+        $id = (int) $this->url_param( $request, 'id' );
 
-        if ( ! $role ) {
+        if ( ! $this->store->read( $id ) ) {
             return $this->not_found();
         }
 
-        return $this->get_response( new Item( $this->store->update( $role, $this->fields( $request ) ), new Role_Transformer() ) );
+        $this->store->update( $id, $this->fields( $request ) );
+
+        return $this->item_response( self::prepare_role( $this->store->read( $id ) ) );
     }
 
     /**
@@ -177,20 +182,16 @@ class Roles_Controller extends RestController {
      * @return null|WP_Error
      */
     public function delete_item( $request ) {
-        $role = $this->store->find( $request->get_param( 'id' ) );
-
-        if ( ! $role ) {
+        if ( ! $this->store->delete( $this->url_param( $request, 'id' ) ) ) {
             return $this->not_found();
         }
-
-        $this->store->delete( $role );
 
         return null;
     }
 
     /**
      * The writable role fields, non-empty only. created_by and updated_by are
-     * set by the model, never by the request.
+     * set by the store, never by the request.
      *
      * @param WP_REST_Request $request Request.
      *
@@ -209,6 +210,23 @@ class Roles_Controller extends RestController {
         return array_filter( $fields, function ( $value ) {
             return '' !== $value;
         } );
+    }
+
+    /**
+     * A role as the screens read it. Also nested in users (roles).
+     *
+     * @param Role $role Role.
+     *
+     * @return array
+     */
+    public static function prepare_role( Role $role ) {
+        return [
+            'id'          => $role->get_id(),
+            'title'       => $role->title,
+            'description' => $role->description,
+            'created_at'  => wedevs_pm_format_date( $role->created_at ),
+            'slug'        => $role->slug,
+        ];
     }
 
     /**

@@ -22,7 +22,7 @@ class Settings_Controller {
      * @param int   $project_id Project, or 0 for global.
      * @param int   $id         Row id, or 0.
      *
-     * @return \WeDevs\PM\Settings\Models\Settings
+     * @return \WeDevs\PM\Settings\Models\Settings|null
      */
     public static function save_settings( $data, $project_id = 0, $id = 0 ) {
         return Settings_Store::save( $data, $project_id, $id );

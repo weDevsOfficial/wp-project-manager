@@ -29,7 +29,6 @@ use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Activity\Transformers\Activity_Transformer;
 use WeDevs\PM\Task_List\Controllers\Task_List_Controller as Task_List_Controller;
 use WeDevs\PM\Settings\DataStore\Task_Type_Store;
-use WeDevs\PM\Settings\Models\Task_Type_Task;
 use WeDevs\PM\task\Helper\Task as Task_Helper;
 use WeDevs\PM\Task\Observers\Task_Observer;
 use WeDevs\PM\Core\Router\WP_Router;
@@ -328,15 +327,10 @@ class Task_Controller extends RestController {
             return;
         }
 
-        $has_task_type_task = Task_Type_Task::find( $task_id );
+        $store = new Task_Type_Store();
 
-        if ( empty( $has_task_type_task ) ) {
-            Task_Type_Task::create([
-                'type_id'    => $type_id,
-                'task_id'    => $task_id,
-                'list_id'    => $list_id,
-                'project_id' => $project_id
-            ]);    
+        if ( ! $store->for_task( $task_id ) ) {
+            $store->link_task( $task_id, $type_id, $project_id, $list_id );
         }
     }
 
@@ -346,7 +340,7 @@ class Task_Controller extends RestController {
             return;
         }
 
-        $has_task_type_task = Task_Type_Task::find( $task_id );
+        $has_task_type_task = ( new Task_Type_Store() )->for_task( $task_id );
 
         if ( empty( $has_task_type_task ) && empty( intval( $type_id ) ) ) {
             return;
@@ -364,11 +358,11 @@ class Task_Controller extends RestController {
             return;
         }
 
-        $has_task_type_task->update_model( [ 
-            'type_id' => $type_id,
+        ( new Task_Type_Store() )->update_task_link( $task_id, [
+            'type_id'    => $type_id,
             'list_id'    => $list_id,
-            'project_id' => $project_id 
-        ] ); 
+            'project_id' => $project_id,
+        ] );
     }
 
     public function attach_assignees( Task $task, $assignees = [] ) {

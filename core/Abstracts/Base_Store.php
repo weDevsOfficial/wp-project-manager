@@ -40,8 +40,10 @@ abstract class Base_Store implements Data_Store {
             $row['updated_by'] = $user_id;
         }
 
-        $row['created_at'] = $now;
-        $row['updated_at'] = $now;
+        if ( $model::TIMESTAMPS ) {
+            $row['created_at'] = $now;
+            $row['updated_at'] = $now;
+        }
 
         if ( ! $wpdb->insert( $model::table(), $row ) ) {
             return 0;
@@ -91,7 +93,9 @@ abstract class Base_Store implements Data_Store {
             $row['updated_by'] = get_current_user_id();
         }
 
-        $row['updated_at'] = current_time( 'mysql' );
+        if ( $model::TIMESTAMPS ) {
+            $row['updated_at'] = current_time( 'mysql' );
+        }
 
         if ( false === $wpdb->update( $model::table(), $row, [ 'id' => absint( $id ) ] ) ) {
             return false;

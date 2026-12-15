@@ -5,14 +5,12 @@ namespace WeDevs\PM\Settings\REST;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Server;
-use League\Fractal\Resource\Item;
-use League\Fractal\Resource\Collection;
 use WeDevs\PM\REST\RestController;
 use WeDevs\PM\Settings\Models\Settings;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\Settings\Helper\Settings as Settings_Helper;
-use WeDevs\PM\Settings\Transformers\Settings_Transformer;
 use WeDevs\PM\Settings\AI\Api_Key;
+use WeDevs\PM\User\Helper\User_Response;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -133,18 +131,18 @@ class Settings_Controller extends RestController {
      *
      * @param WP_REST_Request $request Request.
      *
-     * @return array|null
+     * @return array
      */
     public function get_items( $request ) {
         $project_id = (int) $this->url_param( $request, 'project_id' );
         $key        = sanitize_key( (string) $request->get_param( 'key' ) );
-        $rows       = $this->store->read( $project_id, $key );
+        $rows       = $this->store->lookup( $project_id, $key );
 
         if ( $project_id && $key ) {
-            return $this->get_response( $rows ? new Item( $rows, new Settings_Transformer() ) : null );
+            return $rows ? $this->item_response( self::prepare_setting( $rows ) ) : [];
         }
 
-        return $this->get_response( new Collection( $rows, new Settings_Transformer() ) );
+        return $this->item_response( array_map( [ __CLASS__, 'prepare_setting' ], $rows ) );
     }
 
     /**
@@ -187,20 +185,19 @@ class Settings_Controller extends RestController {
 
             foreach ( $settings as $row ) {
                 // A row id only names one row: bulk rows resolve by key.
-                $saved[] = Settings_Store::save( $row, $project_id );
+                $saved[] = self::prepare_setting( Settings_Store::save( $row, $project_id ) );
             }
 
-            $resource = new Collection( $saved, new Settings_Transformer() );
             ( new Settings_Helper() )->update_project_permission( $settings, $project_id );
         } else {
             $settings = Settings_Store::save( $data, $project_id, $id );
-            $resource = new Item( $settings, new Settings_Transformer() );
+            $saved    = self::prepare_setting( $settings );
             ( new Settings_Helper() )->update_project_permission( $data, $project_id );
         }
 
         do_action( 'wedevs_pm_after_save_settings', $settings );
 
-        return $this->get_response( $resource, [
+        return $this->item_response( $saved, [
             'message' => __( 'Settings has been changed successfully.', 'wedevs-project-manager' ),
         ] );
     }
@@ -219,11 +216,9 @@ class Settings_Controller extends RestController {
             return new WP_Error( 'pm_settings_not_found', __( 'Settings not found.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $this->store->delete( $row );
+        $this->store->delete( $row->get_id() );
 
-        return $this->get_response( false, [
-            'message' => __( 'Delete settings record', 'wedevs-project-manager' ),
-        ] );
+        return [ 'message' => __( 'Delete settings record', 'wedevs-project-manager' ) ];
     }
 
     /**
@@ -243,7 +238,7 @@ class Settings_Controller extends RestController {
         $row = $this->store->find_global( $key );
 
         if ( ! $row || empty( $row->value ) ) {
-            return $this->get_response( false, [ 'value' => '' ] );
+            return [ 'value' => '' ];
         }
 
         $value = $row->value;
@@ -257,7 +252,46 @@ class Settings_Controller extends RestController {
             }
         }
 
-        return $this->get_response( false, [ 'key' => $key, 'value' => $value ] );
+        return [ 'key' => $key, 'value' => $value ];
+    }
+
+    /**
+     * A settings row as the screens read it: hidden keys answer only whether
+     * they are set, secret sub-keys are blanked. Clear values come only from
+     * reveal_item (manage_options + nonce). Pro's invoice settings use it too.
+     *
+     * @param Settings $item Row.
+     *
+     * @return array
+     */
+    public static function prepare_setting( Settings $item ) {
+        $value = $item->value;
+
+        if ( in_array( $item->key, Settings::$hideSettings, true ) ) {
+            $value = ! empty( $value );
+        }
+
+        $data = [
+            'id'         => $item->get_id(),
+            'key'        => $item->key,
+            'value'      => Settings::redact_secret_subkeys( $item->key, $value ),
+            'created_at' => wedevs_pm_format_date( $item->created_at ),
+        ];
+
+        $includes = array_merge(
+            (array) apply_filters( 'wedevs_pm_setting_transformer_default_includes', [] ),
+            array_intersect( [ 'creator', 'updater' ], self::requested_includes() )
+        );
+
+        $columns = [ 'creator' => 'created_by', 'updater' => 'updated_by' ];
+
+        foreach ( $includes as $include ) {
+            if ( is_string( $include ) && isset( $columns[ $include ] ) ) {
+                $data[ $include ] = User_Response::item( $item->{$columns[ $include ]} );
+            }
+        }
+
+        return $data;
     }
 
     /**

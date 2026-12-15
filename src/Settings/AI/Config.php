@@ -2,7 +2,7 @@
 
 namespace WeDevs\PM\Settings\AI;
 
-use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\Settings\AI\Api_Key;
 
 /**
@@ -83,7 +83,7 @@ class Config {
      */
     private static function get_api_key($provider) {
         $api_key_key = 'ai_api_key_' . $provider;
-        $api_key_setting = Settings::where('key', $api_key_key)->first();
+        $api_key_setting = ( new Settings_Store() )->find_by_key( $api_key_key );
 
         if ($api_key_setting && !empty($api_key_setting->value)) {
             $decrypted = Api_Key::decrypt($api_key_setting->value);

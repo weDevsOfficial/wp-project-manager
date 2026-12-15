@@ -24,6 +24,11 @@ abstract class Base_Model {
     const FIELDS = [];
 
     /**
+     * Whether the table has created_at and updated_at.
+     */
+    const TIMESTAMPS = true;
+
+    /**
      * @var array
      */
     protected $data = [];

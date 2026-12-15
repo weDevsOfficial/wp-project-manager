@@ -12,7 +12,6 @@ use WP_Background_Process;
 use WP_Query;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Role\Models\Role;
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM_Pro\User\Models\User;
 use WeDevs\PM\Milestone\Models\Milestone;
@@ -22,7 +21,6 @@ use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\File\Models\File;
 use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Settings\Models\Settings;
 use WeDevs\PM\Activity\Models\Activity;
 
 use WeDevs\PM\Tools\Library\PM_ActiveCol;

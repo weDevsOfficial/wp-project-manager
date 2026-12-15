@@ -4,15 +4,11 @@ namespace WeDevs\PM\Settings\REST;
 
 use WP_REST_Request;
 use WP_REST_Server;
-use League\Fractal\Resource\Item;
-use League\Fractal\Resource\Collection;
 use WeDevs\PM\REST\RestController;
-use WeDevs\PM\Settings\Models\Settings;
 use WeDevs\PM\Settings\AI\Api_Key;
 use WeDevs\PM\Settings\AI\Config as AI_Config;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\Settings\Helper\Settings as Helper;
-use WeDevs\PM\Settings\Transformers\Settings_Transformer;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -78,9 +74,10 @@ class AI_Settings_Controller extends RestController {
         ];
 
         $settings_collection = [];
+        $store               = new Settings_Store();
 
         foreach ( $ai_settings_keys as $key ) {
-            $setting = Settings::where( 'key', $key )->first();
+            $setting = $store->find_by_key( $key );
             if ( $setting ) {
                 $settings_collection[] = $setting;
             }
@@ -102,7 +99,7 @@ class AI_Settings_Controller extends RestController {
         // If provider is set, load the provider-specific API key
         if ( $provider ) {
             $api_key_key = 'ai_api_key_' . $provider;
-            $api_key_setting = Settings::where( 'key', $api_key_key )->first();
+            $api_key_setting = $store->find_by_key( $api_key_key );
             if ( $api_key_setting ) {
                 $settings_collection[] = $api_key_setting;
             }
@@ -135,8 +132,8 @@ class AI_Settings_Controller extends RestController {
             }
         }
 
-        // Transformer will mask the API key value for security
-        $resource = new Collection( $settings_collection, new Settings_Transformer );
+        // prepare_setting() masks the API key value.
+        $data = array_map( [ Settings_Controller::class, 'prepare_setting' ], $settings_collection );
 
         // Format models for frontend - group by provider
         $formatted_models = [
@@ -158,7 +155,7 @@ class AI_Settings_Controller extends RestController {
         }
 
         // Pass models in extra parameter so they're merged into the response
-        return $this->get_response( $resource, [ 'models' => $formatted_models ] );
+        return $this->item_response( $data, [ 'models' => $formatted_models ] );
     }
 
     /**
@@ -193,9 +190,9 @@ class AI_Settings_Controller extends RestController {
 
                         // If value is empty, delete the setting instead of saving
                         if ( empty( $setting_item['value'] ) ) {
-                            $api_key_setting = Settings::where( 'key', $setting_item['key'] )->first();
+                            $api_key_setting = ( new Settings_Store() )->find_by_key( $setting_item['key'] );
                             if ( $api_key_setting ) {
-                                $api_key_setting->delete();
+                                ( new Settings_Store() )->delete( $api_key_setting->get_id() );
                             }
                             // Skip adding to collection since it's deleted
                             continue;
@@ -214,16 +211,16 @@ class AI_Settings_Controller extends RestController {
                 $settings_collection[] = $saved_setting;
             }
 
-            $resource = new Collection( $settings_collection, new Settings_Transformer );
+            $data = array_map( [ Settings_Controller::class, 'prepare_setting' ], $settings_collection );
             ( new Helper )->update_project_permission( $settings_data, $project_id );
             $settings = $settings_collection;
         } else {
-            $data = array_filter( $request->get_params(), function ( $value ) {
+            $params = array_filter( $request->get_params(), function ( $value ) {
                 return '' !== $value;
             } );
-            $settings = Settings_Store::save( $data, $project_id, $id );
-            $resource = new Item( $settings, new Settings_Transformer );
-            ( new Helper )->update_project_permission( $data, $project_id );
+            $settings = Settings_Store::save( $params, $project_id, $id );
+            $data     = Settings_Controller::prepare_setting( $settings );
+            ( new Helper )->update_project_permission( $params, $project_id );
         }
 
         do_action( 'wedevs_pm_after_save_settings', $settings );
@@ -246,7 +243,7 @@ class AI_Settings_Controller extends RestController {
             'message' => __( 'Settings has been changed successfully.', 'wedevs-project-manager' )
         ];
 
-        return $this->get_response( $resource, $message );
+        return $this->item_response( $data, $message );
     }
 
     /**
@@ -262,10 +259,10 @@ class AI_Settings_Controller extends RestController {
         // Validate provider against allowed list
         $allowed_providers = array_keys( AI_Config::get_providers() );
         if ( empty( $provider ) || !in_array( strtolower( $provider ), $allowed_providers, true ) ) {
-            return $this->get_response( null, [
+            return [
                 'success' => false,
                 'message' => __( 'Provider is required and must be a valid provider.', 'wedevs-project-manager' )
-            ] );
+            ];
         }
 
         $provider = strtolower( $provider );
@@ -274,7 +271,7 @@ class AI_Settings_Controller extends RestController {
         $is_masked = !empty( $api_key ) && strpos( $api_key, '*' ) !== false && strlen( $api_key ) <= 30;
         if ( empty( $api_key ) || $is_masked ) {
             $api_key_key = 'ai_api_key_' . $provider;
-            $api_key_setting = Settings::where( 'key', $api_key_key )->first();
+            $api_key_setting = ( new Settings_Store() )->find_by_key( $api_key_key );
 
             if ( $api_key_setting && !empty( $api_key_setting->value ) ) {
                 $api_key = Api_Key::decrypt( $api_key_setting->value );
@@ -282,18 +279,18 @@ class AI_Settings_Controller extends RestController {
         }
 
         if ( empty( $api_key ) ) {
-            return $this->get_response( null, [
+            return [
                 'success' => false,
                 'message' => __( 'API key is required. Please enter your API key.', 'wedevs-project-manager' )
-            ] );
+            ];
         }
 
         $result = $this->test_ai_connection( $provider, $api_key );
 
-        return $this->get_response( null, [
+        return [
             'success' => $result['success'],
             'message' => $result['message']
-        ] );
+        ];
     }
 
     /**

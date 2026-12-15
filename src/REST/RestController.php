@@ -132,6 +132,25 @@ abstract class RestController extends WP_REST_Controller {
     }
 
     /**
+     * Top-level include names asked for with ?with=a,b.c, read the way
+     * Transformer_Manager::get_response() handed them to Fractal.
+     *
+     * @return string[]
+     */
+    public static function requested_includes() {
+        $query = WP_Router::$request ? WP_Router::$request->get_query_params() : [];
+        $with  = isset( $query['with'] ) ? sanitize_text_field( wp_unslash( $query['with'] ) ) : '';
+
+        if ( '' === $with ) {
+            return [];
+        }
+
+        return array_values( array_unique( array_map( function ( $include ) {
+            return explode( '.', explode( ':', $include, 2 )[0] )[0];
+        }, explode( ',', $with ) ) ) );
+    }
+
+    /**
      * A request value where the URL wins: on GET, WordPress lets ?project_id=
      * or a body value override the path, so a check and a handler could read
      * different objects.

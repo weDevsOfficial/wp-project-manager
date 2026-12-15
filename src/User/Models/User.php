@@ -3,7 +3,6 @@
 namespace WeDevs\PM\User\Models;
 
 use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Role\Models\Role;
 
 class User extends Eloquent {
     protected $primaryKey = 'ID';
@@ -28,11 +27,6 @@ class User extends Eloquent {
 
     public function getTable() {
         return $this->getConnection()->db->users;
-    }
-
-    public function roles() {
-        return $this->belongsToMany( 'WeDevs\PM\Role\Models\Role', wedevs_pm_tb_prefix() . 'pm_role_user', 'user_id', 'role_id' )
-            ->withPivot('project_id', 'role_id');
     }
 
     public function projects() {

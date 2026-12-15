@@ -5,13 +5,9 @@ namespace WeDevs\PM\Settings\REST;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Server;
-use League\Fractal\Resource\Item;
-use League\Fractal\Resource\Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
-use Illuminate\Pagination\Paginator;
 use WeDevs\PM\REST\RestController;
 use WeDevs\PM\Settings\DataStore\Task_Type_Store;
-use WeDevs\PM\Settings\Transformers\Task_Type_Transformer;
+use WeDevs\PM\Settings\Models\Task_Types;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -99,15 +95,13 @@ class Task_Types_Controller extends RestController {
         $page     = (int) $request->get_param( 'page' );
         $page     = $page ?: 1;
 
-        Paginator::currentPageResolver( function () use ( $page ) {
-            return $page;
-        } );
+        $types = $this->store->query( [
+            'order'    => 'DESC',
+            'per_page' => $per_page,
+            'page'     => $page,
+        ] );
 
-        $types    = $this->store->paginate( $per_page );
-        $resource = new Collection( $types->getCollection(), new Task_Type_Transformer() );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $types ) );
-
-        return $this->get_response( $resource );
+        return $this->collection_response( array_map( [ __CLASS__, 'prepare_task_type' ], $types ), $this->store->count(), $per_page, $page );
     }
 
     /**
@@ -115,16 +109,22 @@ class Task_Types_Controller extends RestController {
      *
      * @param WP_REST_Request $request Request.
      *
-     * @return array
+     * @return array|WP_Error
      */
     public function create_item( $request ) {
-        $type = $this->store->create( [
+        $data = [
             'title'       => $request->get_param( 'title' ),
             'description' => sanitize_text_field( trim( (string) $request->get_param( 'description' ) ) ),
             'status'      => 0 != $request->get_param( 'status' ) ? 1 : 0, // phpcs:ignore Universal.Operators.StrictComparisons -- "0", 0, false and null all mean inactive, as before.
-        ] );
+        ];
+        $id   = $this->store->create( $data );
 
-        return $this->get_response( new Item( $type, new Task_Type_Transformer() ) );
+        if ( ! $id ) {
+            return new WP_Error( 'pm_task_type_not_saved', __( 'The task type could not be saved.', 'wedevs-project-manager' ), [ 'status' => 500 ] );
+        }
+
+        // The saved values, not a re-read: status answers as the integer it was sent as.
+        return $this->item_response( self::prepare_task_type( new Task_Types( [ 'id' => $id ] + $data ) ) );
     }
 
     /**
@@ -135,18 +135,18 @@ class Task_Types_Controller extends RestController {
      * @return array|WP_Error
      */
     public function update_item( $request ) {
-        $type = $this->store->find( $request->get_param( 'id' ) );
+        $id = (int) $this->url_param( $request, 'id' );
 
-        if ( ! $type ) {
+        if ( ! $this->store->read( $id ) ) {
             return $this->not_found();
         }
 
-        $type = $this->store->update( $type, [
+        $this->store->update( $id, [
             'title'       => $request->get_param( 'title' ),
             'description' => sanitize_text_field( trim( (string) $request->get_param( 'description' ) ) ),
         ] );
 
-        return $this->get_response( new Item( $type, new Task_Type_Transformer() ) );
+        return $this->item_response( self::prepare_task_type( $this->store->read( $id ) ) );
     }
 
     /**
@@ -157,15 +157,31 @@ class Task_Types_Controller extends RestController {
      * @return array|WP_Error
      */
     public function delete_item( $request ) {
-        $type = $this->store->find( $request->get_param( 'id' ) );
+        $type = $this->store->read( $this->url_param( $request, 'id' ) );
 
         if ( ! $type ) {
             return $this->not_found();
         }
 
-        $this->store->delete( $type );
+        $this->store->delete( $type->get_id() );
 
-        return $this->get_response( new Item( $type, new Task_Type_Transformer() ) );
+        return $this->item_response( self::prepare_task_type( $type ) );
+    }
+
+    /**
+     * A task type as the screens read it.
+     *
+     * @param Task_Types $type Type.
+     *
+     * @return array
+     */
+    public static function prepare_task_type( Task_Types $type ) {
+        return [
+            'id'          => $type->get_id(),
+            'title'       => $type->title,
+            'description' => $type->description,
+            'status'      => $type->status,
+        ];
     }
 
     /**

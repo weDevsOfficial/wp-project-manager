@@ -12,7 +12,6 @@ use WeDevs\PM\Tools\Library\PM_Asana;
 use WP_Background_Process;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Role\Models\Role;
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM\Common\Models\Board;
 use WeDevs\PM\Common\Models\Boardable;

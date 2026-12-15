@@ -13,9 +13,8 @@ use WeDevs\PM\File\Models\File;
 use WeDevs\PM\Comment\Models\Comment;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\Activity\Models\Activity;
-use WeDevs\PM\Settings\Models\Settings;
 use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Role\Models\Role;
+use WeDevs\PM\Role\DataStore\Role_Store;
 
 class Project extends Eloquent {
 
@@ -55,8 +54,9 @@ class Project extends Eloquent {
      *  we join pm_roles table with pm_role_user 
      */
     public function assignees() {
-        $role_id = Role::where('status', 1)->get(['id'])->toArray();
-        $role_id = wp_list_pluck($role_id, 'id');
+        $role_id = array_map( function ( $role ) {
+            return $role->get_id();
+        }, ( new Role_Store() )->query( [ 'where' => [ 'status' => 1 ] ] ) );
         
         return $this->belongsToMany( 'WeDevs\PM\User\Models\User', wedevs_pm_tb_prefix() . 'pm_role_user', 'project_id', 'user_id' )
             ->whereIn( 'role_id', $role_id)
@@ -96,21 +96,19 @@ class Project extends Eloquent {
         return $this->hasMany( 'WeDevs\PM\Activity\Models\Activity', 'project_id' );
     }
 
-    public function settings() {
-        return $this->hasMany( 'WeDevs\PM\Settings\Models\Settings', 'project_id' );
-    }
-
     public function meta() {
         return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'project_id' );
     }
 
     public function managers() {
-        $role_id = Role::where('slug', 'manager')->first()->id;
+        $role    = ( new Role_Store() )->find_by_slug( 'manager' );
+        $role_id = $role ? $role->get_id() : 0;
         return $this->assignees()->where('role_id', $role_id);
     }
 
     public function co_workers() {
-        $role_id = Role::where('slug', 'co_worker')->first()->id;
+        $role    = ( new Role_Store() )->find_by_slug( 'co_worker' );
+        $role_id = $role ? $role->get_id() : 0;
         return $this->assignees()->where('role_id', $role_id);
     }
 

@@ -2,21 +2,28 @@
 
 namespace WeDevs\PM\Settings\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
+use ArrayAccess;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Settings extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    use Model_Events;
+/**
+ * A settings row (pm_settings); global rows have no project_id. The value is
+ * stored encoded (JSON, or serialized in old rows) and reads decoded.
+ * ArrayAccess because add-ons read saved rows as $setting['key'].
+ */
+class Settings extends Base_Model implements ArrayAccess {
 
-    protected $table = 'pm_settings';
+    const TABLE = 'pm_settings';
 
-    protected $fillable = [
+    const FIELDS = [
         'key',
         'value',
         'project_id',
         'created_by',
-        'updated_by'
+        'updated_by',
     ];
 
     public static $hideSettings = [
@@ -82,74 +89,118 @@ class Settings extends Eloquent {
         return $incoming;
     }
 
-    public function setValueAttribute( $value ) {
-        // Handle null and empty values
-        if ( $value === null || $value === '' ) {
-            $this->attributes['value'] = '';
-            return;
-        }
-        
-        // For arrays and objects, JSON encode them
-        if ( is_array( $value ) || is_object( $value ) ) {
-            $encoded = json_encode( $value, JSON_UNESCAPED_UNICODE );
-            if ( $encoded === false ) {
-                // Fallback: serialize if JSON encoding fails
-                $this->attributes['value'] = serialize( $value );
-            } else {
-                $this->attributes['value'] = $encoded;
-            }
-            return;
-        }
-        
-        // For scalar values (string, int, float, bool), check if it's already JSON
-        if ( is_string( $value ) && $this->isJson( $value ) ) {
-            // Already JSON encoded, store as-is
-            $this->attributes['value'] = $value;
-        } else {
-            // Simple scalar value, JSON encode it (e.g., "openai" becomes "\"openai\"")
-            $encoded = json_encode( $value, JSON_UNESCAPED_UNICODE );
-            if ( $encoded === false ) {
-                // Fallback: store as string
-                $this->attributes['value'] = (string) $value;
-            } else {
-                $this->attributes['value'] = $encoded;
-            }
-        }
+    /**
+     * @param string $key      Column.
+     * @param mixed  $fallback Value when missing.
+     *
+     * @return mixed The value column decoded.
+     */
+    public function get_prop( $key, $fallback = null ) {
+        $value = parent::get_prop( $key, $fallback );
+
+        return 'value' === $key ? self::decode_value( $value ) : $value;
     }
 
-    public function getValueAttribute( $value ) {
-        // Handle empty values
-        if ( $value === null || $value === '' ) {
+    /**
+     * A value as it is stored: arrays and scalars as JSON, JSON strings as is.
+     *
+     * @param mixed $value Value.
+     *
+     * @return string
+     */
+    public static function encode_value( $value ) {
+        if ( null === $value || '' === $value ) {
+            return '';
+        }
+
+        if ( is_array( $value ) || is_object( $value ) ) {
+            $encoded = json_encode( $value, JSON_UNESCAPED_UNICODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- false on bad UTF-8 picks the fallback, as before.
+
+            return false === $encoded ? serialize( $value ) : $encoded; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_serialize -- fallback the model always had.
+        }
+
+        if ( is_string( $value ) && self::is_json( $value ) ) {
             return $value;
         }
-        
-        // Try JSON decode first
+
+        $encoded = json_encode( $value, JSON_UNESCAPED_UNICODE ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- false on bad UTF-8 picks the fallback, as before.
+
+        return false === $encoded ? (string) $value : $encoded;
+    }
+
+    /**
+     * A stored value decoded: JSON first, then old serialized rows, else the
+     * plain string.
+     *
+     * @param mixed $value Stored value.
+     *
+     * @return mixed
+     */
+    public static function decode_value( $value ) {
+        if ( null === $value || '' === $value ) {
+            return $value;
+        }
+
         $decoded = json_decode( $value, true );
+
         if ( json_last_error() === JSON_ERROR_NONE ) {
             return $decoded;
         }
-        
-        // If JSON decode failed, try unserialize (for backward compatibility with old data)
-        $unserialized = @unserialize( $value, [ 'allowed_classes' => false ] );
-        if ( $unserialized !== false ) {
-            return $unserialized;
-        }
-        
-        // If neither works, return as string (for plain text values)
-        return $value;
+
+        $unserialized = @unserialize( $value, [ 'allowed_classes' => false ] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged, WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize -- no objects allowed.
+
+        return false !== $unserialized ? $unserialized : $value;
     }
-    
+
     /**
-     * Check if a string is valid JSON
+     * @param string $value Value.
      *
-     * @param string $string
      * @return bool
      */
-    private function isJson( $string ) {
-        if ( ! is_string( $string ) ) {
-            return false;
-        }
-        json_decode( $string );
+    private static function is_json( $value ) {
+        json_decode( $value );
+
         return json_last_error() === JSON_ERROR_NONE;
+    }
+
+    /**
+     * @param mixed $offset Column.
+     *
+     * @return bool
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetExists( $offset ) {
+        return isset( $this->data[ $offset ] );
+    }
+
+    /**
+     * @param mixed $offset Column.
+     *
+     * @return mixed
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetGet( $offset ) {
+        return $this->get_prop( $offset );
+    }
+
+    /**
+     * @param mixed $offset Column.
+     * @param mixed $value  Value.
+     *
+     * @return void
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetSet( $offset, $value ) {
+        $this->set_prop( $offset, $value );
+    }
+
+    /**
+     * @param mixed $offset Column.
+     *
+     * @return void
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetUnset( $offset ) {
+        unset( $this->data[ $offset ] );
     }
 }

@@ -4,7 +4,7 @@ use WP_Background_Process;
 use WP_Query;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Role\Models\Role;
+use WeDevs\PM\Role\DataStore\Role_Store;
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\Common\Models\Meta;
@@ -13,7 +13,7 @@ use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\File\Models\File;
 use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\Category\DataStore\Category_Store;
 use WeDevs\PM\Activity\Models\Activity;
 use WeDevs_PM_Create_Table;
@@ -1751,10 +1751,11 @@ class Upgrade_2_0 extends WP_Background_Process
         }
 
         foreach ( $newSettings as $key => $value ) {
-            $settings = Settings::firstOrCreate([
-                'key' => $key
-            ]);
-            $settings->update_model( ['key'=>$key, 'value'=> $value] );
+            $settings = ( new Settings_Store() )->first_or_create( [ 'key' => $key ] );
+
+            if ( $settings ) {
+                ( new Settings_Store() )->update( $settings->get_id(), [ 'key' => $key, 'value' => $value ] );
+            }
         }
         
     }
@@ -1922,19 +1923,17 @@ class Upgrade_2_0 extends WP_Background_Process
     function insert_client_role () {
         $user = wp_get_current_user();
         $now  = gmdate( 'Y-m-d', strtotime( current_time('mysql') ) );
-        if ( ! Role::where('slug', 'client')->exists() ) {
-            Role::insert([
-                [
-                    'title'       => 'Client',
-                    'slug'        => 'client',
-                    'description' => 'Client is a person who provid the project.',
-                    'status'      => 0,
-                    'created_by'  => $user->ID,
-                    'updated_by'  => $user->ID,
-                    'created_at'  => $now,
-                    'updated_at'  => $now,
-                ],
-            ]);
+        if ( ! ( new Role_Store() )->find_by_slug( 'client' ) ) {
+            ( new Role_Store() )->insert( [
+                'title'       => 'Client',
+                'slug'        => 'client',
+                'description' => 'Client is a person who provid the project.',
+                'status'      => 0,
+                'created_by'  => $user->ID,
+                'updated_by'  => $user->ID,
+                'created_at'  => $now,
+                'updated_at'  => $now,
+            ] );
             return  true;
         }
 

@@ -2,9 +2,7 @@
 
 use Illuminate\Database\Seeder;
 use Illuminate\Database\Eloquent\Model;
-use WeDevs\PM\Role\Models\Role;
-use \WeDevs\PM\Settings\Models\Settings;
-use Carbon\Carbon;
+use WeDevs\PM\Role\DataStore\Role_Store;
 
 class WeDevs_PM_RoleTableSeeder extends Seeder
 {
@@ -17,29 +15,29 @@ class WeDevs_PM_RoleTableSeeder extends Seeder
     {   
         $user = wp_get_current_user();
 
-        if (!Role::count()) {
-            Role::insert([
-                [
-                    'title'       => __( 'Manager', 'wedevs-project-manager' ),
-                    'slug'        => 'manager',
-                    'description' => __( 'Manager is a person who manages the project.', 'wedevs-project-manager' ),
-                    'status'      => 1,
-                    'created_by'  => $user->ID,
-                    'updated_by'  => $user->ID,
-                    'created_at'  => Carbon::now(),
-                    'updated_at'  => Carbon::now(),
-                ],
-                [
-                    'title'       => __( 'Co-Worker', 'wedevs-project-manager' ),
-                    'slug'        => 'co_worker',
-                    'description' => __( 'Co-worker is person who works under a project.', 'wedevs-project-manager' ),
-                    'status'      => 1,
-                    'created_by'  => $user->ID,
-                    'updated_by'  => $user->ID,
-                    'created_at'  => Carbon::now(),
-                    'updated_at'  => Carbon::now(),
-                ],
-            ]);
+        $store = new Role_Store();
+
+        if ( ! $store->count() ) {
+            $store->insert( [
+                'title'       => __( 'Manager', 'wedevs-project-manager' ),
+                'slug'        => 'manager',
+                'description' => __( 'Manager is a person who manages the project.', 'wedevs-project-manager' ),
+                'status'      => 1,
+                'created_by'  => $user->ID,
+                'updated_by'  => $user->ID,
+                'created_at'  => gmdate( 'Y-m-d H:i:s' ),
+                'updated_at'  => gmdate( 'Y-m-d H:i:s' ),
+            ] );
+            $store->insert( [
+                'title'       => __( 'Co-Worker', 'wedevs-project-manager' ),
+                'slug'        => 'co_worker',
+                'description' => __( 'Co-worker is person who works under a project.', 'wedevs-project-manager' ),
+                'status'      => 1,
+                'created_by'  => $user->ID,
+                'updated_by'  => $user->ID,
+                'created_at'  => gmdate( 'Y-m-d H:i:s' ),
+                'updated_at'  => gmdate( 'Y-m-d H:i:s' ),
+            ] );
         }
 
         

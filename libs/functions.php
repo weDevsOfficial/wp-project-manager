@@ -136,31 +136,24 @@ function wedevs_pm_get_wp_roles() {
 }
 
 function wedevs_pm_get_setting( $key = null, $project_id = false ) {
-    $settings     = null;
-    $all_settings = null;
+    $store = new \WeDevs\PM\Settings\DataStore\Settings_Store();
 
-    if ( $key && $project_id ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->where('project_id', $project_id)
-            ->first();
-    } else if ($key) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->first();
-    } else {
-        $hide = \WeDevs\PM\Settings\Models\Settings::$hideSettings;
-        $all_settings = \WeDevs\PM\Settings\Models\Settings::whereNotIn( 'key', $hide )->get();
+    if ( $key ) {
+        $settings = $project_id ? $store->lookup( $project_id, $key ) : $store->find_by_key( $key );
+
+        return $settings ? $settings->value : null;
     }
 
-    if ( $settings ) {
-        return $settings->value;
+    // Every row, project rows included, later rows winning a key; hidden keys left out.
+    $all = [];
+
+    foreach ( $store->query() as $setting ) {
+        if ( ! in_array( $setting->key, \WeDevs\PM\Settings\Models\Settings::$hideSettings, true ) ) {
+            $all[ $setting->key ] = $setting->value;
+        }
     }
 
-    if ( $all_settings ) {
-        $settings =  $all_settings->toArray();
-        return wp_list_pluck( $settings, 'value', 'key' );
-    }
-
-    return null;
+    return $all;
 }
 
 /**
@@ -186,40 +179,31 @@ function wedevs_pm_localized_settings() {
 }
 
 function wedevs_pm_get_settings( $key = null, $project_id = false ) {
-    $settings = null;
+    $where = [];
 
-    if ( $key && $project_id ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->where('project_id', $project_id)
-            ->get()
-            ->toArray();
-    } else if ( $key ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->get()
-            ->toArray();
-
-    } else if ( $project_id ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'project_id', $project_id )
-            ->get()
-            ->toArray();
+    if ( $key ) {
+        $where['key'] = $key;
     }
 
-    return $settings;
+    if ( $project_id ) {
+        $where['project_id'] = $project_id;
+    }
+
+    if ( ! $where ) {
+        return null;
+    }
+
+    return array_map( function ( $setting ) {
+        return array_merge( $setting->to_array(), [ 'value' => $setting->value ] );
+    }, ( new \WeDevs\PM\Settings\DataStore\Settings_Store() )->query( [ 'where' => $where ] ) );
 }
 
 function wedevs_pm_delete_settings( $key, $project_id = false ) {
-
-    if ( $project_id ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->where('project_id', $project_id)
-            ->first();
-    } else {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->first();
-    }
+    $store    = new \WeDevs\PM\Settings\DataStore\Settings_Store();
+    $settings = $project_id ? $store->lookup( $project_id, $key ) : $store->find_by_key( $key );
 
     if ( $settings ) {
-        $settings->delete();
+        $store->delete( $settings->get_id() );
 
         wp_send_json_success();
     }
@@ -228,14 +212,9 @@ function wedevs_pm_delete_settings( $key, $project_id = false ) {
 }
 
 function wedevs_pm_set_settings( $key, $value, $project_id = false ){
+    $where = $project_id == false ? [ 'key' => $key ] : [ 'key' => $key, 'project_id' => $project_id ];
 
-    if ( $project_id == false ){
-        $settings = \WeDevs\PM\Settings\Models\Settings::updateOrCreate(['key' => $key], ['value' => $value ]);
-    }else {
-        $settings = \WeDevs\PM\Settings\Models\Settings::updateOrCreate(['key' => $key, 'project_id' => $project_id ], ['value' => $value ]);
-    }
-
-    return $settings;
+    return ( new \WeDevs\PM\Settings\DataStore\Settings_Store() )->update_or_create( $where, [ 'value' => $value ] );
 }
 
 function wedevs_pm_add_meta( $id, $project_id, $type, $key, $value ) {
@@ -338,9 +317,7 @@ function wedevs_pm_pr() {
 }
 
 function wedevs_pm_pro_get_project_capabilities( $project_id ) {
-    $caps = WeDevs\PM\Settings\Models\Settings::where('key', 'capabilities')
-        ->where('project_id', $project_id)
-        ->first();
+    $caps = $project_id ? ( new WeDevs\PM\Settings\DataStore\Settings_Store() )->lookup( $project_id, 'capabilities' ) : null;
 
     if ( ! $caps ) {
         return [
@@ -398,15 +375,15 @@ function wedevs_pm_get_role( $project_id, $user_id = false ) {
     $project_id = (int) $project_id;
     $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $role = WeDevs\PM\User\Models\User_Role::with('role')
-        ->where( 'project_id', $project_id )
+    $role = WeDevs\PM\User\Models\User_Role::where( 'project_id', $project_id )
         ->where( 'user_id', $user_id )
         ->first();
+    $role = $role ? ( new WeDevs\PM\Role\DataStore\Role_Store() )->read( $role->role_id ) : null;
 
     // The role row can point at a role that no longer exists (e.g. Pro's client
     // role after Pro was removed): treat that as no role instead of a PHP warning.
-    if ( $role && $role->role ) {
-        return $role->role->slug;
+    if ( $role ) {
+        return $role->slug;
     }
 
     return false;
