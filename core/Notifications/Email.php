@@ -120,6 +120,18 @@ class Email {
         $project_id = isset( $request['project_id'] ) ? intval( $request['project_id'] ) : 0;
         $entity_id  = isset( $request['commentable_id'] ) ? intval( $request['commentable_id'] ) : 0;
 
+        // A reply is judged by the item its thread is on; a broken thread mails nobody.
+        if ( 'comment' === $type ) {
+            $thread = $entity_id ? ( new \WeDevs\PM\Comment\DataStore\Comment_Store() )->parent_comment( $entity_id ) : null;
+
+            if ( ! $thread || 'comment' === $thread->commentable_type ) {
+                return false;
+            }
+
+            $type      = $thread->commentable_type;
+            $entity_id = intval( $thread->commentable_id );
+        }
+
         // Recipients must be able to open the project; otherwise any user id in
         // the request was mailed the project, the item title and the comment.
         if ( $project_id && ! wedevs_pm_user_can( 'view_project', $project_id, $user_id ) ) {
