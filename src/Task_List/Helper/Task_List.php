@@ -844,7 +844,7 @@ class Task_List {
 		}
 
 		// $this->where .= " AND {$this->tb_list}.title LIKE '%$title%'";
-		$this->where .= $wpdb->prepare( " AND {$this->tb_list}.title LIKE %s", '%'.$title.'%' );
+		$this->where .= $wpdb->prepare( " AND {$this->tb_list}.title LIKE %s", '%' . $wpdb->esc_like( $title ) . '%' );
 
 		return $this;
 	}

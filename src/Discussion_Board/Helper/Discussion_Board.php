@@ -597,7 +597,7 @@ class Discussion_Board {
 		}
 
 		// $this->where .= " AND {$this->tb_discussion_board}.title LIKE '%$title%'";
-		$this->where .= $wpdb->prepare( " AND {$this->tb_discussion_board}.title LIKE %s", '%'.$title.'%' );
+		$this->where .= $wpdb->prepare( " AND {$this->tb_discussion_board}.title LIKE %s", '%' . $wpdb->esc_like( $title ) . '%' );
 
 		return $this;
 	}

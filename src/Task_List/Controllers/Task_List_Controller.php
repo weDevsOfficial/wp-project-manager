@@ -103,7 +103,7 @@ class Task_List_Controller extends RestController {
         $extra = ' AND b.status IN (' . implode( ',', array_map( 'intval', (array) $status ) ?: [ -1 ] ) . ')';
 
         if ( ! empty( $title ) ) {
-            $extra .= $wpdb->prepare( ' AND b.title LIKE %s', '%' . $title . '%' );
+            $extra .= $wpdb->prepare( ' AND b.title LIKE %s', '%' . $wpdb->esc_like( $title ) . '%' );
         }
 
         // Private lists stay out unless the user made them (they were filtered by pm-pro).
@@ -833,7 +833,7 @@ class Task_List_Controller extends RestController {
         );
 
         if ( ! empty( $title ) ) {
-            $extra .= $wpdb->prepare( ' AND title LIKE %s', '%' . $title . '%' );
+            $extra .= $wpdb->prepare( ' AND title LIKE %s', '%' . $wpdb->esc_like( $title ) . '%' );
 
             if ( ! empty( $is_archive ) ) {
                 $where['status'] = $is_archive == 'yes' ? 0 : 1;

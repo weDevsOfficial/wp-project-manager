@@ -93,7 +93,7 @@ class Task_Controller extends RestController {
         if ( $search ) {
             global $wpdb;
 
-            $extra .= $wpdb->prepare( ' AND title LIKE %s', '%' . $search . '%' );
+            $extra .= $wpdb->prepare( ' AND title LIKE %s', '%' . $wpdb->esc_like( $search ) . '%' );
             $tasks  = $store->paginate( $where, 0, 1, '`created_at` DESC', $extra );
 
             return [ 'data' => self::prepare_tasks( $tasks['items'] ) ];
@@ -1107,6 +1107,11 @@ class Task_Controller extends RestController {
         }
 
         if ( isset( $receive ) && $receive == 1 ) {
+            // Moving a task to another list changes the task: its editor or a project manager only, as the kanban move.
+            if ( ! current_user_can( 'pm_edit_task', $task_id, $project_id ) ) {
+                wp_send_json_error( [ 'message' => __( 'You have no permission.', 'wedevs-project-manager' ) ], 403 );
+            }
+
             $task = wedevs_pm_get_task( $task_id );
             $sender_list_id = $task ? $task['data']['task_list']['data']['id'] : false;
             $boardables = new Boardable_Store();
@@ -1194,7 +1199,7 @@ class Task_Controller extends RestController {
         $task_sql = $wpdb->prepare( ' AND t.project_id = %d', $project_id );
 
         if ( ! empty( $title ) ) {
-            $task_sql .= $wpdb->prepare( ' AND t.title LIKE %s', "%{$title}%" );
+            $task_sql .= $wpdb->prepare( ' AND t.title LIKE %s', '%' . $wpdb->esc_like( $title ) . '%' );
         }
 
         if ( ! empty(  $status ) ) {

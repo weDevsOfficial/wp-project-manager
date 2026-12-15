@@ -192,7 +192,7 @@ class Project_Store extends Base_Store {
         }
 
         if ( '' !== $args['title'] ) {
-            $where .= $wpdb->prepare( " AND {$projects}.title LIKE %s", '%' . $args['title'] . '%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+            $where .= $wpdb->prepare( " AND {$projects}.title LIKE %s", '%' . $wpdb->esc_like( $args['title'] ) . '%' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
         }
 
         // The user's favourite_project row, to put favourites first.

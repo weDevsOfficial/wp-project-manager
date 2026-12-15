@@ -402,14 +402,16 @@ class Task_Store extends Base_Store {
      * the current user may not see stay out, unless they made the task or are
      * assigned to it, as the task queries hide them.
      *
+     * @param string $alias Tasks table name or alias in the query, from code.
+     *
      * @return string
      */
-    public static function visible_sql() {
+    public static function visible_sql( $alias = 't' ) {
         global $wpdb;
 
         $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
         $user_id   = get_current_user_id();
 
-        return Privacy::where_visible( 'task', 't.id', $wpdb->prepare( "t.created_by = %d OR t.id IN ( SELECT task_id FROM {$assignees} WHERE assigned_to = %d )", $user_id, $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+        return Privacy::where_visible( 'task', "{$alias}.id", $wpdb->prepare( "{$alias}.created_by = %d OR {$alias}.id IN ( SELECT task_id FROM {$assignees} WHERE assigned_to = %d )", $user_id, $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, alias from code.
     }
 }

@@ -63,7 +63,7 @@ class Discussion_Board_Controller extends RestController {
         $page = $page ? $page : 1;
 
         $title = sanitize_text_field( (string) $request->get_param( 'title' ) );
-        $extra = '' !== $title ? $wpdb->prepare( ' AND `title` LIKE %s', '%' . $title . '%' ) : '';
+        $extra = '' !== $title ? $wpdb->prepare( ' AND `title` LIKE %s', '%' . $wpdb->esc_like( $title ) . '%' ) : '';
 
         // Private discussions stay with their creator and those allowed to
         // see them; a search can never widen that.

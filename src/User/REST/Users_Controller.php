@@ -205,6 +205,8 @@ class Users_Controller extends RestController {
      * @return array
      */
     public function search_items( $request ) {
+        global $wpdb;
+
         $query = trim( (string) $request->get_param( 'query' ) );
 
         // Min query length: avoid bulk-dumping the user table via short LIKE patterns.
@@ -213,8 +215,8 @@ class Users_Controller extends RestController {
         }
 
         // Cap result count to limit email/PII harvesting per request.
-        $limit = min( (int) $request->get_param( 'limit' ) ?: 20, 50 );
-        $like  = '%' . $query . '%';
+        $limit = max( 1, min( (int) $request->get_param( 'limit' ) ?: 20, 50 ) );
+        $like  = '%' . $wpdb->esc_like( $query ) . '%';
 
         $by_email = current_user_can( 'list_users' ) || wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug() );
 

@@ -895,7 +895,7 @@ class Task {
 				FROM {$tb_tasks}
 				where parent_id IN ({$task_placeholders})",
 				$task_ids_safe
-			)
+			) . \WeDevs\PM\Task\DataStore\Task_Store::visible_sql( $tb_tasks ) // Private sub-tasks the user may not see stay out, as tasks do.
 		);
 		$subtasks = [];
 
@@ -1851,7 +1851,7 @@ class Task {
 
 		global $wpdb;
 
-		$this->where .= $wpdb->prepare( " AND {$this->tb_tasks}.title LIKE %s", '%' . $title . '%'  );
+		$this->where .= $wpdb->prepare( " AND {$this->tb_tasks}.title LIKE %s", '%' . $wpdb->esc_like( $title ) . '%'  );
 
 		return $this;
 	}
