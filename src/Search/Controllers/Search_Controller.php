@@ -191,10 +191,8 @@ class Search_Controller extends RestController {
 	 */
 	function search_in_tasks (  $string, $project_id = false ) {
 
+		// Privacy is filtered in the query (tasks_privacy / remove_private_task).
 		$tasks = Task::with( [
-			'metas' =>  function( $q ) {
-				$q->where('meta_key', 'privacy')->where('meta_value', 1);
-			},
 			'task_lists' => function( $q ) {
 				$q->select( wedevs_pm_tb_prefix() . 'pm_boards.id' );
 			}
@@ -324,28 +322,7 @@ class Search_Controller extends RestController {
     		}
 
     		if ( $type == 'board' ) {
-    			if (
-    				isset( $item->metas[0] )
-    				&&  $item->type == 'milestone'
-    				&& !wedevs_pm_user_can( 'view_private_milestone', $item->project_id )
-    			) {
-    				continue ;
-    			}
-    			if (
-    				isset( $item->metas[0] )
-    				&&  $item->type == 'discussion_board'
-    				&& !wedevs_pm_user_can( 'view_private_message', $item->project_id )
-    			) {
-    				continue ;
-    			}
-
-    			if (
-    				isset( $item->metas[0] )
-    				&&  $item->type == 'task_list'
-    				&& !wedevs_pm_user_can( 'view_private_list', $item->project_id )
-    			) {
-    				continue ;
-    			}
+    			// Private boards are already left out by board_privacy().
     			$result['type'] = $item->type;
     		}
 
