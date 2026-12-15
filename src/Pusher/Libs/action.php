@@ -349,36 +349,40 @@ function wedevs_pm_pusher_after_update_comment( $comment, $params ) {
         return;
     }
 
-    $type = $comment['data']['commentable_type'];
-    $creator = $comment['data']['creator']['data']['display_name'];
+    $type           = $comment['data']['commentable_type'] ?? '';
+    $creator        = $comment['data']['creator']['data']['display_name'] ?? '';
+    $commentable_id = (int) ( $comment['data']['commentable_id'] ?? ( $commentable_id ?? 0 ) );
+    $title          = '';
+    $url            = '';
+    $on             = '';
 
     switch ( $type ) {
         case 'task_list':
 
-            $task_list = Task_List::get_results([ 'id' =>  $params['commentable_id']]);
-            $title     = $task_list['data']['title'];
-            $url       = wedevs_pm_pusher_task_list_url( $params['project_id'], $params['commentable_id'] );
+            $task_list = Task_List::get_results([ 'id' =>  $commentable_id]);
+            $title     = $task_list['data']['title'] ?? '';
+            $url       = wedevs_pm_pusher_task_list_url( $params['project_id'], $commentable_id );
             $on        = __( 'task list', 'wedevs-project-manager' );
             break;
 
         case 'task':
 
-            $task  = Task::get_results([ 'id' =>  $params['commentable_id']]);
-            $title = $task['data']['title'];
-            $url   = wedevs_pm_pusher_task_url( $params['project_id'], false, $params['commentable_id'] );
+            $task  = Task::get_results([ 'id' =>  $commentable_id]);
+            $title = $task['data']['title'] ?? '';
+            $url   = wedevs_pm_pusher_task_url( $params['project_id'], false, $commentable_id );
             $on    = __( 'task', 'wedevs-project-manager' );
             break;
 
         case 'file':
-            $url   = wedevs_pm_pusher_file_url( $params['project_id'], $params['commentable_id'] );
+            $url   = wedevs_pm_pusher_file_url( $params['project_id'], $commentable_id );
             $title = $on = __( 'file', 'wedevs-project-manager' );
             break;
 
         case 'discussion_board':
 
-            $discuss = ( new Discussion_Board_Store() )->read( $params['commentable_id'] );
+            $discuss = ( new Discussion_Board_Store() )->read( $commentable_id );
             $title   = $discuss ? $discuss->title : '';
-            $url     = wedevs_pm_pusher_message_url( $params['project_id'], $params['commentable_id'] );
+            $url     = wedevs_pm_pusher_message_url( $params['project_id'], $commentable_id );
             $on      = __( 'discussion board', 'wedevs-project-manager' );
             break;
     }
