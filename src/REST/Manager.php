@@ -67,7 +67,7 @@ class Manager {
     }
 
     /**
-     * Hand the current pm/v2 request to Transformer_Manager, which reads
+     * Hand the current plugin request (pm/v2, pm-pro/v2) to Transformer_Manager, which reads
      * ?with= includes from WP_Router::$request.
      *
      * @param mixed            $response Response so far (passed through).
@@ -77,8 +77,13 @@ class Manager {
      * @return mixed
      */
     public static function share_request( $response, $handler, $request ) {
-        if ( 0 === strpos( ltrim( $request->get_route(), '/' ), wedevs_pm_api_namespace() . '/' ) ) {
-            \WeDevs\PM\Core\Router\WP_Router::$request = $request;
+        $route = ltrim( $request->get_route(), '/' );
+
+        foreach ( (array) apply_filters( 'wedevs_pm_rest_namespaces', [ wedevs_pm_api_namespace() ] ) as $namespace ) {
+            if ( 0 === strpos( $route, $namespace . '/' ) ) {
+                \WeDevs\PM\Core\Router\WP_Router::$request = $request;
+                break;
+            }
         }
 
         return $response;
