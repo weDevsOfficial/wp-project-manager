@@ -124,11 +124,15 @@ class Task_List_Controller extends RestController {
         $milestones        = $this->get_milestone_by_list_ids( $list_ids );
         $lists_tasks_count = $this->get_lists_tasks_count( $list_ids, $project_id );
 
-        $lists = $this->collection_response( array_map( function ( Task_List $list ) use ( $milestones, $lists_tasks_count ) {
-            $id = $list->get_id();
+        $lists = $this->collection_response( Prefetch::run( function () use ( $task_lists, $list_ids, $milestones, $lists_tasks_count ) {
+            do_action( 'wedevs_pm_prefetch_lists', $list_ids );
 
-            return self::prepare_list_row( $list, [ 'data' => empty( $milestones[ $id ] ) ? [] : $milestones[ $id ] ], empty( $lists_tasks_count[ $id ] ) ? [] : $lists_tasks_count[ $id ] );
-        }, $task_lists['items'] ), $task_lists['total'], $per_page, $page );
+            return array_map( function ( Task_List $list ) use ( $milestones, $lists_tasks_count ) {
+                $id = $list->get_id();
+
+                return self::prepare_list_row( $list, [ 'data' => empty( $milestones[ $id ] ) ? [] : $milestones[ $id ] ], empty( $lists_tasks_count[ $id ] ) ? [] : $lists_tasks_count[ $id ] );
+            }, $task_lists['items'] );
+        } ), $task_lists['total'], $per_page, $page );
 
         if ( in_array( 'incomplete_tasks', $with ) ) {
             $incomplete_task_ids = ( new Task_Controller )->get_incomplete_task_ids( $list_ids, $project_id );
@@ -471,6 +475,14 @@ class Task_List_Controller extends RestController {
         foreach ( [ 'list.counts', 'list.meta', 'list.comments', 'list.files', 'list.users', 'list.milestone' ] as $group ) {
             Prefetch::want( $group, $list_ids );
         }
+
+        /**
+         * Lets add-ons queue the page's list ids for their own Prefetch
+         * groups read in wedevs_pm_task_list_transform.
+         *
+         * @param int[] $list_ids List ids.
+         */
+        do_action( 'wedevs_pm_prefetch_lists', $list_ids );
     }
 
     /**

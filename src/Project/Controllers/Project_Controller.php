@@ -337,6 +337,14 @@ class Project_Controller extends RestController {
 				Prefetch::want( $group, $ids );
 			}
 
+			/**
+			 * Lets add-ons queue the page's project ids for their own Prefetch
+			 * groups read in wedevs_pm_project_transformer.
+			 *
+			 * @param int[] $ids Project ids.
+			 */
+			do_action( 'wedevs_pm_prefetch_projects', $ids );
+
 			foreach ( $projects as $project ) {
 				array_push( $users, $project->created_by, $project->updated_by );
 				$members[ $project->get_id() ] = self::member_ids( $project->get_id() );

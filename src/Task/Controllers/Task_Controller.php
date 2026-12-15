@@ -353,6 +353,14 @@ class Task_Controller extends RestController {
 
         Prefetch::want( 'task.order', array_diff( $ids, array_keys( $orders ) ) );
 
+        /**
+         * Lets add-ons queue the page's task ids for their own Prefetch groups
+         * read in wedevs_pm_task_transform.
+         *
+         * @param int[] $ids Task ids.
+         */
+        do_action( 'wedevs_pm_prefetch_tasks', $ids );
+
         $list_ids = array_filter( array_map( [ __CLASS__, 'list_id_of' ], $ids ) );
 
         Prefetch::want( 'list.row', $list_ids );
@@ -1566,13 +1574,33 @@ class Task_Controller extends RestController {
         }
 
         $task_collection = ( new Task_Store() )->with_comment_count( (array) $task_ids );
-        $assignee_rows   = self::assignees_of( array_map( function ( Task $task ) {
+        $ids             = array_map( function ( Task $task ) {
             return $task->get_id();
-        }, $task_collection ) );
+        }, $task_collection );
+        $assignee_rows   = self::assignees_of( $ids );
 
-        $tasks = [ 'data' => array_map( function ( Task $task ) use ( $assignee_rows, $args ) {
-            return self::prepare_list_task( $task, $assignee_rows[ $task->get_id() ] ?? [], $args['list_task_transormer_filter'] );
-        }, $task_collection ) ];
+        // Lists, types and add-on data of the tasks are read for all of them at once.
+        $tasks = [ 'data' => Prefetch::run( function () use ( $task_collection, $ids, $assignee_rows, $args ) {
+            $users = [];
+
+            Prefetch::want( 'task.list', $ids );
+            Prefetch::want( 'task.type', $ids );
+            do_action( 'wedevs_pm_prefetch_tasks', $ids );
+
+            foreach ( $task_collection as $task ) {
+                $users[] = (int) $task->created_by;
+
+                foreach ( $assignee_rows[ $task->get_id() ] ?? [] as $assign ) {
+                    $users[] = (int) $assign->assigned_to;
+                }
+            }
+
+            cache_users( array_values( array_unique( array_filter( $users ) ) ) );
+
+            return array_map( function ( Task $task ) use ( $assignee_rows, $args ) {
+                return self::prepare_list_task( $task, $assignee_rows[ $task->get_id() ] ?? [], $args['list_task_transormer_filter'] );
+            }, $task_collection );
+        } ) ];
 
         $tasks = apply_filters( 'wedevs_pm_after_transformer_list_tasks', $tasks, $task_ids );
 
@@ -1622,7 +1650,7 @@ class Task_Controller extends RestController {
             'created_at'   => wedevs_pm_format_date( $task->created_at ),
             'completed_at' => wedevs_pm_format_date( $task->completed_at ),
             'updated_at'   => wedevs_pm_format_date( $task->updated_at ),
-            'task_list_id' => $task->task_list,
+            'task_list_id' => self::list_id_of( $task->get_id() ),
             'meta'         => [
                 'can_complete_task' => wedevs_pm_has_manage_capability( $user_id )
                     || wedevs_pm_is_manager( $task->project_id, $user_id )
