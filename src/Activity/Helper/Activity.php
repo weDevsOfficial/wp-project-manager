@@ -173,7 +173,7 @@ class Activity {
                 break;
         }
 
-        return $parsed_meta;
+        return \WeDevs\PM\Activity\Controllers\Activity_Controller::viewer_file_url( $parsed_meta );
     }
 
     private function parse_meta_for_task( $activity ) {

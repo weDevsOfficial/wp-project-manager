@@ -165,7 +165,22 @@ class Activity_Controller extends RestController {
                 break;
         }
 
-        return self::decode_meta_strings( $parsed_meta );
+        return self::decode_meta_strings( self::viewer_file_url( $parsed_meta ) );
+    }
+
+    /**
+     * A stored gated download link carries the viewer's own REST nonce, never the actor's.
+     */
+    public static function viewer_file_url( $meta ) {
+        if ( ! is_array( $meta ) || empty( $meta['file_url'] ) || ! is_string( $meta['file_url'] ) || false === strpos( $meta['file_url'], 'pm/v2/projects/' ) ) {
+            return $meta;
+        }
+
+        $url = remove_query_arg( '_wpnonce', $meta['file_url'] );
+
+        $meta['file_url'] = is_user_logged_in() ? add_query_arg( '_wpnonce', wp_create_nonce( 'wp_rest' ), $url ) : $url;
+
+        return $meta;
     }
 
     private static function parse_meta_for_task( Activity $activity ) {

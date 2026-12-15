@@ -260,7 +260,8 @@ class Comment_Observer extends Model_Observer {
         $meta = [
             'comment_id'    => $comment->id,
             'parent'        => $file->parent,
-            'file_url'      => $physical_file['url'],
+            // No nonce in stored meta: each viewer gets their own at response time.
+            'file_url'      => remove_query_arg( '_wpnonce', $physical_file['url'] ),
             'file_title'    => $physical_file['name'] . '.' . $physical_file['file_extension'],
             'attachment_id' => $file->attachment_id,
         ];
