@@ -9,6 +9,7 @@ use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Common\Privacy;
 use Carbon\Carbon;
 use WeDevs\PM\REST\RestController;
 
@@ -91,7 +92,8 @@ class Drive_Controller extends RestController {
 
     /**
      * Resolve the real project that owns a polymorphic attachable target.
-     * Returns 0 when the target does not exist or the type is not verifiable.
+     * Returns 0 when the target does not exist, is a private item the user may
+     * not see, or the type is not verifiable.
      */
     private function attachable_project_id( $type, $id ) {
         $id = (int) $id;
@@ -103,19 +105,19 @@ class Drive_Controller extends RestController {
         switch ( $type ) {
             case 'task':
                 $model = ( new Task_Store() )->read( $id );
-                return $model ? (int) $model->project_id : 0;
+                return $model && ! Privacy::hides( 'task', $model ) ? (int) $model->project_id : 0;
 
             case 'comment':
                 $model = ( new Comment_Store() )->read( $id );
-                return $model ? (int) $model->project_id : 0;
+                return $model && ! in_array( $id, Privacy::hidden_comments(), true ) ? (int) $model->project_id : 0;
 
             case 'discussion':
                 $model = ( new Discussion_Board_Store() )->read( $id );
-                return $model ? (int) $model->project_id : 0;
+                return $model && ! Privacy::hides( 'discussion_board', $model ) ? (int) $model->project_id : 0;
 
             case 'file':
                 $model = ( new File_Store() )->read( $id );
-                return $model ? (int) $model->project_id : 0;
+                return $model && ! Privacy::hides( 'file', $model ) ? (int) $model->project_id : 0;
 
             case 'project':
                 return $id;
