@@ -211,6 +211,17 @@ class User_Response {
     }
 
     /**
+     * Whether the current viewer manages a project the user belongs to.
+     *
+     * @param int $user_id User id.
+     *
+     * @return bool
+     */
+    public static function manages_member( $user_id ) {
+        return isset( self::managed_members()[ (int) $user_id ] );
+    }
+
+    /**
      * Members of the projects the current viewer manages, read once per request.
      *
      * @return array User id => true.
