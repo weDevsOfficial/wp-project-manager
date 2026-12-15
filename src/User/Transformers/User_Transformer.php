@@ -17,6 +17,7 @@ use WeDevs\PM\Activity\Controllers\Activity_Controller;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\REST\RestController;
+use WeDevs\PM\Common\Privacy;
 use Carbon\Carbon;
 use WeDevs\PM\User\Helper\Avatar;
 use WeDevs\PM\Core\Router\WP_Router;
@@ -236,9 +237,9 @@ class User_Transformer extends TransformerAbstract {
 
     public function includeTasks( User $item ) {
         $project_ids = User_Role::where( 'user_id', $item->ID)->get(['project_id'])->toArray();
-        $project_ids = wp_list_pluck( $project_ids, 'project_id' );
+        $project_ids = self::visible_project_ids( wp_list_pluck( $project_ids, 'project_id' ) );
 
-        $tasks = self::assigned_tasks( $item->ID, self::in_projects_sql( $project_ids ) . ' AND t.parent_id = 0' . ( wedevs_pm_has_manage_capability() ? '' : self::not_private_sql() ) );
+        $tasks = self::assigned_tasks( $item->ID, self::in_projects_sql( $project_ids ) . ' AND t.parent_id = 0' . ( wedevs_pm_has_manage_capability() ? '' : self::not_private_sql() ) . self::visible_tasks_sql() );
 
         // Read through the assignee link, which has no order: every task read order 0.
         $orders = array_fill_keys( array_map( function ( $task ) {
@@ -309,15 +310,54 @@ class User_Transformer extends TransformerAbstract {
     }
 
     public function includeProjects( User $item ) {
-        $projects = $item->projects;
+        $visible  = self::visible_project_ids( $item->projects->pluck( 'id' )->all() );
+        $projects = $item->projects->filter( function ( $project ) use ( $visible ) {
+            return in_array( (int) $project->id, $visible, true );
+        } )->values();
 
         return $this->collection( $projects, new Project_Transformer );
+    }
+
+    /**
+     * The projects among $project_ids the current user may see: all of them
+     * for PM managers, else the ones the current user is a member of too, as
+     * the project list endpoints scope them.
+     *
+     * @param array $project_ids Project ids.
+     *
+     * @return int[]
+     */
+    private static function visible_project_ids( array $project_ids ) {
+        $project_ids = array_map( 'intval', $project_ids );
+
+        if ( wedevs_pm_has_manage_capability() ) {
+            return $project_ids;
+        }
+
+        $mine = array_map( 'intval', wp_list_pluck( ( new Role_Store() )->for_user( get_current_user_id() ), 'pivot_project_id' ) );
+
+        return array_values( array_intersect( $project_ids, $mine ) );
+    }
+
+    /**
+     * Private tasks (and tasks of private lists) the current user may not see,
+     * unless they created the task or are assigned to it, as the task queries hide them.
+     *
+     * @return string
+     */
+    private static function visible_tasks_sql() {
+        global $wpdb;
+
+        $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+        $user_id   = get_current_user_id();
+
+        return Privacy::where_visible( 'task', 't.id', $wpdb->prepare( "t.created_by = %d OR t.id IN ( SELECT task_id FROM {$assignees} WHERE assigned_to = %d )", $user_id, $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
     }
 
     public function includeActivities( User $item ) {
 
         $project_ids = User_Role::where( 'user_id', $item->ID )->get(['project_id'])->toArray();
-        $project_ids = wp_list_pluck( $project_ids, 'project_id' );
+        $project_ids = self::visible_project_ids( wp_list_pluck( $project_ids, 'project_id' ) );
 
         $request  = WP_Router::$request;
         $page     = $request ? ( $request->get_param( 'mytask_activities_page' ) ?? 1 ) : 1;
@@ -326,7 +366,8 @@ class User_Transformer extends TransformerAbstract {
         $page       = is_scalar( $page ) ? max( 1, (int) $page ) : 1;
         $per_page   = is_scalar( $per_page ) && (int) $per_page > 0 ? (int) $per_page : 15;
         $scope      = $this->getCurrentScope()->getIdentifier( 'activities' ) . '.';
-        $activities = ( new Activity_Store() )->paginate( [ 'actor_id' => $item->ID, 'project_id' => $project_ids ], $per_page, $page, 'created_at DESC' );
+        // Activities about private items stay out, as in the activities endpoint.
+        $activities = ( new Activity_Store() )->paginate( [ 'actor_id' => $item->ID, 'project_id' => $project_ids ], $per_page, $page, 'created_at DESC', Privacy::where_activity_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_activities' ) ) );
 
         return $this->primitive( [
             'data' => Activity_Controller::prepare_activities( $activities['items'], $scope ),

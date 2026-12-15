@@ -6,6 +6,7 @@ use WeDevs\PM\Project\Transformers\Project_Transformer as PTransformer;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Controllers\Task_Controller;
 use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Common\Privacy;
 
 class Project_Transformer extends PTransformer
 {
@@ -15,8 +16,8 @@ class Project_Transformer extends PTransformer
     ];
 
     public function includeTasks( Project $item ) {
-        // The tasks MyTask_Controller picked for this project, else all of them.
-        $tasks = $item->relationLoaded( 'tasks' ) ? $item->getRelation( 'tasks' ) : ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $item->id ] ] );
+        // The tasks MyTask_Controller picked for this project, else the ones the user may see.
+        $tasks = $item->relationLoaded( 'tasks' ) ? $item->getRelation( 'tasks' ) : ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Privacy::where_visible( 'task', 'id' ) ] );
 
         // Only the assignees include by default here; the filter still runs on it.
         $defaults = function () {

@@ -102,15 +102,20 @@ class Project_Transformer extends TransformerAbstract {
     }
 
     public function includeTaskLists ( Project $item ) {
+        global $wpdb;
+
         $scope = $this->getCurrentScope()->getIdentifier( 'task_lists' ) . '.';
+        // Private lists stay out unless the user made them, as in the lists endpoint.
+        $extra = Privacy::where_visible( 'task_list', 'id', $wpdb->prepare( 'created_by = %d', get_current_user_id() ) );
 
         return $this->primitive( [ 'data' => array_map( function ( $list ) use ( $scope ) {
             return Task_List_Controller::prepare_list( $list, $scope );
-        }, ( new Task_List_Store() )->query( [ 'where' => [ 'project_id' => $item->id ] ] ) ) ] );
+        }, ( new Task_List_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => $extra ] ) ) ] );
     }
 
     public function includeTasks ( Project $item ) {
-        $tasks = ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $item->id ] ] );
+        // Private tasks and tasks of private lists stay out, as in the tasks endpoint.
+        $tasks = ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Privacy::where_visible( 'task', 'id' ) ] );
 
         return $this->primitive( [ 'data' => Task_Controller::prepare_tasks( $tasks, $this->getCurrentScope()->getIdentifier( 'tasks' ) . '.' ) ] );
     }
