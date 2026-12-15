@@ -192,14 +192,17 @@ class Milestone_Store extends Base_Store {
         $tasks         = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
         $boardables    = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
         $counts        = [];
-        $by_board      = function ( $board_ids, $board_type ) use ( $wpdb, $tasks, $boardables ) {
+        // Counts match what the viewer can list: private tasks they may not see are left out.
+        $hidden        = \WeDevs\PM\Common\Privacy::hidden_ids( 'task' );
+        $not_hidden    = $hidden ? ' AND t.id NOT IN (' . implode( ',', array_map( 'absint', $hidden ) ) . ')' : '';
+        $by_board      = function ( $board_ids, $board_type ) use ( $wpdb, $tasks, $boardables, $not_hidden ) {
             $found = [];
 
             if ( ! $board_ids ) {
                 return $found;
             }
 
-            $rows = $wpdb->get_results( $wpdb->prepare( "SELECT b.board_id, COUNT(*) AS total, SUM( CASE WHEN t.status = 1 THEN 1 ELSE 0 END ) AS completed FROM {$boardables} b INNER JOIN {$tasks} t ON t.id = b.boardable_id WHERE b.board_id IN (" . implode( ',', array_map( 'absint', $board_ids ) ) . ") AND b.board_type = %s AND b.boardable_type = 'task' AND t.parent_id = 0 GROUP BY b.board_id", $board_type ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
+            $rows = $wpdb->get_results( $wpdb->prepare( "SELECT b.board_id, COUNT(*) AS total, SUM( CASE WHEN t.status = 1 THEN 1 ELSE 0 END ) AS completed FROM {$boardables} b INNER JOIN {$tasks} t ON t.id = b.boardable_id WHERE b.board_id IN (" . implode( ',', array_map( 'absint', $board_ids ) ) . ") AND b.board_type = %s AND b.boardable_type = 'task' AND t.parent_id = 0{$not_hidden} GROUP BY b.board_id", $board_type ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
 
             foreach ( (array) $rows as $row ) {
                 $found[ (int) $row->board_id ] = [ (int) $row->total, (int) $row->completed ];
