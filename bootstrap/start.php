@@ -23,6 +23,7 @@ wedevs_pm_register_routes();
 
 // Project Manager meta capabilities (pm_view_project, pm_edit_task, ...).
 \WeDevs\PM\Core\Caps::register();
+\WeDevs\PM\REST\Manager::register();
 wedevs_pm_clean_svg();
 add_action( 'init', [ 'WeDevs\PM\Core\File_System\File_System', 'make_uploads_private' ] );
 

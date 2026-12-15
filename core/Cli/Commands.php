@@ -8,7 +8,6 @@ use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Project\Controllers\Project_Controller;
-use WeDevs\PM\Category\Controllers\Category_Controller as Category;
 use WeDevs\PM\Task_List\Controllers\Task_List_Controller;
 use WeDevs\PM\Task\Controllers\Task_Controller;
 use WeDevs\PM\Milestone\Controllers\Milestone_Controller;
