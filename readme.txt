@@ -692,6 +692,9 @@ A. Please report security bugs found in the source code of the WP Project Manage
 
 == Upgrade Notice ==
 
+= 4.2.0 =
+Security release with a rebuilt backend. Update WP Project Manager Pro to 4.2.0 at the same time: Pro features stay off until both plugins are on 4.2.0. After updating, click "Run the Update" so existing project files move to the protected storage.
+
 = 4.1.0 =
 Major release with a new interface. If you use WP Project Manager Pro, update it to 4.1.0 as well: Pro features stay off until both plugins are on 4.1.0.
 
