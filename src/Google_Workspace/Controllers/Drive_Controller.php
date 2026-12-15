@@ -128,25 +128,22 @@ class Drive_Controller extends RestController {
     }
 
     /**
-     * For comment attachments, restrict add/remove to the comment author or a
-     * project manager (mirrors who can edit the comment). Other entity types
-     * are gated by project-level Drive access only.
+     * Adding or removing a Drive file changes its item: whoever may edit it
+     * (its creator or a project manager); project-level files need a project manager.
      */
     private function can_manage_attachable( $type, $id, $project_id ) {
-        if ( $type !== 'comment' ) {
+        if ( current_user_can( 'pm_manage_project', $project_id ) ) {
             return true;
         }
 
-        global $wpdb;
-        $created_by = (int) $wpdb->get_var( $wpdb->prepare(
-            "SELECT created_by FROM {$wpdb->prefix}pm_comments WHERE id = %d", (int) $id
-        ) );
+        $caps = [
+            'task'       => 'pm_edit_task',
+            'comment'    => 'pm_edit_comment',
+            'discussion' => 'pm_edit_discussion',
+            'file'       => 'pm_edit_file',
+        ];
 
-        $uid = get_current_user_id();
-        if ( $created_by && $created_by === $uid ) {
-            return true;
-        }
-        return wedevs_pm_has_manage_capability( $uid ) || wedevs_pm_is_manager( $project_id, $uid );
+        return isset( $caps[ $type ] ) && current_user_can( $caps[ $type ], $id, $project_id );
     }
 
     public function index( WP_REST_Request $request ) {
@@ -217,7 +214,7 @@ class Drive_Controller extends RestController {
         }
 
         if ( ! $this->can_manage_attachable( $type, $id, $project_id ) ) {
-            return new \WP_Error( 'pm_google_forbidden', __( 'You can only attach Drive files to your own comment.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+            return new \WP_Error( 'pm_google_forbidden', 'comment' === $type ? __( 'You can only attach Drive files to your own comment.', 'wedevs-project-manager' ) : __( 'You have no permission to change the Drive files of this item.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
         if ( empty( $file ) || empty( $file['id'] ) ) {
@@ -274,7 +271,7 @@ class Drive_Controller extends RestController {
         $row = Google_Drive_File::where( 'id', $id )->where( 'project_id', $project_id )->first();
         if ( $row ) {
             if ( ! $this->can_manage_attachable( $row->attachable_type, $row->attachable_id, $project_id ) ) {
-                return new \WP_Error( 'pm_google_forbidden', __( 'You can only remove Drive files from your own comment.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+                return new \WP_Error( 'pm_google_forbidden', 'comment' === $row->attachable_type ? __( 'You can only remove Drive files from your own comment.', 'wedevs-project-manager' ) : __( 'You have no permission to change the Drive files of this item.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
             }
             do_action( 'pm_google_drive_file_detached', $row );
 
