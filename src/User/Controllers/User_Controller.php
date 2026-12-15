@@ -25,7 +25,7 @@ class User_Controller {
         $id    = intval( $request->get_param( 'id' ) );
 
         $per_page   = intval( $request->get_param( 'per_page' ) );
-        $per_page   = $per_page ? $per_page : 15;
+        $per_page   = $per_page > 0 ? min( $per_page, 100 ) : 15;
 
         $page       = intval( $request->get_param( 'page' ) );
         $page       = $page ? $page : 1;

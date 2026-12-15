@@ -31,8 +31,9 @@ class List_Users extends Abstract_Permission {
             return true;
         }
 
-        // Allow users to view their own profile/metadata
-        $requested_user_id = $this->request->get_param( 'id' );
+        // Self-view only on users/{id}: read the route id, never a query param, so list routes stay gated.
+        $url_params        = $this->request->get_url_params();
+        $requested_user_id = isset( $url_params['id'] ) ? $url_params['id'] : 0;
         if ( !empty( $requested_user_id ) && (int) $requested_user_id === (int) $user_id ) {
             return true;
         }
