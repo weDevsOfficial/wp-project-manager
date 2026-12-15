@@ -12,10 +12,16 @@ class Access_Project extends Abstract_Permission {
             return true;
         }
         
-        $project_id = $this->request->get_param( 'project_id' );
+        // The route's own project id wins, so a query param cannot name another project.
+        $url_params = $this->request->get_url_params();
+        $project_id = isset( $url_params['project_id'] ) ? $url_params['project_id'] : ( isset( $url_params['id'] ) ? $url_params['id'] : null );
 
-        if ( empty($project_id) ) {
-            $project_id = $this->request->get_param( 'id' );
+        if ( null === $project_id ) {
+            $project_id = $this->request->get_param( 'project_id' );
+
+            if ( empty($project_id) ) {
+                $project_id = $this->request->get_param( 'id' );
+            }
         }
 
         // $user_id = $this->request->get_param( 'user_id' ); 

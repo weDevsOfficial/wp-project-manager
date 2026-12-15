@@ -8,10 +8,16 @@ use WP_REST_Request;
 class Project_Manage_Capability extends Abstract_Permission {
     public function check() {
         $user_id    = get_current_user_id();
-        $project_id = $this->request->get_param( 'id' );
+        // The route's own project id wins, so a query param cannot name another project.
+        $url_params = $this->request->get_url_params();
+        $project_id = isset( $url_params['project_id'] ) ? $url_params['project_id'] : ( isset( $url_params['id'] ) ? $url_params['id'] : null );
 
-        if ( empty( $project_id ) ) {
-            $project_id = $this->request->get_param( 'project_id' );
+        if ( null === $project_id ) {
+            $project_id = $this->request->get_param( 'id' );
+
+            if ( empty( $project_id ) ) {
+                $project_id = $this->request->get_param( 'project_id' );
+            }
         }
 
         if ( empty( $user_id ) || empty( $project_id ) ) {
