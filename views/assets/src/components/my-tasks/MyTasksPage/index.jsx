@@ -741,6 +741,7 @@ export default function MyTasksPage() {
                         axisLine={false}
                         tick={{ fontSize: 10 }}
                         interval={Math.floor(graph.length / 5)}
+                        padding={{ left: 20, right: 20 }}
                       />
                       <Tooltip />
                       <Line type="monotone" dataKey="tasks" style={{ stroke: STATUS_TONES.current.fill }} strokeWidth={2} dot={false} name={__("Tasks", 'wedevs-project-manager')} />

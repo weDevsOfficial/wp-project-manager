@@ -615,6 +615,7 @@ export default function ProjectOverview() {
                       axisLine={false}
                       tick={{ fontSize: 10 }}
                       interval={Math.floor(chartData.length / 5)}
+                      padding={{ left: 20, right: 20 }}
                     />
                     <ChartTooltip content={<ChartTooltipContent />} />
                     <ChartLegend content={<ChartLegendContent />} />
