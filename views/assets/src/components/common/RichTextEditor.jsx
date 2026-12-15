@@ -2,17 +2,11 @@ import { __ } from '@wordpress/i18n';
 import React, { useEffect, useCallback, useState, useRef, forwardRef, useImperativeHandle } from 'react'
 import { useEditor, EditorContent, ReactRenderer } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import Underline from '@tiptap/extension-underline'
-import Link from '@tiptap/extension-link'
-import Placeholder from '@tiptap/extension-placeholder'
+import { Placeholder } from '@tiptap/extensions'
 import Mention from '@tiptap/extension-mention'
 import Image from '@tiptap/extension-image'
-import Table from '@tiptap/extension-table'
-import TableRow from '@tiptap/extension-table-row'
-import TableHeader from '@tiptap/extension-table-header'
-import TableCell from '@tiptap/extension-table-cell'
-import TextStyle from '@tiptap/extension-text-style'
-import Color from '@tiptap/extension-color'
+import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table'
+import { TextStyle, Color } from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import TextAlign from '@tiptap/extension-text-align'
 import { cn } from '@lib/utils'
@@ -240,9 +234,6 @@ function buildMentionExtension(usersRef) {
     HTMLAttributes: {
       class: 'mention',
     },
-    renderLabel({ options, node }) {
-      return `${options.suggestion.char}${node.attrs.label ?? node.attrs.id}`
-    },
     suggestion: {
       char: '@',
       items: ({ query }) => {
@@ -306,15 +297,17 @@ export default function RichTextEditor({
   useEffect(() => { usersRef.current = users || [] }, [users])
 
   const extensions = useRef([
-    StarterKit.configure({}),
+    // StarterKit 3 bundles Link and Underline; TrailingNode stays off so saved HTML matches v2.
+    StarterKit.configure({
+      trailingNode: false,
+      link: {
+        openOnClick: false,
+        autolink: true,
+        HTMLAttributes: { class: 'text-pm-accent underline' },
+      },
+    }),
     TaskList,
     TaskItem,
-    Underline,
-    Link.configure({
-      openOnClick: false,
-      autolink: true,
-      HTMLAttributes: { class: 'text-pm-accent underline' },
-    }),
     Placeholder.configure({ placeholder }),
     Image.configure({ inline: false, allowBase64: false }),
     Table.configure({ resizable: true, HTMLAttributes: { class: 'pm-rte-table' } }),
@@ -333,6 +326,8 @@ export default function RichTextEditor({
     content,
     editable,
     autofocus,
+    // Toolbar active states read the editor on render.
+    shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: {
         class: cn(
@@ -359,7 +354,7 @@ export default function RichTextEditor({
 
   useEffect(() => {
     if (editor && content !== editor.getHTML()) {
-      editor.commands.setContent(content, false)
+      editor.commands.setContent(content, { emitUpdate: false })
     }
   }, [content])
 
