@@ -103,6 +103,7 @@ export default function SearchAddTask({
             ) : results.length === 0 ? (
               <EmptyState
                 compact
+                bordered={false}
                 icon={Search}
                 title={__("No tasks found", 'wedevs-project-manager')}
               />

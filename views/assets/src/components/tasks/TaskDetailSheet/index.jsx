@@ -1137,6 +1137,7 @@ export default function TaskDetailSheet() {
                   ) : (
                     <EmptyState
                       compact
+                      bordered={false}
                       className="py-4"
                       icon={FileText}
                       title={__('No description yet', 'wedevs-project-manager')}

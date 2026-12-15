@@ -306,6 +306,7 @@ export function TopBar() {
             ) : notifications.length === 0 ? (
               <EmptyState
                 compact
+                bordered={false}
                 className="py-16"
                 icon={Bell}
                 title={__('No notifications yet', 'wedevs-project-manager')}
