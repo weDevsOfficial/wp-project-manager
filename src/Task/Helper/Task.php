@@ -133,10 +133,10 @@ class Task {
         foreach ( $rows as $key => $result ) {
 	        $csv_data[] = [
 				$result['title'],
-				html_entity_decode( (string) $result['task_list']->title, ENT_QUOTES, 'UTF-8' ),
-				html_entity_decode( (string) $result['project']->title, ENT_QUOTES, 'UTF-8' ),
-				$result['due_date'],
-				$result['created_at'],
+				html_entity_decode( (string) ( ( (array) ( $result['task_list']['data'] ?? [] ) )['title'] ?? '' ), ENT_QUOTES, 'UTF-8' ),
+				html_entity_decode( (string) ( ( (array) ( $result['project']['data'] ?? [] ) )['title'] ?? '' ), ENT_QUOTES, 'UTF-8' ),
+				$result['due_date']['date'] ?? '',
+				$result['created_at']['date'] ?? '',
 			];
         }
 
