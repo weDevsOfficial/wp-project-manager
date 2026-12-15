@@ -134,6 +134,9 @@ abstract class Base_Store implements Data_Store {
         $model = $this->model;
         $row   = $this->only_fields( $data );
 
+        // The author of a row never changes on update.
+        unset( $row['created_by'] );
+
         if ( in_array( 'updated_by', $model::FIELDS, true ) ) {
             $row['updated_by'] = get_current_user_id();
         }
@@ -167,6 +170,12 @@ abstract class Base_Store implements Data_Store {
         $model   = $this->model;
         $old     = $item->to_array();
         $fields  = $this->only_fields( $data );
+
+        // The author of a row never changes on update (an equal value is kept, as the response echoes it).
+        if ( array_key_exists( 'created_by', $fields ) && ! self::same_value( $fields['created_by'], isset( $old['created_by'] ) ? $old['created_by'] : null ) ) {
+            unset( $fields['created_by'] );
+        }
+
         $changes = array_filter( $fields, function ( $value, $key ) use ( $old ) {
             return ! array_key_exists( $key, $old ) || ! self::same_value( $value, $old[ $key ] );
         }, ARRAY_FILTER_USE_BOTH );
