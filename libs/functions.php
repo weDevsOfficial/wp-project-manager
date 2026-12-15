@@ -78,8 +78,12 @@ function wedevs_pm_tzstring_to_tzcode( $tzstr ) {
 
 function wedevs_pm_format_date( $date ) {
 
-        if ( $date && !is_object($date) ) {
-            $date =  \Carbon\Carbon::parse($date);
+        if ( $date && ! $date instanceof \DateTimeInterface ) {
+            try {
+                $date = new \DateTimeImmutable( (string) $date );
+            } catch ( \Exception $e ) {
+                $date = null;
+            }
         }
         $date_format = get_option( 'date_format' );
         $time_format = get_option( 'time_format' );
@@ -91,7 +95,7 @@ function wedevs_pm_format_date( $date ) {
             'time'      => $date ? $date->format( 'H:i:s' ) : null,
             'datetime'      => $date ? $date->format( 'Y-m-d H:i:s' ) : null,
             'timezone'  => wedevs_pm_tzcode_to_tzstring( $timezone ),
-            'timestamp' => $date ?  $date->toATOMString() : null
+            'timestamp' => $date ? $date->format( DATE_ATOM ) : null
         ];
 }
 

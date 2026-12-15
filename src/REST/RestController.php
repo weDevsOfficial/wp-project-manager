@@ -68,6 +68,70 @@ abstract class RestController extends WP_REST_Controller {
     }
 
     /**
+     * One resource: { ...$extra, data: {...} }.
+     *
+     * @param array $data  Prepared item.
+     * @param array $extra Top-level keys, such as message.
+     *
+     * @return array
+     */
+    protected function item_response( array $data, array $extra = [] ) {
+        return array_merge( $extra, [ 'data' => $data ] );
+    }
+
+    /**
+     * A page of resources: { data: [...], meta: { pagination } }.
+     *
+     * @param array $items    Prepared items of this page.
+     * @param int   $total    Rows across all pages.
+     * @param int   $per_page Page size.
+     * @param int   $page     1-based page.
+     * @param array $extra    Top-level keys.
+     *
+     * @return array
+     */
+    protected function collection_response( array $items, $total, $per_page, $page, array $extra = [] ) {
+        return array_merge( $extra, [
+            'data' => array_values( $items ),
+            'meta' => [ 'pagination' => self::pagination( $total, count( $items ), $per_page, $page ) ],
+        ] );
+    }
+
+    /**
+     * Pagination meta in the shape the screens read.
+     *
+     * @param int $total    Rows across all pages.
+     * @param int $count    Rows on this page.
+     * @param int $per_page Page size.
+     * @param int $page     1-based page.
+     *
+     * @return array
+     */
+    public static function pagination( $total, $count, $per_page, $page ) {
+        $per_page    = max( 1, (int) $per_page );
+        $page        = max( 1, (int) $page );
+        $total_pages = max( 1, (int) ceil( $total / $per_page ) );
+        $links       = [];
+
+        if ( $page > 1 ) {
+            $links['previous'] = '/?page=' . ( $page - 1 );
+        }
+
+        if ( $page < $total_pages ) {
+            $links['next'] = '/?page=' . ( $page + 1 );
+        }
+
+        return [
+            'total'        => (int) $total,
+            'count'        => (int) $count,
+            'per_page'     => $per_page,
+            'current_page' => $page,
+            'total_pages'  => $total_pages,
+            'links'        => $links,
+        ];
+    }
+
+    /**
      * A request value where the URL wins: on GET, WordPress lets ?project_id=
      * or a body value override the path, so a check and a handler could read
      * different objects.

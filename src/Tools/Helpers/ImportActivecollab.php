@@ -23,7 +23,6 @@ use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\File\Models\File;
 use WeDevs\PM\Comment\Models\Comment;
 use WeDevs\PM\Settings\Models\Settings;
-use WeDevs\PM\Category\Models\Category;
 use WeDevs\PM\Activity\Models\Activity;
 
 use WeDevs\PM\Tools\Library\PM_ActiveCol;

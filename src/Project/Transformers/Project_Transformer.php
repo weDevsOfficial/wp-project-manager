@@ -4,7 +4,8 @@ namespace WeDevs\PM\Project\Transformers;
 
 use WeDevs\PM\Project\Models\Project;
 use League\Fractal\TransformerAbstract;
-use WeDevs\PM\Category\Transformers\Category_Transformer;
+use WeDevs\PM\Category\DataStore\Category_Store;
+use WeDevs\PM\Category\REST\Categories_Controller;
 use WeDevs\PM\User\Transformers\User_Transformer;
 use WeDevs\PM\Common\Traits\Resource_Editors;
 use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
@@ -148,9 +149,9 @@ class Project_Transformer extends TransformerAbstract {
     }
 
     public function includeCategories( Project $item ) {
-        $categories = $item->categories;
+        $categories = ( new Category_Store() )->for_project( $item->id );
 
-        return $this->collection( $categories, new Category_Transformer );
+        return $this->collection( $categories, [ Categories_Controller::class, 'prepare_category' ] );
     }
 
     public function includeAssignees( Project $item ) {

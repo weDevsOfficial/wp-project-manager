@@ -14,7 +14,7 @@ use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\File\Models\File;
 use WeDevs\PM\Comment\Models\Comment;
 use WeDevs\PM\Settings\Models\Settings;
-use WeDevs\PM\Category\Models\Category;
+use WeDevs\PM\Category\DataStore\Category_Store;
 use WeDevs\PM\Activity\Models\Activity;
 use WeDevs_PM_Create_Table;
 
@@ -1789,7 +1789,7 @@ class Upgrade_2_0 extends WP_Background_Process
         
     
         foreach ( $terms as $term ) {
-            $cat = Category::firstOrCreate( [
+            $cat_id = ( new Category_Store() )->first_or_create( [
               'title'            => $term['name'], 
               'description'      => $term['description'], 
                'categorible_type' => 'project',
@@ -1806,10 +1806,12 @@ class Upgrade_2_0 extends WP_Background_Process
             }, $terms_releation);
             
             if( !empty( $pid ) ) {
-                $cat->projects()->attach( $pid );
+                foreach ( $pid as $project_id ) {
+                    ( new Category_Store() )->attach( $project_id, [ $cat_id ] );
+                }
             }
 
-            $categories[$term['term_taxonomy_id']] = $cat->id;
+            $categories[$term['term_taxonomy_id']] = $cat_id;
         }
         return $categories;
     }

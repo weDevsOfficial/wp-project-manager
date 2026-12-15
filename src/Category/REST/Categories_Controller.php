@@ -5,13 +5,10 @@ namespace WeDevs\PM\Category\REST;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Server;
-use League\Fractal\Resource\Item;
-use League\Fractal\Resource\Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
-use Illuminate\Pagination\Paginator;
 use WeDevs\PM\REST\RestController;
 use WeDevs\PM\Category\DataStore\Category_Store;
-use WeDevs\PM\Category\Transformers\Category_Transformer;
+use WeDevs\PM\Category\Models\Category;
+use WeDevs\PM\User\Helper\User_Response;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -128,20 +125,20 @@ class Categories_Controller extends RestController {
      * @return array
      */
     public function get_items( $request ) {
-        $per_page = (int) $request->get_param( 'per_page' );
-        $page     = (int) $request->get_param( 'page' );
-        $page     = $page ?: 1;
+        $type     = (string) $request->get_param( 'type' );
+        $where    = $type ? [ 'categorible_type' => $type ] : [];
+        $total    = $this->store->count( [ 'where' => $where ] );
+        $per_page = (int) $request->get_param( 'per_page' ) ?: 20;
+        $per_page = -1 === $per_page ? max( 1, $total ) : $per_page;
+        $page     = (int) $request->get_param( 'page' ) ?: 1;
 
-        Paginator::currentPageResolver( function () use ( $page ) {
-            return $page;
-        } );
+        $categories = $this->store->query( [
+            'where'    => $where,
+            'per_page' => $per_page,
+            'page'     => $page,
+        ] );
 
-        $categories = $this->store->paginate( (string) $request->get_param( 'type' ), $per_page ?: 20, $page );
-
-        $resource = new Collection( $categories->getCollection(), new Category_Transformer() );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $categories ) );
-
-        return $this->get_response( $resource );
+        return $this->collection_response( array_map( [ __CLASS__, 'prepare_category' ], $categories ), $total, $per_page, $page );
     }
 
     /**
@@ -152,13 +149,13 @@ class Categories_Controller extends RestController {
      * @return array|WP_Error
      */
     public function get_item( $request ) {
-        $category = $this->store->find( $request->get_param( 'id' ) );
+        $category = $this->store->read( $request->get_param( 'id' ) );
 
         if ( ! $category ) {
             return $this->not_found();
         }
 
-        return $this->get_response( new Item( $category, new Category_Transformer() ) );
+        return $this->item_response( self::prepare_category( $category ) );
     }
 
     /**
@@ -166,12 +163,16 @@ class Categories_Controller extends RestController {
      *
      * @param WP_REST_Request $request Request.
      *
-     * @return array
+     * @return array|WP_Error
      */
     public function create_item( $request ) {
-        $category = $this->store->create( $this->fields( $request ) );
+        $category = $this->store->read( $this->store->create( $this->fields( $request ) ) );
 
-        return $this->get_response( new Item( $category, new Category_Transformer() ), [
+        if ( ! $category ) {
+            return new WP_Error( 'pm_category_not_saved', __( 'The category could not be saved.', 'wedevs-project-manager' ), [ 'status' => 500 ] );
+        }
+
+        return $this->item_response( self::prepare_category( $category ), [
             'message' => __( 'A new category has been created successfully.', 'wedevs-project-manager' ),
         ] );
     }
@@ -184,15 +185,15 @@ class Categories_Controller extends RestController {
      * @return array|WP_Error
      */
     public function update_item( $request ) {
-        $category = $this->store->find( $request->get_param( 'id' ) );
+        $id = (int) $request->get_param( 'id' );
 
-        if ( ! $category ) {
+        if ( ! $this->store->read( $id ) ) {
             return $this->not_found();
         }
 
-        $category = $this->store->update( $category, $this->fields( $request ) );
+        $this->store->update( $id, $this->fields( $request ) );
 
-        return $this->get_response( new Item( $category, new Category_Transformer() ), [
+        return $this->item_response( self::prepare_category( $this->store->read( $id ) ), [
             'message' => __( 'A category has been updated successfully.', 'wedevs-project-manager' ),
         ] );
     }
@@ -205,17 +206,11 @@ class Categories_Controller extends RestController {
      * @return array|WP_Error
      */
     public function delete_item( $request ) {
-        $category = $this->store->find( $request->get_param( 'id' ) );
-
-        if ( ! $category ) {
+        if ( ! $this->store->delete( $request->get_param( 'id' ) ) ) {
             return $this->not_found();
         }
 
-        $this->store->delete( $category );
-
-        return $this->get_response( false, [
-            'message' => __( 'A category has been deleted successfully.', 'wedevs-project-manager' ),
-        ] );
+        return [ 'message' => __( 'A category has been deleted successfully.', 'wedevs-project-manager' ) ];
     }
 
     /**
@@ -227,15 +222,37 @@ class Categories_Controller extends RestController {
      */
     public function delete_items( $request ) {
         $ids = $request->get_param( 'category_ids' );
-        $ids = is_array( $ids ) ? array_filter( array_map( 'absint', $ids ) ) : [];
 
-        if ( $ids ) {
-            $this->store->delete_many( $ids );
+        $this->store->delete_many( is_array( $ids ) ? $ids : [] );
+
+        return [ 'message' => __( 'All the selected categories has been deleted successfully.', 'wedevs-project-manager' ) ];
+    }
+
+    /**
+     * A category as the screens read it. Also nested in projects.
+     *
+     * @param Category $category Category.
+     *
+     * @return array
+     */
+    public static function prepare_category( Category $category ) {
+        $data = [
+            'id'               => $category->get_id(),
+            'title'            => html_entity_decode( (string) $category->title, ENT_QUOTES, 'UTF-8' ),
+            'description'      => $category->description,
+            'categorible_type' => $category->categorible_type,
+            'created_at'       => wedevs_pm_format_date( $category->created_at ),
+        ];
+
+        $includes = (array) apply_filters( 'wedevs_pm_category_transformer_default_includes', [ 'creator', 'updater' ] );
+
+        foreach ( [ 'creator' => 'created_by', 'updater' => 'updated_by' ] as $key => $column ) {
+            if ( in_array( $key, $includes, true ) ) {
+                $data[ $key ] = User_Response::item( $category->{$column} );
+            }
         }
 
-        return $this->get_response( false, [
-            'message' => __( 'All the selected categories has been deleted successfully.', 'wedevs-project-manager' ),
-        ] );
+        return $data;
     }
 
     /**

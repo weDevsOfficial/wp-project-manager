@@ -11,7 +11,6 @@ use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
 use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\File\Models\File;
 use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Category\Models\Category;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Settings\Models\Settings;
@@ -50,10 +49,6 @@ class Project extends Eloquent {
 
     public function scopeSearch( $query, $search ) { 
         $query->where('title',  'LIKE', '%'.$search.'%' )->orWhere( 'description', 'LIKE', '%'.$search.'%');
-    }
-
-    public function categories() {
-        return $this->belongsToMany( 'WeDevs\PM\Category\Models\Category', wedevs_pm_tb_prefix() . 'pm_category_project', 'project_id', 'category_id' );
     }
 
     /**

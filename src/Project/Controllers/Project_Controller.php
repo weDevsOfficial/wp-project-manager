@@ -13,7 +13,7 @@ use WeDevs\PM\Project\Transformers\Project_Transformer;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM\Category\Models\Category;
+use WeDevs\PM\Category\DataStore\Category_Store;
 use WeDevs\PM\Common\Traits\File_Attachment;
 use Illuminate\Pagination\Paginator;
 use WeDevs\PM\Common\Models\Meta;
@@ -210,12 +210,10 @@ class Project_Controller extends RestController {
     	$user_id = get_current_user_id();
 
 		if ( $category ) {
-    		$category = Category::where( 'categorible_type', 'project' )
-	    		->where( 'id', $category )
-	    		->first();
+    		$category = ( new Category_Store() )->read( $category );
 
-	    	if ( $category ) {
-	    		$projects = $category->projects()->with('assignees');
+	    	if ( $category && 'project' === $category->categorible_type ) {
+	    		$projects = Project::whereIn( 'id', ( new Category_Store() )->project_ids( $category->get_id() ) )->with('assignees');
 	    	} else {
 	    		$projects = Project::with('assignees');
 	    	}
@@ -261,7 +259,7 @@ class Project_Controller extends RestController {
 		// Establishing relationships
 		$category_ids = isset( $data[ 'categories' ] ) ? $data[ 'categories' ]  : [];
 		if ( $category_ids ) {
-			$project->categories()->sync( $category_ids );
+			( new Category_Store() )->sync( $project->id, (array) $category_ids );
 		}
 
 		$assignees = isset( $data[ 'assignees' ] ) ? $data['assignees'] : [];
@@ -297,7 +295,7 @@ class Project_Controller extends RestController {
 		$category_ids = map_deep( $request->get_param( 'categories' ), 'intval' );
 
 		if ( $category_ids ) {
-			$project->categories()->sync( $category_ids );
+			( new Category_Store() )->sync( $project->id, (array) $category_ids );
 		}
 
 		$assignees = wedevs_pm_validate_assignee( $request->get_param( 'assignees' ) );
@@ -352,7 +350,7 @@ class Project_Controller extends RestController {
 		// Establishing relationships
 		$category_ids = map_deep( $request->get_param( 'categories' ), 'intval' );
 		if ( $category_ids ) {
-			$project->categories()->sync( $category_ids );
+			( new Category_Store() )->sync( $project->id, (array) $category_ids );
 		}
 
 		// wedevs_pm_validate_assignee() turns a missing value into [], so without
@@ -395,7 +393,7 @@ class Project_Controller extends RestController {
 			do_action( 'wedevs_cpm_project_delete', $project, true );
 			do_action( 'wedevs_pm_before_delete_project', $project, $project->id );
 			// Delete related resourcess
-			$project->categories()->detach();
+			( new Category_Store() )->detach( $project->id );
 
 			$tasks = $project->tasks;
 	        foreach ( $tasks as $task ) {
@@ -442,7 +440,7 @@ class Project_Controller extends RestController {
 		do_action( 'wedevs_cpm_project_delete', $id, true );
 		do_action( 'wedevs_pm_before_delete_project', $project, $request->get_params() );
 		// Delete related resourcess
-		$project->categories()->detach();
+		( new Category_Store() )->detach( $project->id );
 
 		$tasks = $project->tasks;
         foreach ( $tasks as $task ) {
