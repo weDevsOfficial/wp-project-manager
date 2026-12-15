@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import React, { useCallback, useEffect, useMemo, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector } from "@store/index";
 import {
   fetchMilestones,
@@ -73,6 +73,15 @@ export default function MilestonesPage() {
   const project = useCurrentProject(projectId);
   const { userCan, isManager } = usePermissions(project);
   const canCreateMilestone = isManager || userCan('create_milestone');
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // ?new=1 (from the dashboard) opens the create form once.
+  useEffect(() => {
+    if (searchParams.get('new') !== '1' || !canCreateMilestone) return;
+    dispatch(openForm());
+    searchParams.delete('new');
+    setSearchParams(searchParams, { replace: true });
+  }, [searchParams, canCreateMilestone]);
 
   useEffect(() => {
     dispatch(fetchMilestones({ projectId }));
