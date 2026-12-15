@@ -143,7 +143,7 @@ class Privacy {
 
             if ( $lists ) {
                 $tb_boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-                $ids           = array_merge( $ids, $wpdb->get_col( "SELECT boardable_id FROM {$tb_boardables} WHERE board_type = 'task_list' AND boardable_type = 'task' AND board_id IN (" . self::in( $lists ) . ')' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table escaped, list of ints.
+                $ids           = array_merge( $ids, $wpdb->get_col( "SELECT boardable_id FROM {$tb_boardables} WHERE board_type = 'task_list' AND boardable_type = 'task' AND board_id IN (" . self::in( $lists ) . ')' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- table escaped, list of ints.
             }
         }
 
@@ -243,7 +243,7 @@ class Privacy {
         $tb_comments = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
 
         return self::$ids[ $key ] = array_map( 'absint', $wpdb->get_col( $wpdb->prepare(
-            "SELECT id FROM {$tb_comments} WHERE commentable_type = %s AND commentable_id IN (" . self::in( $ids ) . ')', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- list of ints.
+            "SELECT id FROM {$tb_comments} WHERE commentable_type = %s AND commentable_id IN (" . self::in( $ids ) . ')', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- list of ints.
             $type
         ) ) );
     }
