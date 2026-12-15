@@ -3,6 +3,7 @@
 namespace WeDevs\PM\User\Helper;
 
 use WeDevs\PM\Core\Router\WP_Router;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -30,13 +31,21 @@ class User_Response {
     private static $roles = [];
 
     /**
+     * Per viewer: ids of the members of the projects the viewer manages (as keys).
+     *
+     * @var array
+     */
+    private static $managed_members = [];
+
+    /**
      * Forget prepared users after a write (roles, profile).
      *
      * @return void
      */
     public static function flush() {
-        self::$cache = [];
-        self::$roles = [];
+        self::$cache           = [];
+        self::$roles           = [];
+        self::$managed_members = [];
     }
 
     /**
@@ -184,8 +193,9 @@ class User_Response {
     }
 
     /**
-     * A user's email as the current viewer may see it: their own, or anyone's
-     * for PM managers. Others get '' (the key stays for API clients).
+     * A user's email as the current viewer may see it: their own, anyone's for
+     * PM managers, and their members' for project managers. Others get ''
+     * (the key stays for API clients).
      *
      * @param int    $user_id User id.
      * @param string $email   The user's email.
@@ -193,7 +203,31 @@ class User_Response {
      * @return string
      */
     public static function visible_email( $user_id, $email ) {
-        return ( (int) $user_id === get_current_user_id() || wedevs_pm_has_manage_capability() ) ? (string) $email : '';
+        if ( (int) $user_id === get_current_user_id() || wedevs_pm_has_manage_capability() ) {
+            return (string) $email;
+        }
+
+        return isset( self::managed_members()[ (int) $user_id ] ) ? (string) $email : '';
+    }
+
+    /**
+     * Members of the projects the current viewer manages, read once per request.
+     *
+     * @return array User id => true.
+     */
+    private static function managed_members() {
+        $viewer = get_current_user_id();
+
+        if ( ! isset( self::$managed_members[ $viewer ] ) ) {
+            $store    = new User_Role_Store();
+            $projects = array_keys( array_filter( $store->role_ids( $viewer ), function ( $role_id ) {
+                return 1 === $role_id;
+            } ) );
+
+            self::$managed_members[ $viewer ] = $projects ? array_flip( $store->distinct( 'user_id', [ 'project_id' => $projects ] ) ) : [];
+        }
+
+        return self::$managed_members[ $viewer ];
     }
 
     /**
