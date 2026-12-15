@@ -1024,7 +1024,7 @@ function wedevs_pm_get_prepare_data( $args, $delimiter = ',' ) {
     }
 
     if ( ! is_array( $args ) ) {
-        $args = explode( $delimiter, $args );
+        $args = explode( $delimiter, (string) $args );
 
         foreach ( $args as $date_key => $value ) {
             if ( empty( $value ) ) {
@@ -1558,5 +1558,5 @@ function wedevs_pm_fputcsv( $handle, array $cells ) {
         return preg_match( "/^[=+\-@\t\r]/", $cell ) ? "'" . $cell : $cell;
     }, $cells );
 
-    return fputcsv( $handle, $cells );
+    return fputcsv( $handle, $cells, ',', '"', '\\' );
 }

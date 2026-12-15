@@ -62,7 +62,7 @@ class Trello_helper {
 
         public function get_trello_boards($trello_user){
             return $this->make_request(
-                'members/' . $trello_user->idMember . '/boards',
+                'members/' . ( isset( $trello_user->idMember ) && is_scalar( $trello_user->idMember ) ? $trello_user->idMember : '' ) . '/boards',
                 [
                     'fields' => 'id,name,desc,closed,dateLastActivity,memberships'
                 ],

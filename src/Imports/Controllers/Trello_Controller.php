@@ -51,7 +51,7 @@ class Trello_Controller extends RestController {
 
         $trello_tree = [];
         $trello_user = $trello_helper->get_trello_user();
-        $trello_tree['user_id'] = $trello_user->idMember ;
+        $trello_tree['user_id'] = isset( $trello_user->idMember ) ? $trello_user->idMember : null;
 
         $trello_boards = $trello_helper->get_trello_boards($trello_user);
 

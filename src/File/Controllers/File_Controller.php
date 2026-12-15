@@ -256,7 +256,7 @@ class File_Controller extends RestController {
         $type = $request->get_param( 'type' );
 
         wp_send_json_success([
-            'icon' => wp_mime_type_icon( $type )
+            'icon' => wp_mime_type_icon( is_scalar( $type ) ? (string) $type : '' )
         ]);
     }
 
