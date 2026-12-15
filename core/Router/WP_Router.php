@@ -5,8 +5,6 @@ namespace WeDevs\PM\Core\Router;
 use WP_REST_Request;
 use WP_REST_Server;
 use WP_Error;
-use WeDevs\PM\Core\Validator\Validator;
-use WeDevs\PM\Core\Sanitizer\Sanitizer;
 
 class WP_Router {
 
@@ -395,7 +393,7 @@ class WP_Router {
 	 * @param  array $args (Arguments/Parameters that will be passed to a wp
 	 * rest route.)
 	 *
-	 * @param  Validator $validator
+	 * @param  object $validator Validator (free or Pro) with rules(), validate(), get_errors().
 	 *
 	 * @return array (Array of arguments/parameters that will be passed to a
 	 * wp rest route.)
@@ -435,7 +433,7 @@ class WP_Router {
 	 * @param  array $args (Arguments/Parameters that will be passed to a wp
 	 * rest route.)
 	 *
-	 * @param  Sanitizer $sanitizer
+	 * @param  object $sanitizer Sanitizer (free or Pro) with filters(), sanitize().
 	 *
 	 * @return array (Array of arguments/parameters that will be passed to a
 	 * wp rest route.)
