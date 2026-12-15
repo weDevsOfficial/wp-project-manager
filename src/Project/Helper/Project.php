@@ -5,6 +5,8 @@ use WP_REST_Request;
 use WeDevs\PM\Task_List\Helper\Task_List;
 use WeDevs\PM\User\Helper\Avatar;
 use WeDevs\PM\User\Helper\User_Response;
+use WeDevs\PM\Common\Prefetch;
+use WeDevs\PM\Common\DataStore\Meta_Store;
 
 class Project {
 
@@ -103,9 +105,16 @@ class Project {
 			'meta' => []
 		];
 
-		foreach ( $projects as $key => $project ) {
-			$projects[$key] = $this->fromat_project( $project );
-		}
+		// The inbox list of every project is read in one query.
+		$projects = Prefetch::run( function () use ( $projects ) {
+			Prefetch::want( 'project.inbox', wp_list_pluck( (array) $projects, 'id' ) );
+
+			foreach ( $projects as $key => $project ) {
+				$projects[$key] = $this->fromat_project( $project );
+			}
+
+			return $projects;
+		} );
 
 		$response['data']  = $projects;
 		$response ['meta'] = $this->set_projects_meta();
@@ -224,7 +233,9 @@ class Project {
 	 * @return array
 	 */
 	public function fromat_project( $project ) {
-		$listmeta = wedevs_pm_get_meta( $project->id, $project->id, 'task_list', 'list-inbox');
+		$listmeta = Prefetch::get( 'project.inbox', $project->id, function ( $ids ) {
+			return ( new Meta_Store() )->of_projects( 'task_list', 'list-inbox', $ids );
+		} );
 
         if( $listmeta ) {
             $listmeta = $listmeta->meta_value;
@@ -1091,6 +1102,9 @@ class Project {
 			);
 		}
 		
+		// The users and their meta in two queries, not two per user.
+		cache_users( array_values( array_unique( array_map( 'absint', wp_list_pluck( (array) $results, 'id' ) ) ) ) );
+
 		foreach ( $results as $key => $result ) {
 			$project_id = $result->project_id;
 			unset( $result->project_id );
