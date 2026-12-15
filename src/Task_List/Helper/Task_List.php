@@ -2,6 +2,7 @@
 namespace WeDevs\PM\Task_List\Helper;
 
 use WeDevs\PM\Milestone\Helper\Milestone;
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\task\Helper\Task;
 use WeDevs\PM\Comment\Helper\Comment;
 use WeDevs\PM\File\Helper\File;
@@ -825,7 +826,26 @@ class Task_List {
 		$this->where_id()
 			->where_project_id()
 			->where_task_id()
-			->where_title();
+			->where_title()
+			->where_privacy();
+
+		return $this;
+	}
+
+	/**
+	 * Hide private lists the caller may not see (see Privacy); creators keep theirs.
+	 *
+	 * @return self
+	 */
+	private function where_privacy() {
+		global $wpdb;
+
+		$this->where .= Privacy::where_visible(
+			'task_list',
+			"{$this->tb_list}.id",
+			"{$this->tb_list}.project_id",
+			$wpdb->prepare( "{$this->tb_list}.created_by = %d", get_current_user_id() )
+		);
 
 		return $this;
 	}

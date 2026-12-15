@@ -35,7 +35,9 @@ const PM_ROLE_ID = { manager: 1, coworker: 2, client: 3 }
 const PUBLIC_WRITE_ALLOW = [
   /webhook/i, /oauth/i, /stripe\/(ipn|webhook)/i, /mcp/i,
   // Per-user endpoints: they act only on the caller's own settings or session.
-  /google-workspace\/(my-prefs|disconnect)$/, /pusher\/auth$/, /loom\/(batch-)?preview$/,
+  /google-workspace\/(my-prefs|disconnect)$/, /google-(meet|calendar)\/my-prefs$/, /pusher\/auth$/, /loom\/(batch-)?preview$/,
+  // GitHub/Bitbucket push webhook: public, authenticated by the per-project token (hash_equals).
+  /\/integrations\/\(\?P<project_id>[^)]*\)$/,
 ]
 
 // Keys whose values change on every run.
@@ -298,7 +300,8 @@ async function access(s, seedData) {
   const anon = anonymous()
   for (const { pattern, method } of routes.filter((r) => r.method !== 'GET')) {
     if (PUBLIC_WRITE_ALLOW.some((re) => re.test(pattern))) continue
-    const route = build(pattern, seedData.B, seedData.users.outsider.id)
+    // Other users' ids (admin) so an IDOR on a user-scoped route shows up as a 2xx.
+    const route = build(pattern, seedData.B, seedData.users.admin.id)
     if (!route) continue
     for (const [who, sess] of [['anonymous', anon], ['outsider', s.outsider]]) {
       const r = await sess.call(method, route, { body: { title: 'contract-probe', project_id: seedData.B.project_id } })

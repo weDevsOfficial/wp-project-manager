@@ -4,6 +4,7 @@ namespace WeDevs\PM\Task_List\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Task_List\Models\Task_List;
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Task\Models\Task;
 use League\Fractal;
 use League\Fractal\Manager as Manager;
@@ -579,7 +580,15 @@ class Task_List_Controller {
 
         // Always scoped to the route's project: without a title the old closure
         // added no condition and the query failed (or listed every project's lists).
+        global $wpdb;
         $query = Task_List::where( 'project_id', $project_id );
+        $table = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $query->whereRaw( '1 = 1' . Privacy::where_visible(
+            'task_list',
+            "{$table}.id",
+            "{$table}.project_id",
+            $wpdb->prepare( "{$table}.created_by = %d", get_current_user_id() )
+        ) );
 
         if ( ! empty( $title ) ) {
             $query->where( 'title', 'like', '%' . $title . '%' );

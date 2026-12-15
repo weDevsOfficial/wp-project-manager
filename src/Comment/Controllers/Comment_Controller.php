@@ -3,6 +3,7 @@
 namespace WeDevs\PM\Comment\Controllers;
 
 use WP_REST_Request;
+use WeDevs\PM\Common\Privacy;
 use League\Fractal;
 use League\Fractal\Resource\Item as Item;
 use League\Fractal\Resource\Collection as Collection;
@@ -38,7 +39,8 @@ class Comment_Controller {
         $by = $request->get_param( 'by' );
 
         // Start from the project; `id` or `by` without `on` used to hit an undefined $query (500).
-        $query = Comment::where( 'project_id', $project_id );
+        $query = Comment::where( 'project_id', $project_id )
+            ->whereRaw( '1 = 1' . Privacy::where_comment_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' ) ) );
 
         if ( $on ) {
             $query->where( 'commentable_type', $on );

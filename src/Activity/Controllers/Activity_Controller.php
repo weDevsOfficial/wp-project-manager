@@ -3,6 +3,7 @@
 namespace WeDevs\PM\Activity\Controllers;
 
 use WP_REST_Request;
+use WeDevs\PM\Common\Privacy;
 use League\Fractal;
 use League\Fractal\Resource\Item as Item;
 use League\Fractal\Resource\Collection as Collection;
@@ -30,11 +31,15 @@ class Activity_Controller {
             return $page;
         }); 
 
+        $privacy = '1 = 1' . Privacy::where_activity_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_activities' ) );
+
         if ( empty( $project_id ) ) {
-            $activities = Activity::orderBy( 'created_at', 'DESC' )
+            $activities = Activity::whereRaw( $privacy )
+                ->orderBy( 'created_at', 'DESC' )
                 ->paginate( $per_page );
         } else {
             $activities = Activity::where( wedevs_pm_tb_prefix() .'pm_activities.project_id', $project_id )
+                ->whereRaw( $privacy )
                 ->orderBy( wedevs_pm_tb_prefix() .'pm_activities.created_at', 'desc' )
                 ->paginate( $per_page );
             
