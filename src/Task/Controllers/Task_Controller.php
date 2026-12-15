@@ -17,7 +17,7 @@ use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Board;
 use WeDevs\PM\Common\Traits\Request_Filter;
-use WeDevs\PM\Common\Traits\Last_activity;
+use WeDevs\PM\Common\Traits\Last_Activity;
 use Carbon\Carbon;
 use WeDevs\PM\Common\Models\Assignee;
 use Illuminate\Pagination\Paginator;
@@ -30,14 +30,14 @@ use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Activity\Transformers\Activity_Transformer;
 use WeDevs\PM\Task_List\Controllers\Task_List_Controller as Task_List_Controller;
 use WeDevs\PM\Settings\DataStore\Task_Type_Store;
-use WeDevs\PM\task\Helper\Task as Task_Helper;
+use WeDevs\PM\Task\Helper\Task as Task_Helper;
 use WeDevs\PM\Task\Observers\Task_Observer;
 use WeDevs\PM\Core\Router\WP_Router;
 use WeDevs\PM\REST\RestController;
 
 class Task_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter, Last_activity;
+    use Transformer_Manager, Request_Filter, Last_Activity;
 
     /**
      * Register this controller's REST routes (pm/v2).

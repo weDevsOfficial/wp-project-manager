@@ -83,6 +83,10 @@ jobs:
 
       # Role/permission specs log in as pre-existing PM users (defaults mirror
       # utils/testData.ts). No pm_client_user — client role is Pro-only (RMX0003 skips).
+      # Linux file systems are case-sensitive: a class named with the wrong
+      # case loads on macOS and fatals on a real host.
+      - name: Class name case lint
+        run: python3 tests/contract/tools/class-case-lint.py .
       # Security gate: every pm/v2 and pm-pro/v2 route has a permission check
       # and only allow-listed webhooks are public.
       - name: Route permission lint

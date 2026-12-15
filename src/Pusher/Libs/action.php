@@ -1,7 +1,7 @@
 <?php
 
 use WeDevs\PM\Pusher\Core\Pusher\Pusher;
-use WeDevs\PM\task\Helper\Task;
+use WeDevs\PM\Task\Helper\Task;
 use WeDevs\PM\Task_List\Helper\Task_List;
 use WeDevs\PM\Project\Helper\Project;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;

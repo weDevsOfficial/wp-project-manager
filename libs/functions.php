@@ -1260,7 +1260,7 @@ function wedevs_pm_get_task_lists( $params = [] ) {
  * @return [type]
  */
 function wedevs_pm_get_tasks( $params = [] ) {
-     return \WeDevs\PM\task\Helper\Task::get_results( $params );
+     return \WeDevs\PM\Task\Helper\Task::get_results( $params );
 }
 
 /**

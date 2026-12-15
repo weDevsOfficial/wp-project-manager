@@ -26,7 +26,7 @@ use Illuminate\Pagination\Paginator;
 use WeDevs\PM\Common\Models\Board;
 use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
 use WeDevs\PM\Task\Controllers\Task_Controller as Task_Controller;
-use WeDevs\PM\task\Helper\Task as Helper_Task;
+use WeDevs\PM\Task\Helper\Task as Helper_Task;
 use WeDevs\PM\Task_List\Helper\Task_List as Helper_List;
 use WeDevs\PM\REST\RestController;
 

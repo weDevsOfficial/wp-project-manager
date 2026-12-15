@@ -3,7 +3,7 @@ namespace WeDevs\PM\Task_List\Helper;
 
 use WeDevs\PM\Milestone\Helper\Milestone;
 use WeDevs\PM\Common\Privacy;
-use WeDevs\PM\task\Helper\Task;
+use WeDevs\PM\Task\Helper\Task;
 use WeDevs\PM\Comment\Helper\Comment;
 use WeDevs\PM\File\Helper\File;
 use WP_REST_Request;
