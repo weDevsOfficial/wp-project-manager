@@ -75,7 +75,7 @@ class Comment_Controller extends RestController {
             $where['created_by'] = $by;
         }
 
-        $comments = $this->store->paginate( $where, $per_page, $page, '`created_at` ASC', Privacy::where_comment_visible( esc_sql( Comment::table() ) ) );
+        $comments = $this->store->paginate( $where, $per_page, $page, '`created_at` ASC', self::where_visible( esc_sql( Comment::table() ) ) );
         $replies  = $this->store->replies_of( array_map( function ( $comment ) {
             return $comment->get_id();
         }, $comments['items'] ) );
@@ -91,11 +91,57 @@ class Comment_Controller extends RestController {
         // Bind the comment to the gated project (IDOR guard).
         $comment = $this->store->in_project( $this->url_param( $request, 'comment_id' ), $this->url_param( $request, 'project_id' ) );
 
-        if ( ! $comment ) {
+        // A comment, or a reply, on a private item the user may not see reads as missing, as in index().
+        if ( ! $comment || self::is_hidden( $this->store->parent_comment( $comment->get_id() ) ) ) {
             return new \WP_Error( 'pm_comment', __( 'Comment not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
         return $this->item_response( self::prepare_comment( $comment ) );
+    }
+
+    /**
+     * Top-level comments on private items the current user may not see.
+     *
+     * @return int[]
+     */
+    private static function hidden_ids() {
+        $ids = [];
+
+        foreach ( array_keys( Privacy::TYPES ) as $type ) {
+            $ids = array_merge( $ids, Privacy::hidden_comment_ids( $type ) );
+        }
+
+        return $ids;
+    }
+
+    /**
+     * Whether a thread's top comment is hidden from the current user.
+     *
+     * @param Comment|null $thread Top-level comment.
+     *
+     * @return bool
+     */
+    private static function is_hidden( $thread ) {
+        return $thread && in_array( $thread->get_id(), self::hidden_ids(), true );
+    }
+
+    /**
+     * Condition that drops hidden comments and the replies under them.
+     *
+     * @param string $table Comments table name.
+     *
+     * @return string " AND ..." or ''.
+     */
+    private static function where_visible( $table ) {
+        $ids = self::hidden_ids();
+
+        if ( ! $ids ) {
+            return '';
+        }
+
+        $in = implode( ',', array_map( 'absint', $ids ) );
+
+        return " AND {$table}.id NOT IN ({$in}) AND NOT ( {$table}.commentable_type = 'comment' AND {$table}.commentable_id IN ({$in}) )";
     }
 
     public function store( WP_REST_Request $request ) {
