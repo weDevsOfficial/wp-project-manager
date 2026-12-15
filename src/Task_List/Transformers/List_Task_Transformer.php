@@ -120,7 +120,7 @@ class List_Task_Transformer extends TransformerAbstract {
         return false;
     }
 
-    // Eager-loaded relation, or the legacy GROUP_CONCAT string if an extension still selects it.
+    // Assignee rows set by Task_Controller::get_tasks(), or the legacy GROUP_CONCAT string if an extension still selects it.
     private function assignee_rows( $item ) {
         $assignees = $item->assignees;
 
@@ -146,7 +146,7 @@ class List_Task_Transformer extends TransformerAbstract {
 
         foreach ( $assignees as $assign ) {
             $row = (object) array_intersect_key(
-                $assign->getAttributes(),
+                $assign->to_array(),
                 array_flip( [ 'assigned_to', 'assigned_at', 'completed_at', 'started_at', 'status' ] )
             );
 

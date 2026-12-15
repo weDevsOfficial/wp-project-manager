@@ -210,7 +210,7 @@ class Dashboard_Controller extends RestController {
         $user_id = $this->user_id;
 
         $query->where( function ( $q ) use ( $managed, $user_id ) {
-            $q->whereHas( 'assignees', function ( $a ) use ( $user_id ) {
+            $q->whereAssignee( function ( $a ) use ( $user_id ) {
                 $a->where( 'assigned_to', $user_id );
             } );
 
@@ -858,14 +858,18 @@ class Dashboard_Controller extends RestController {
         $milestones = ( new \WeDevs\PM\Milestone\DataStore\Milestone_Store() )->open_milestones( $this->is_admin ? null : $this->scope_ids() );
 
         if ( ! $this->is_admin && $milestones ) {
-            $private_meta = array_flip( array_map( 'intval', \WeDevs\PM\Common\Models\Meta::whereIn( 'entity_id', array_map( function ( $m ) {
-                    return $m->get_id();
-                }, $milestones ) )
-                ->where( 'entity_type', 'milestone' )
-                ->where( 'meta_key', 'privacy' )
-                ->where( 'meta_value', 1 )
-                ->pluck( 'entity_id' )
-                ->all() ) );
+            $private_meta = array_flip( array_map( function ( $meta ) {
+                return (int) $meta->entity_id;
+            }, ( new \WeDevs\PM\Common\DataStore\Meta_Store() )->query( [
+                'where' => [
+                    'entity_id'   => array_map( function ( $m ) {
+                        return $m->get_id();
+                    }, $milestones ),
+                    'entity_type' => 'milestone',
+                    'meta_key'    => 'privacy', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+                    'meta_value'  => 1, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column.
+                ],
+            ] ) ) );
 
             $can_private = [];
             $milestones  = array_filter( $milestones, function ( $m ) use ( $private_meta, &$can_private ) {
@@ -967,7 +971,7 @@ class Dashboard_Controller extends RestController {
     protected function my_workload( $days = 7 ) {
         $today = Carbon::today();
         $mine  = function () {
-            return (clone $this->task_query())->whereHas( 'assignees', function ( $a ) {
+            return (clone $this->task_query())->whereAssignee( function ( $a ) {
                 $a->where( 'assigned_to', $this->user_id );
             } );
         };

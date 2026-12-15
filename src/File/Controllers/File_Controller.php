@@ -8,7 +8,7 @@ use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Core\File_System\File_System;
 use WeDevs\PM\Common\Traits\Request_Filter;
-use WeDevs\PM\Common\Models\Meta;
+use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\REST\RestController;
 use WeDevs\PM\User\Helper\User_Response;
 
@@ -121,10 +121,7 @@ class File_Controller extends RestController {
         $this->store->reparent( $project_id, $file->get_id(), intval( $file->parent ) );
 
         // Privacy/title/description rows outlived the file they described.
-        Meta::where( 'entity_id', $file->get_id() )
-            ->where( 'project_id', $project_id )
-            ->where( 'entity_type', 'file' )
-            ->delete();
+        ( new Meta_Store() )->delete_where( [ 'entity_id' => $file->get_id(), 'project_id' => $project_id, 'entity_type' => 'file' ] );
 
         File_System::delete( $file->attachment_id );
         $this->store->delete( $file->get_id() );

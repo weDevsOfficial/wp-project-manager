@@ -271,6 +271,120 @@ abstract class Base_Store implements Data_Store {
     }
 
     /**
+     * The first row matching $where, as the ORM's where()->first() read it.
+     *
+     * @param array  $where   Column => value, as query()'s where.
+     * @param string $orderby Column.
+     * @param string $order   ASC or DESC.
+     * @param string $extra   Prepared condition from code (" AND ..."), or ''.
+     *
+     * @return Base_Model|null
+     */
+    public function find_first( array $where, $orderby = 'id', $order = 'ASC', $extra = '' ) {
+        $items = $this->query( [
+            'where'    => $where,
+            'extra'    => $extra,
+            'orderby'  => $orderby,
+            'order'    => $order,
+            'per_page' => 1,
+        ] );
+
+        return $items ? $items[0] : null;
+    }
+
+    /**
+     * The first row with these values, or a new one written with them, as
+     * the ORM's firstOrCreate() did (hooks fire only on create).
+     *
+     * @param array $attributes Column => value.
+     *
+     * @return Base_Model|null
+     */
+    public function find_or_create( array $attributes ) {
+        $item = $this->find_first( $attributes );
+
+        return $item ? $item : $this->create_item( $attributes );
+    }
+
+    /**
+     * Update the rows matching $where without hooks, as the ORM's query
+     * builder update() did: updated_at is stamped, updated_by is not.
+     *
+     * @param array  $where Column => value, as query()'s where; empty updates nothing.
+     * @param array  $data  New column values.
+     * @param string $extra Prepared condition from code (" AND ..."), or ''.
+     *
+     * @return void
+     */
+    public function update_where( array $where, array $data, $extra = '' ) {
+        global $wpdb;
+
+        $model = $this->model;
+        $table = esc_sql( $model::table() );
+        $row   = $this->only_fields( $data );
+        $sql   = $this->where( [ 'where' => $where, 'extra' => $extra ] );
+
+        if ( ! $where || ! $row || '' === $sql ) {
+            return;
+        }
+
+        if ( $model::TIMESTAMPS ) {
+            // The builder stamped PHP's clock, which WordPress keeps in UTC.
+            $row['updated_at'] = current_time( 'mysql', true );
+        }
+
+        $set = [];
+
+        foreach ( $row as $column => $value ) {
+            $set[] = null === $value ? "`{$column}` = NULL" : $wpdb->prepare( "`{$column}` = %s", $value ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- column allow-listed.
+        }
+
+        $wpdb->query( "UPDATE {$table} SET " . implode( ', ', $set ) . $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, values and where prepared.
+    }
+
+    /**
+     * Insert rows as given, without hooks or timestamps, as the ORM's
+     * query-builder insert() did.
+     *
+     * @param array[] $rows Column => value per row; columns other than the
+     *                      model's, the timestamps and the scope are dropped.
+     *
+     * @return void
+     */
+    public function insert_rows( array $rows ) {
+        global $wpdb;
+
+        $model   = $this->model;
+        $columns = array_flip( array_merge( $model::FIELDS, [ 'created_at', 'updated_at' ], array_keys( $this->scope ) ) );
+
+        foreach ( $rows as $row ) {
+            $row = array_intersect_key( (array) $row, $columns );
+
+            if ( $row ) {
+                $wpdb->insert( $model::table(), $row );
+            }
+        }
+    }
+
+    /**
+     * Delete the rows matching $where one by one with their hooks, as the
+     * ORM's destroy() and per-model delete() did. An empty $where deletes nothing.
+     *
+     * @param array $where Column => value, as query()'s where.
+     *
+     * @return void
+     */
+    public function delete_each( array $where ) {
+        if ( ! $where ) {
+            return;
+        }
+
+        foreach ( $this->query( [ 'where' => $where ] ) as $item ) {
+            $this->delete( $item->get_id() );
+        }
+    }
+
+    /**
      * A page of rows with the total, counted first as the ORM's paginate() did.
      *
      * @param array  $where    Column => value, as query()'s where.
@@ -410,7 +524,7 @@ abstract class Base_Store implements Data_Store {
      *
      * @return bool
      */
-    private static function same_value( $value, $stored ) {
+    protected static function same_value( $value, $stored ) {
         if ( $value === $stored ) {
             return true;
         }

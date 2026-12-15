@@ -11,7 +11,7 @@ use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Common\Models\Board;
+use WeDevs\PM\Common\DataStore\Board_Store;
 use Illuminate\Database\Capsule\Manager as DB;
 use WeDevs\PM\REST\RestController;
 
@@ -230,68 +230,66 @@ class Search_Controller extends RestController {
 
 	function search_in_broad ($string,  $project_id = false, $type = [] ) {
 
-		$board = Board::with([
-			'metas'	=> function( $q ) {
-				$q->where( 'meta_key', 'privacy' )->where( 'meta_value', 1);
-			}
-		])
-		->where( 'title', 'like', '%'. $string.'%')
-		->orderBy( 'created_at', 'DESC' );
+		global $wpdb;
+
+		$where = [];
+		$extra = $wpdb->prepare( ' AND title LIKE %s', '%' . $string . '%' );
 
 		if ( $project_id ) {
-			$board = $board->where( 'project_id', $project_id );
-			$board = $this->board_privacy( $board, $type, $project_id );
-
-
+			$where['project_id'] = $project_id;
+			$extra              .= $this->board_privacy( $type, $project_id );
 		} else {
 			if (! wedevs_pm_has_manage_capability() ) {
 
 				$project_ids = $this->user_in_projects();
 
-				$board = $board->whereIn( 'project_id', $project_ids );
+				$where['project_id'] = array_values( (array) $project_ids );
 				foreach ( $project_ids as $pid ) {
-					$board = $this->board_privacy( $board, $type, $pid );
+					$extra .= $this->board_privacy( $type, $pid );
 				}
 			}
 		}
 
-
-
 		if ( ! empty( $type ) ) {
-			$board = $board->whereIn( 'type', $type );
+			$where['type'] = array_values( (array) $type );
 		}
 
-		$board = $board->get(['id', 'title', 'description', 'type', 'project_id']);
-
-		return $this->format_items( $board, 'board' );
+		return $this->format_items( ( new Board_Store() )->search( $where, $extra ), 'board' );
 	}
 
 
-	function board_privacy ( $board, $board_type, $project_id ) {
+	/**
+	 * Prepared condition hiding the boards made private in a project, or ''
+	 * when the user may see them.
+	 *
+	 * @param string[] $board_type Board types searched.
+	 * @param int      $project_id Project id.
+	 *
+	 * @return string
+	 */
+	function board_privacy ( $board_type, $project_id ) {
+		global $wpdb;
 
 		if ( wedevs_pm_is_manager( $project_id ) ) {
-			return $board;
+			return '';
 		}
 
 		if ( in_array( 'milestone', $board_type ) && wedevs_pm_user_can( 'view_private_milestone', $project_id ) ) {
-			return $board;
+			return '';
 		}
 
 		if ( in_array( 'discussion_board', $board_type ) && wedevs_pm_user_can( 'view_private_message', $project_id ) ) {
-			return $board;
+			return '';
 		}
 
 		if ( in_array( 'task_list', $board_type ) && wedevs_pm_user_can( 'view_private_list', $project_id ) ) {
-			return $board;
+			return '';
 		}
 
-		$board = $board->doesntHave( 'metas', 'and', function ($query) use ( $project_id ) {
-			$query->where( 'meta_key', '=', 'privacy' )
-					->where( 'meta_value', '!=', '0' )
-					->where( 'project_id', '=', $project_id );
-			});
+		$boards = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+		$meta   = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
 
-		return $board;
+		return $wpdb->prepare( " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE m.entity_id = {$boards}.id AND m.entity_type IN ( 'milestone', 'task_list', 'discussion_board' ) AND m.meta_key = 'privacy' AND m.meta_value != '0' AND m.project_id = %s )", $project_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
 	}
 	/**
 	 * Get Results of search
@@ -400,7 +398,7 @@ class Search_Controller extends RestController {
 
 		if ( ! wedevs_pm_user_can( 'view_private_task', $project_id ) ) {
 			// when tasks are praivate and not ability to view
-			$tasks = $tasks->doesntHave( 'metas', 'and', function ( $query ) use( $project_id ) {
+			$tasks = $tasks->withoutMeta( function ( $query ) use( $project_id ) {
 					$query->where( 'meta_key', '=', 'privacy' )
 						->where( 'meta_value', '!=', '0' )
 						->where( 'project_id', '=', $project_id );
@@ -410,13 +408,13 @@ class Search_Controller extends RestController {
 
 		// When list is private and not avility to view list
 		if ( ! wedevs_pm_user_can( 'view_private_list', $project_id )  ) {
-			$tasks = $tasks->doesntHave( 'task_lists.metas', 'and', function ( $query ) use ( $project_id ) {
-
+			$tasks = $tasks->whereDoesntHave( 'task_lists', function ( $lists ) use ( $project_id ) {
+				$lists->hasMeta( function ( $query ) use ( $project_id ) {
 					$query->where( 'meta_key', '=', 'privacy' )
 						->where( 'meta_value', '!=', '0' )
 						->where( 'project_id', '=', $project_id );
-
-				});
+				} );
+			} );
 		}
 
 		return $tasks;

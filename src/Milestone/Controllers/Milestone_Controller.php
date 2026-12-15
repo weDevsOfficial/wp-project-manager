@@ -8,9 +8,8 @@ use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\Traits\Request_Filter;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
+use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Discussion_Board\Controllers\Discussion_Board_Controller;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\Task\Models\Task;
@@ -179,14 +178,14 @@ class Milestone_Controller extends RestController {
     private static function add_achieve_date( Milestone $milestone, $achieve_date ) {
         $time = $achieve_date && is_scalar( $achieve_date ) ? strtotime( (string) $achieve_date ) : false;
 
-        // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-        Meta::create([
+        // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta columns, not WordPress core meta tables.
+        ( new Meta_Store() )->create_item( [
             'entity_id'   => $milestone->id,
             'entity_type' => 'milestone',
             'meta_key'    => 'achieve_date',
             'meta_value'  => $achieve_date ? gmdate( 'Y-m-d H:i:s', (int) $time ) : null,
             'project_id'  => $milestone->project_id,
-        ]);
+        ] );
         // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
     }
 
@@ -217,17 +216,17 @@ class Milestone_Controller extends RestController {
         $milestone = $this->store->update_item( $milestone, $data );
 
         if ( $achieve_date && is_scalar( $achieve_date ) ) {
-            // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-            $meta = Meta::firstOrCreate([
+            $metas = new Meta_Store();
+            $meta  = $metas->find_or_create( [
                 'entity_id'   => $milestone->id,
                 'entity_type' => 'milestone',
-                'meta_key'    => 'achieve_date',
+                'meta_key'    => 'achieve_date', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
                 'project_id'  => $milestone->project_id,
-            ]);
-            // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            ] );
 
-            $meta->meta_value = gmdate( 'Y-m-d H:i:s', (int) strtotime( (string) $achieve_date ) );
-            $meta->save();
+            if ( $meta ) {
+                $metas->update_item( $meta, [ 'meta_value' => gmdate( 'Y-m-d H:i:s', (int) strtotime( (string) $achieve_date ) ) ] ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column.
+            }
         }
 
         do_action( 'wedevs_cpm_milestone_update', $milestone_id, $project_id, $request->get_params() );
@@ -287,7 +286,7 @@ class Milestone_Controller extends RestController {
                 continue;
             }
 
-            Boardable::firstOrCreate( [
+            ( new Boardable_Store() )->find_or_create( [
                 'board_id'       => $milestone->id,
                 'board_type'     => 'milestone',
                 'boardable_id'   => $task_id,
@@ -311,11 +310,12 @@ class Milestone_Controller extends RestController {
             return new \WP_Error( 'pm_milestone', __( 'Milestone or task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        Boardable::where( 'board_id', $milestone_id )
-            ->where( 'board_type', 'milestone' )
-            ->where( 'boardable_id', $task_id )
-            ->where( 'boardable_type', 'task' )
-            ->delete();
+        ( new Boardable_Store() )->delete_where( [
+            'board_id'       => $milestone_id,
+            'board_type'     => 'milestone',
+            'boardable_id'   => $task_id,
+            'boardable_type' => 'task',
+        ] );
 
         return [
             'message' => __( 'Task unlinked from milestone.', 'wedevs-project-manager' ),
@@ -524,10 +524,7 @@ class Milestone_Controller extends RestController {
      * @return \Illuminate\Database\Eloquent\Relations\BelongsToMany
      */
     private static function linked( Milestone $milestone, $class, $type ) {
-        return ( new Board() )->forceFill( [ 'id' => $milestone->get_id() ] )
-            ->belongsToMany( $class, wedevs_pm_tb_prefix() . 'pm_boardables', 'board_id', 'boardable_id' )
-            ->where( 'boardable_type', $type )
-            ->where( 'board_type', 'milestone' );
+        return Task::board_relation( $milestone->get_id(), 'milestone', $class, $type );
     }
 
     /**

@@ -8,8 +8,6 @@ use WeDevs\PM\Common\Traits\Model_Events;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\User\Models\User;
-use WeDevs\PM\Activity\Models\Activity;
-use WeDevs\PM\Common\Models\Meta;
 use WeDevs\PM\Role\DataStore\Role_Store;
 
 class Project extends Eloquent {
@@ -67,12 +65,26 @@ class Project extends Eloquent {
         return $this->hasMany( 'WeDevs\PM\Task\Models\Task', 'project_id' );
     }
 
-    public function activities() {
-        return $this->hasMany( 'WeDevs\PM\Activity\Models\Activity', 'project_id' );
-    }
+    /**
+     * Projects with a pm_meta row of theirs (project_id), as
+     * whereHas('meta', $where) read them.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query Query.
+     * @param callable|null                         $where Narrows the pm_meta row.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeWhereMeta( $query, $where = null ) {
+        $projects = $this->getTable();
+        $meta     = wedevs_pm_tb_prefix() . 'pm_meta';
 
-    public function meta() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'project_id' );
+        return $query->whereExists( function ( $q ) use ( $projects, $meta, $where ) {
+            $q->from( $meta )->whereColumn( "{$projects}.id", "{$meta}.project_id" );
+
+            if ( $where ) {
+                $where( $q );
+            }
+        } );
     }
 
     public function managers() {
@@ -89,9 +101,12 @@ class Project extends Eloquent {
 
     public function getFavouriteAttribute(  ) {
         $user_id = get_current_user_id();
-        $favourite = $this->meta()->where('meta_key', '=', 'favourite_project' )
-                ->where( 'entity_type', 'project' )
-                ->where( 'entity_id', '=', $user_id )->first();
+        $favourite = ( new \WeDevs\PM\Common\DataStore\Meta_Store() )->find_first( [
+            'project_id'  => $this->id,
+            'meta_key'    => 'favourite_project', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+            'entity_type' => 'project',
+            'entity_id'   => $user_id,
+        ] );
         
 
         return empty($favourite) ? null: $favourite;

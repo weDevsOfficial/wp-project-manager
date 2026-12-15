@@ -7,7 +7,7 @@ use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
-use WeDevs\PM\Common\Models\Boardable;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Comment\Controllers\Comment_Controller;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
@@ -216,9 +216,7 @@ class Discussion_Board_Controller extends RestController {
         $this->detach_files( $discussion_board );
 
         // Its user links; the user list belongs to this discussion only.
-        Boardable::where( 'board_id', $discussion_board->get_id() )
-            ->where( 'board_type', 'discussion_board' )
-            ->delete();
+        ( new Boardable_Store() )->delete_where( [ 'board_id' => $discussion_board->get_id(), 'board_type' => 'discussion_board' ] );
 
         $this->store->delete( $discussion_board->get_id() );
 
@@ -230,22 +228,24 @@ class Discussion_Board_Controller extends RestController {
     }
 
     private function attach_milestone( Discussion_Board $board, Milestone $milestone ) {
-        $boardable = Boardable::where( 'boardable_id', $board->id )
-            ->where( 'boardable_type', 'discussion_board' )
-            ->where( 'board_type', 'milestone' )
-            ->first();
+        $boardables = new Boardable_Store();
+        $boardable  = $boardables->find_first( [
+            'boardable_id'   => $board->id,
+            'boardable_type' => 'discussion_board',
+            'board_type'     => 'milestone',
+        ] );
 
         if ( !$boardable ) {
-            $boardable = Boardable::firstOrCreate([
+            $boardables->find_or_create( [
                 'boardable_id'   => $board->id,
                 'boardable_type' => 'discussion_board',
                 'board_id'       => $milestone->id,
                 'board_type'     => 'milestone'
-            ]);
+            ] );
         } else {
-            $boardable->update([
+            $boardables->update_item( $boardable, [
                 'board_id'   => $milestone->id
-            ]);
+            ] );
         }
     }
 
@@ -270,7 +270,7 @@ class Discussion_Board_Controller extends RestController {
                     'boardable_id' => $user_id,
                     'boardable_type' => 'user'
                 ];
-                Boardable::firstOrCreate( $data );
+                ( new Boardable_Store() )->find_or_create( $data );
             }
         }
 
@@ -292,11 +292,12 @@ class Discussion_Board_Controller extends RestController {
             $user_ids = array_filter( $user_ids ); // Remove 0 values
 
             if ( $user_ids ) {
-                Boardable::where( 'board_id', $discussion_board->get_id() )
-                    ->where( 'board_type', 'discussion_board' )
-                    ->where( 'boardable_type', 'user' )
-                    ->whereIn( 'boardable_id', $user_ids )
-                    ->delete();
+                ( new Boardable_Store() )->delete_where( [
+                    'board_id'       => $discussion_board->get_id(),
+                    'board_type'     => 'discussion_board',
+                    'boardable_type' => 'user',
+                    'boardable_id'   => array_values( $user_ids ),
+                ] );
             }
         }
 

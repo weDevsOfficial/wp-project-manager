@@ -94,7 +94,7 @@ class Project_Transformer extends TransformerAbstract {
                 'total_milestones'        => ( new Milestone_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Milestone_Controller::privacy_sql() ] ),
                 'total_comments'          => ( new Comment_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => " AND commentable_type != 'task_activity'" ] ),
                 'total_files'             => ( new File_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => $private_files ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', $private_files ) ) . ')' : '' ] ),
-                'total_activities'        => $item->activities()->count(),
+                'total_activities'        => ( new \WeDevs\PM\Activity\DataStore\Activity_Store() )->count( [ 'where' => [ 'project_id' => $item->id ] ] ),
             ];
         });
     }
@@ -127,10 +127,12 @@ class Project_Transformer extends TransformerAbstract {
             $task_groups[$created_date][] = $task;
         }
 
-        $activities = $item->activities()
-            ->where( 'created_at', '>=', $first_day )
-            ->get()
-            ->toArray();
+        $activities = array_map( function ( $activity ) {
+            return $activity->to_array();
+        }, ( new \WeDevs\PM\Activity\DataStore\Activity_Store() )->query( [
+            'where' => [ 'project_id' => $item->id ],
+            'extra' => $GLOBALS['wpdb']->prepare( ' AND created_at >= %s', $first_day ),
+        ] ) );
 
         $activity_groups = [];
 

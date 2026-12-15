@@ -4,7 +4,6 @@ namespace WeDevs\PM\Activity;
 
 use ReflectionClass;
 use Reflection;
-use WeDevs\PM\Activity\Models\Activity;
 
 class Activity_Log {
 

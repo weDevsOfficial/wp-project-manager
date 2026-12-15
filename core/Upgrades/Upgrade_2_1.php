@@ -57,11 +57,9 @@ class Upgrade_2_1 extends WP_Background_Process {
     }
 
     public function migrate_complete_tasks() {
-        $tasks = Task::with('assignees')->where('status', 1)->get();
+        $tasks = Task::where('status', 1)->get();
         $tasks->map(function ($task) {
-            $completed_by = $task->assignees->filter( function( $assignee ) {
-                return $assignee->completed_at != null;
-            })->first();
+            $completed_by = ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->find_first( [ 'task_id' => $task->id ], 'id', 'ASC', ' AND completed_at IS NOT NULL' );
             
             if ( ! empty($completed_by) ) {
                 $task->completed_by = $completed_by->assigned_to;

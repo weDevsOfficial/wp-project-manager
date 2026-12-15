@@ -6,12 +6,7 @@ use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
 use WeDevs\PM\Common\Traits\Model_Events;
 use WeDevs\PM\Task\Task_Model_Trait;
 use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Activity\Models\Activity;
 use Carbon\Carbon;
 
 
@@ -77,30 +72,95 @@ class Task extends Eloquent {
         return $query->where( 'parent_id', $this->id );
     }
 
-    public function boards() {
-        return $this->belongsToMany( 'WeDevs\PM\Common\Models\Board', wedevs_pm_tb_prefix() . 'pm_boardables', 'boardable_id', 'board_id' )
-            ->where( wedevs_pm_tb_prefix() . 'pm_boardables.boardable_type', 'task');
+    /**
+     * Tasks linked to at least one board, as whereHas('boards', $where) read them.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query Query.
+     * @param callable|null                         $where Narrows the pm_boards row.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeOnBoard( $query, $where = null ) {
+        $tasks      = $this->getTable();
+        $boards     = wedevs_pm_tb_prefix() . 'pm_boards';
+        $boardables = wedevs_pm_tb_prefix() . 'pm_boardables';
+
+        return $query->whereExists( function ( $q ) use ( $tasks, $boards, $boardables, $where ) {
+            $q->from( $boards )
+                ->join( $boardables, "{$boards}.id", '=', "{$boardables}.board_id" )
+                ->whereColumn( "{$tasks}.id", "{$boardables}.boardable_id" )
+                ->where( "{$boardables}.boardable_type", 'task' );
+
+            if ( $where ) {
+                $where( $q );
+            }
+        } );
     }
 
-    public function boardables() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Boardable', 'boardable_id' )->where( 'boardable_type', 'task' );
+    /**
+     * Tasks with an assignee row, as whereHas('assignees', $where) read them.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query Query.
+     * @param callable|null                         $where Narrows the pm_assignees row.
+     * @param bool                                  $not   True for tasks without such a row.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeWhereAssignee( $query, $where = null, $not = false ) {
+        $tasks     = $this->getTable();
+        $assignees = wedevs_pm_tb_prefix() . 'pm_assignees';
+
+        return $query->whereExists( function ( $q ) use ( $tasks, $assignees, $where ) {
+            $q->from( $assignees )->whereColumn( "{$tasks}.id", "{$assignees}.task_id" );
+
+            if ( $where ) {
+                $where( $q );
+            }
+        }, 'and', $not );
     }
 
-    public function sub_boardables() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Boardable', 'boardable_id' )->where( 'boardable_type', 'sub_task' );
+    /**
+     * Tasks without a task meta row, as doesntHave('metas', 'and', $where) read them.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query Query.
+     * @param callable|null                         $where Narrows the pm_meta row.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeWithoutMeta( $query, $where = null ) {
+        $tasks = $this->getTable();
+        $meta  = wedevs_pm_tb_prefix() . 'pm_meta';
+
+        return $query->whereNotExists( function ( $q ) use ( $tasks, $meta, $where ) {
+            $q->from( $meta )->whereColumn( "{$tasks}.id", "{$meta}.entity_id" )->where( 'entity_type', 'task' );
+
+            if ( $where ) {
+                $where( $q );
+            }
+        } );
     }
 
-    public function assignees() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Assignee', 'task_id' );
+    /**
+     * Items of a board as the board's ORM relation read them, pivot row
+     * included (milestone lists and tasks, kanban column tasks).
+     *
+     * @param int    $board_id       Board id.
+     * @param string $board_type     Board type.
+     * @param string $class          Item model class (Task or Task_List).
+     * @param string $boardable_type Item type.
+     *
+     * @return \Illuminate\Database\Eloquent\Relations\BelongsToMany
+     */
+    public static function board_relation( $board_id, $board_type, $class = self::class, $boardable_type = 'task' ) {
+        return ( new $class() )->forceFill( [ 'id' => (int) $board_id ] )
+            ->belongsToMany( $class, wedevs_pm_tb_prefix() . 'pm_boardables', 'board_id', 'boardable_id' )
+            ->where( 'boardable_type', $boardable_type )
+            ->where( 'board_type', $board_type );
     }
-    
+
     public function user() {
         return $this->belongsToMany( 'WeDevs\PM\User\Models\User', wedevs_pm_tb_prefix() . 'pm_assignees', 'task_id', 'assigned_to' )
             ->withPivot('completed_at', 'assigned_at', 'started_at', 'status');
-    }
-
-    public function activities() {
-        return $this->hasMany( 'WeDevs\PM\Activity\Models\Activity', 'resource_id' )->where( 'resource_type', 'task' )->orderBy( 'created_at', 'DESC' );
     }
 
     public function projects() {
@@ -109,11 +169,6 @@ class Task extends Eloquent {
 
     public function task_model( $key = '' ) {
         return apply_filters( 'wedevs_task_model', $this, $key );
-    }
-
-    public function metas() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'entity_id' )
-            ->where( 'entity_type', 'task' );
     }
 
     public function completer() {

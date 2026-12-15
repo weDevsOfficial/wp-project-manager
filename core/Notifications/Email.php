@@ -148,7 +148,7 @@ class Email {
             $task       = \WeDevs\PM\Task\Models\Task::find( $entity_id );
             $is_private = $task ? intval( $task->is_private ) === 1 : false;
         } elseif ( ! $is_private && in_array( $type, [ 'discussion_board', 'task_list', 'milestone' ], true ) ) {
-            $board      = \WeDevs\PM\Common\Models\Board::find( $entity_id );
+            $board      = ( new \WeDevs\PM\Common\DataStore\Board_Store() )->read( $entity_id );
             $is_private = $board ? intval( $board->is_private ) === 1 : false;
         }
 
@@ -158,14 +158,15 @@ class Email {
 
         // A public task inside a private list is hidden the same way the REST API hides it.
         if ( 'task' === $type ) {
-            $boardable = \WeDevs\PM\Common\Models\Boardable::where( 'boardable_id', $entity_id )
-                ->whereIn( 'boardable_type', [ 'task', 'sub_task' ] )
-                ->where( 'board_type', 'task_list' )
-                ->first();
+            $boardable = ( new \WeDevs\PM\Common\DataStore\Boardable_Store() )->find_first( [
+                'boardable_id'   => $entity_id,
+                'boardable_type' => [ 'task', 'sub_task' ],
+                'board_type'     => 'task_list',
+            ] );
 
             if ( $boardable ) {
                 $list_meta = wedevs_pm_get_meta( $boardable->board_id, $project_id, 'task_list', 'privacy' );
-                $list      = \WeDevs\PM\Common\Models\Board::find( $boardable->board_id );
+                $list      = ( new \WeDevs\PM\Common\DataStore\Board_Store() )->read( $boardable->board_id );
 
                 if ( ( $list_meta && intval( $list_meta->meta_value ) === 1 ) || ( $list && intval( $list->is_private ) === 1 ) ) {
                     return wedevs_pm_user_can( 'view_private_list', $project_id, $user_id );

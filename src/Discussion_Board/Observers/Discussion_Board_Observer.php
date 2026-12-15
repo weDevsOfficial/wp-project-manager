@@ -3,7 +3,7 @@
 namespace WeDevs\PM\Discussion_Board\Observers;
 
 use WeDevs\PM\Core\Database\Model_Observer;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
 use Reflection;
 
@@ -57,7 +57,7 @@ class Discussion_Board_Observer extends Model_Observer {
     }
 
     private function log_activity( Discussion_Board $item, $action, $action_type, $meta = null ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,

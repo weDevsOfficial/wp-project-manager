@@ -1,7 +1,6 @@
 <?php
 namespace WeDevs\PM\Imports\Controllers;
 
-use WeDevs\PM\Imports\Models\Import;
 use WP_REST_Request;
 use WeDevs\PM\Imports\Helpers\Trello_helper ;
 use WeDevs\PM\Imports\Helpers\Import_helper as Import_helper ;

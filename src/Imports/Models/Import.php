@@ -2,17 +2,24 @@
 
 namespace WeDevs\PM\Imports\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Import extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    protected $table = 'pm_imports';
+/**
+ * A pm_imports row: a remote (Trello) id mapped to the local item made from it.
+ */
+class Import extends Base_Model {
 
-    protected $fillable = [
+    const TABLE = 'pm_imports';
+
+    const FIELDS = [
         'type',
         'remote_id',
         'local_id',
         'creator_id',
-        'source'
+        'source',
     ];
 }

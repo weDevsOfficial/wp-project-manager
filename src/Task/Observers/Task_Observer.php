@@ -3,7 +3,7 @@
 namespace WeDevs\PM\Task\Observers;
 
 use WeDevs\PM\Core\Database\Model_Observer;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Task\Models\Task;
 use Carbon\Carbon;
 
@@ -156,7 +156,7 @@ class Task_Observer extends Model_Observer {
     }
 
     public static function log_activity( Task $item, $action, $action_type, $meta = null ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,

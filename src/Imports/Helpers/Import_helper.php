@@ -4,19 +4,16 @@ namespace WeDevs\PM\Imports\Helpers;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Imports\Models\Import ;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Imports\DataStore\Import_Store;
 use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM\Common\Models\Assignee;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
 
 
 class Import_helper {
 
     public static function check_if_exsit($id,$source,$type){
-        $total=  Import::where('remote_id',$id)
-            ->where('type',$type)
-            ->where('source',$source)
-            ->count();
+        $total = ( new Import_Store() )->count( [ 'where' => [ 'remote_id' => $id, 'type' => $type, 'source' => $source ] ] );
         if($total > 0){
             return true ;
         }else{
@@ -44,7 +41,7 @@ class Import_helper {
                         'creator_id' => get_current_user_id(),
                         'source' => 'trello'
                     ];
-                    Import::create($response_data);
+                    ( new Import_Store() )->create_item($response_data);
                 }
             }
         }
@@ -58,10 +55,7 @@ class Import_helper {
                     $remote_id = $lst->idBoard . '_' . $lst->id ;
                     $if_exist = self::check_if_exsit($remote_id,'trello','boards_lists');
                     if(!$if_exist){
-                        $project = Import::where('remote_id',$lst->idBoard)
-                            ->where('type','boards')
-                            ->where('source','trello')
-                            ->first();
+                        $project = ( new Import_Store() )->find_first( [ 'remote_id' => $lst->idBoard, 'type' => 'boards', 'source' => 'trello' ] );
                         $data = [
                             'project_id' => $project->local_id,
                             'title' => $lst->name,
@@ -77,7 +71,7 @@ class Import_helper {
                             'creator_id' => get_current_user_id(),
                             'source' => 'trello'
                         ];
-                        Import::create($response_data);
+                        ( new Import_Store() )->create_item($response_data);
                     }
                 }
             }
@@ -92,10 +86,7 @@ class Import_helper {
                     $remote_id = $crd->idBoard . '_' . $crd->idList . '_' . $crd->id;
                     $if_exist = self::check_if_exsit($remote_id,'trello','boards_lists_cards');
                     if(!$if_exist){
-                        $task_list = Import::where('remote_id',$crd->idBoard.'_'.$crd->idList)
-                            ->where('type','boards_lists')
-                            ->where('source','trello')
-                            ->first();
+                        $task_list = ( new Import_Store() )->find_first( [ 'remote_id' => $crd->idBoard . '_' . $crd->idList, 'type' => 'boards_lists', 'source' => 'trello' ] );
                         $task_list_local_id_array = explode('_',$task_list->local_id);
                         $data = [
                             'project_id' => $task_list_local_id_array[0],
@@ -113,7 +104,7 @@ class Import_helper {
                                 'boardable_id'=>$response->id,
                                 'boardable_type'=>'task'
                             ];
-                        Boardable::create($boardables);
+                        ( new Boardable_Store() )->create_item($boardables);
                         $response_data = [
                             'type' => 'boards_lists_cards',
                             'remote_id' => $remote_id,
@@ -121,7 +112,7 @@ class Import_helper {
                             'creator_id' => get_current_user_id(),
                             'source' => 'trello'
                         ];
-                        Import::create($response_data);
+                        ( new Import_Store() )->create_item($response_data);
                     }
 
                 }
@@ -137,11 +128,13 @@ class Import_helper {
                     $remote_id = $chklst->idBoard . '_' . $chklst->idCard . '_' . $chklst->id;
                     $if_exist = self::check_if_exsit($remote_id,'trello','boards_lists_cards_checklist');
                     if(!$if_exist){
-                        $project = Import::where('remote_id','LIKE' ,$chklst->idBoard.'%')
-                            ->where('remote_id','LIKE' ,'%'.$chklst->idCard)
-                            ->where('type','boards_lists_cards')
-                            ->where('source','trello')
-                            ->first();
+                        global $wpdb;
+                        $project = ( new Import_Store() )->find_first(
+                            [ 'type' => 'boards_lists_cards', 'source' => 'trello' ],
+                            'id',
+                            'ASC',
+                            $wpdb->prepare( ' AND remote_id LIKE %s AND remote_id LIKE %s', $chklst->idBoard . '%', '%' . $chklst->idCard )
+                        );
                         $project_checklist_array = explode('_',$project->local_id);
                         $data = [
                             'task_id' => $project_checklist_array[2],
@@ -157,7 +150,7 @@ class Import_helper {
                             'boardable_id'=>$response->id,
                             'boardable_type'=>'sub_task'
                         ];
-                        Boardable::create($boardables);
+                        ( new Boardable_Store() )->create_item($boardables);
                         $response_data = [
                             'type' => 'boards_lists_cards_checklist',
                             'remote_id' => $remote_id,
@@ -165,7 +158,7 @@ class Import_helper {
                             'creator_id' => get_current_user_id(),
                             'source' => 'trello'
                         ];
-                        Import::create($response_data);
+                        ( new Import_Store() )->create_item($response_data);
                     }
                 }
             }
@@ -177,10 +170,7 @@ class Import_helper {
         if(!empty($users)){
             foreach($users as $user){
                 $local_data = $user['project_id'] . '_' . $user['list_id'] . '_' . $user['task_id'];
-                $project = Import::where('remote_id',$local_data)
-                    ->where('type','boards_lists_cards')
-                    ->where('source','trello')
-                    ->first();
+                $project = ( new Import_Store() )->find_first( [ 'remote_id' => $local_data, 'type' => 'boards_lists_cards', 'source' => 'trello' ] );
                 $project_arr = explode('_',$project->local_id);
                 foreach($user['user_res'] as $ind_user){
                     $user_id = username_exists($ind_user->username);
@@ -211,7 +201,7 @@ class Import_helper {
                         'role_id'    => 2 , // co-worker ;
                         'project_id' => $local_project_id ,
                     ]);
-                    Assignee::firstOrCreate( [
+                    ( new Assignee_Store() )->find_or_create( [
                         'task_id'     => $local_task_id,
                         'assigned_to' => $user_id,
                         'project_id'  => $local_project_id,

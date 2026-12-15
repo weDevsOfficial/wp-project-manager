@@ -2,18 +2,20 @@
 
 namespace WeDevs\PM\Common\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Common\Traits\Board_Status;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Board extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    use Model_Events, Board_Status;
+/**
+ * A pm_boards row of any type (task list, milestone, discussion, kanban column).
+ */
+class Board extends Base_Model {
 
-    protected $table = 'pm_boards';
+    const TABLE = 'pm_boards';
 
-    protected $fillable = [
+    const FIELDS = [
         'title',
         'description',
         'order',
@@ -23,9 +25,4 @@ class Board extends Eloquent {
         'created_by',
         'updated_by',
     ];
-
-    public function metas() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'entity_id' )
-            ->whereIn( 'entity_type', [ 'milestone', 'task_list', 'discussion_board' ] );
-    }
 }

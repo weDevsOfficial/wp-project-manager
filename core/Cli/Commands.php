@@ -5,8 +5,6 @@ use WeDevs\PM\Core\Cli\Cli;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Project\Controllers\Project_Controller;
 use WeDevs\PM\Task_List\Controllers\Task_List_Controller;
 use WeDevs\PM\Task\Controllers\Task_Controller;

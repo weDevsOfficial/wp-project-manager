@@ -10,7 +10,7 @@ use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
-use WeDevs\PM\Common\Models\Meta;
+use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\File\DataStore\File_Store;
 
@@ -100,11 +100,12 @@ class New_Comment_Notification extends Email {
             $type        = __( 'File', 'wedevs-project-manager' );
             $file = ( new File_Store() )->read( $request['commentable_id'] );
             $comment_link = $this->pm_link() . '#/projects/'. $project->id .'/files/'. $file->parent .'/'. $file->type .'/'. $request['commentable_id'];
-            $filemeta = Meta::where( 'project_id', $request['project_id'] )
-                            ->where( 'entity_type', 'file' )
-                            ->where( 'entity_id',  $request['commentable_id'])
-                            ->where( 'meta_key', 'title' )
-                            ->first();
+            $filemeta = ( new Meta_Store() )->find_first( [
+                'project_id'  => $request['project_id'],
+                'entity_type' => 'file',
+                'entity_id'   => $request['commentable_id'],
+                'meta_key'    => 'title', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+            ] );
                             
             $title = $filemeta->meta_value ?? '';
         }

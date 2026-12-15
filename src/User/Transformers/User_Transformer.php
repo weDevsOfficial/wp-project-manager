@@ -12,7 +12,10 @@ use WeDevs\PM\My_Task\Transformers\Project_Transformer;
 use WeDevs\PM\Role\DataStore\Role_Store;
 use WeDevs\PM\Role\REST\Roles_Controller;
 use WeDevs\PM\Task\Transformers\Task_Transformer;
-use WeDevs\PM\Activity\Transformers\Activity_Transformer;
+use WeDevs\PM\Activity\Controllers\Activity_Controller;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
+use WeDevs\PM\REST\RestController;
 use Carbon\Carbon;
 use WeDevs\PM\User\Helper\Avatar;
 use WeDevs\PM\Core\Router\WP_Router;
@@ -125,24 +128,25 @@ class User_Transformer extends TransformerAbstract {
             $project_ids = wp_list_pluck( $project_ids, 'project_id' );
 
             if ( wedevs_pm_has_manage_capability() ){
-                $tasks = $user->tasks()->whereHas('boards')
+                $tasks = $user->tasks()->onBoard()
                     ->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
                     ->parent()
                     ->get();
             } else {
-                $tasks = $user->tasks()->whereHas('boards')
+                $tasks = $user->tasks()->onBoard()
                     ->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
                     ->parent()
-                    ->doesntHave( 'metas', 'and', function ($query) {
+                    ->withoutMeta( function ($query) {
                         $query->where( 'meta_key', '=', 'privacy' )
                             ->where( 'meta_value', '!=', '0' );
 
                     });
-                $tasks = $tasks->doesntHave( 'task_lists.metas', 'and', function ($query) {
-                    $query->where( 'meta_key', '=', 'privacy' )
+                $tasks = $tasks->whereDoesntHave( 'task_lists', function ( $lists ) {
+                    $lists->hasMeta( function ($query) {
+                        $query->where( 'meta_key', '=', 'privacy' )
                             ->where( 'meta_value', '!=', '0' );
-
-                    })->get();
+                    } );
+                } )->get();
             }
 
             $total_current_tasks = $tasks->where( 'status', 'incomplete' )->filter( function( $item ) use ( $today ) {
@@ -220,10 +224,13 @@ class User_Transformer extends TransformerAbstract {
                 });
 
                 $total_complete_tasks = $total_complete_tasks->count();
-                $total_activity = $user->activities->where('created_at', '>=', $start_at )->where('created_at', '<=', $due_date )->count();
+                $total_activity = count( array_filter( ( new Activity_Store() )->query( [ 'where' => [ 'actor_id' => $user->ID ] ] ), function ( $activity ) use ( $start_at, $due_date ) {
+                    // Compared in PHP as the loaded collection's where() did.
+                    return $activity->created_at >= $start_at && $activity->created_at <= $due_date;
+                } ) );
             } else {
                 $total_complete_tasks = $tasks->toBase()->where( 'status', 'complete' )->count();
-                $total_activity = $user->activities->count();
+                $total_activity = ( new Activity_Store() )->count( [ 'where' => [ 'actor_id' => $user->ID ] ] );
             }
 
             return [
@@ -246,17 +253,18 @@ class User_Transformer extends TransformerAbstract {
             $tasks = $item->tasks()
                 ->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
                 ->parent()
-                ->doesntHave( 'metas', 'and', function ($query) {
+                ->withoutMeta( function ($query) {
                     $query->where( 'meta_key', '=', 'privacy' )
                         ->where( 'meta_value', '!=', '0' );
 
                 });
 
-            $tasks = $tasks->doesntHave( 'task_lists.metas', 'and', function ($query) {
-                $query->where( 'meta_key', '=', 'privacy' )
-                    ->where( 'meta_value', '!=', '0' );
-
-                })
+            $tasks = $tasks->whereDoesntHave( 'task_lists', function ( $lists ) {
+                $lists->hasMeta( function ($query) {
+                    $query->where( 'meta_key', '=', 'privacy' )
+                        ->where( 'meta_value', '!=', '0' );
+                } );
+            } )
                 ->get();
         }else {
             $tasks = $item->tasks()->parent()->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)->get();
@@ -281,21 +289,15 @@ class User_Transformer extends TransformerAbstract {
         $page     = $request ? ( $request->get_param( 'mytask_activities_page' ) ?? 1 ) : 1;
         $per_page = $request ? ( $request->get_param( 'mytask_activities_per_page' ) ?? 15 ) : 15;
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        });
+        $page       = is_scalar( $page ) ? max( 1, (int) $page ) : 1;
+        $per_page   = is_scalar( $per_page ) && (int) $per_page > 0 ? (int) $per_page : 15;
+        $scope      = $this->getCurrentScope()->getIdentifier( 'activities' ) . '.';
+        $activities = ( new Activity_Store() )->paginate( [ 'actor_id' => $item->ID, 'project_id' => $project_ids ], $per_page, $page, 'created_at DESC' );
 
-        $activities = $item->activities()
-            ->whereIn( 'project_id', $project_ids )
-            ->orderBy( 'created_at', 'DESC' )
-            ->paginate( $per_page, ['*'] );
-
-        $activities_collection = $activities->getCollection();
-        $resource = $this->collection( $activities_collection, new Activity_Transformer );
-
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $activities ) );
-
-        return $resource;
+        return $this->primitive( [
+            'data' => Activity_Controller::prepare_activities( $activities['items'], $scope ),
+            'meta' => [ 'pagination' => RestController::pagination( $activities['total'], count( $activities['items'] ), $per_page, $page ) ],
+        ] );
     }
 
     public function includeGraph ( User $item ) {
@@ -317,8 +319,11 @@ class User_Transformer extends TransformerAbstract {
             ->toBase()
             ->where('status', 'complete');
 
-        $assigned_tasks  = $item->assignees->toBase();
-        $activities      = $item->activities->toBase();
+        $to_array        = function ( $row ) {
+            return $row->to_array();
+        };
+        $assigned_tasks  = collect( array_map( $to_array, ( new Assignee_Store() )->query( [ 'where' => [ 'assigned_to' => $item->ID ] ] ) ) );
+        $activities      = collect( array_map( $to_array, ( new Activity_Store() )->query( [ 'where' => [ 'actor_id' => $item->ID ] ] ) ) );
         
         for (  $dt = $first_day; $dt<=$today; $dt = gmdate('Y-m-d', strtotime( $dt . '+1 day' ) ) ) {
 

@@ -19,13 +19,16 @@ class Update_Task_Notification extends Email {
         $task_raw = wedevs_pm_get_tasks( [ 'id' => $task->id ] );
         $task_raw = $task_raw['data'];
 
-        $task->load('assignees.assigned_user', 'projects.managers', 'updater');
+        $task->load('projects.managers', 'updater');
         $users = array();
         
-        foreach ($task->assignees->toArray() as $assignee ) {
+        foreach ( ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->query( [ 'where' => [ 'task_id' => $task->id ] ] ) as $row ) {
+            $assignee = $row->to_array();
+
             if( $this->is_enable_user_notification( $assignee['assigned_to'] ) ){
                 if( $this->is_enable_user_notification_for_notification_type( $assignee['assigned_to'] , '_cpm_email_notification_update_task' ) ){
-                    $users[] = $assignee['assigned_user']['user_email'];
+                    $user    = get_userdata( (int) $assignee['assigned_to'] );
+                    $users[] = $user ? $user->user_email : null;
                 }
             }
         }

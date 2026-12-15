@@ -14,20 +14,23 @@ use WeDevs\PM\Task\Transformers\Task_Transformer;
 use WeDevs\PM\Task\Transformers\New_Task_Transformer;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Board;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
+use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\Core\Abstracts\Base_Store;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Common\Traits\Last_Activity;
 use Carbon\Carbon;
-use WeDevs\PM\Common\Models\Assignee;
 use Illuminate\Pagination\Paginator;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
 use WeDevs\PM\Task_List\Transformers\New_Task_List_Transformer;
 use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
-use WeDevs\PM\Activity\Models\Activity;
-use WeDevs\PM\Activity\Transformers\Activity_Transformer;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Activity\Controllers\Activity_Controller;
 use WeDevs\PM\Task_List\Controllers\Task_List_Controller as Task_List_Controller;
 use WeDevs\PM\Settings\DataStore\Task_Type_Store;
 use WeDevs\PM\Task\Helper\Task as Task_Helper;
@@ -173,10 +176,11 @@ class Task_Controller extends RestController {
      * @return bool
      */
     private static function can_view_parent_list( $task_id, $project_id ) {
-        $boardable = Boardable::where( 'boardable_id', $task_id )
-            ->whereIn( 'boardable_type', [ 'task', 'sub_task' ] )
-            ->where( 'board_type', 'task_list' )
-            ->first();
+        $boardable = ( new Boardable_Store() )->find_first( [
+            'boardable_id'   => $task_id,
+            'boardable_type' => [ 'task', 'sub_task' ],
+            'board_type'     => 'task_list',
+        ] );
 
         if ( ! $boardable ) {
             return true;
@@ -184,7 +188,7 @@ class Task_Controller extends RestController {
 
         // A list is private through its is_private column (set on create/update)
         // or its privacy meta (set by the privacy toggle).
-        $board = Board::find( $boardable->board_id );
+        $board = ( new Board_Store() )->read( $boardable->board_id );
         $meta  = wedevs_pm_get_meta( $boardable->board_id, $project_id, 'task_list', 'privacy' );
 
         $is_private = ( $board && intval( $board->is_private ) === 1 )
@@ -215,7 +219,7 @@ class Task_Controller extends RestController {
         }
 
         $project       = Project::find( $project_id );
-        $board         = Board::find( $board_id );
+        $board         = ( new Board_Store() )->read( $board_id );
 
         if ( $project ) {
             $data = apply_filters( 'wedevs_pm_before_create_task', $data, $board_id, $data );
@@ -226,14 +230,15 @@ class Task_Controller extends RestController {
         do_action( 'wedevs_pm_after_update_task', $task, $data );
 
         if ( $task && $board ) {
-            $latest_order = Boardable::latest_order( $board->id, $board->type, 'task' );
-            $boardable    = Boardable::create([
+            $boardables   = new Boardable_Store();
+            $latest_order = $boardables->latest_order( $board->id, $board->type, 'task' );
+            $boardable    = $boardables->create_item( [
                 'board_id'       => $board->id,
                 'board_type'     => $board->type,
                 'boardable_id'   => $task->id,
                 'boardable_type' => 'task',
                 'order'          => $latest_order + 1,
-            ]);
+            ] );
         }
 
         if ( is_array( $assignees ) && $task ) {
@@ -275,7 +280,7 @@ class Task_Controller extends RestController {
         }
 
         $project       = Project::find( $project_id );
-        $board         = Board::find( $board_id );
+        $board         = ( new Board_Store() )->read( $board_id );
 
         if ( $project ) {
             $data = apply_filters( 'wedevs_pm_before_create_task', $data, $board_id, $request->get_params() );
@@ -285,14 +290,15 @@ class Task_Controller extends RestController {
         do_action( 'wedevs_cpm_task_new', $board_id, $task->id, $request->get_params() );
 
         if ( $task && $board ) {
-            $latest_order = Boardable::latest_order( $board->id, $board->type, 'task' );
-            $boardable    = Boardable::create([
+            $boardables   = new Boardable_Store();
+            $latest_order = $boardables->latest_order( $board->id, $board->type, 'task' );
+            $boardable    = $boardables->create_item( [
                 'board_id'       => $board->id,
                 'board_type'     => $board->type,
                 'boardable_id'   => $task->id,
                 'boardable_type' => 'task',
                 'order'          => $latest_order + 1,
-            ]);
+            ] );
         }
 
         if ( is_array( $assignees ) && $task ) {
@@ -370,22 +376,14 @@ class Task_Controller extends RestController {
 
         do_action( 'wedevs_pm_before_assignees', $task, $assignees );
 
+        $store = new Assignee_Store();
+
         foreach ( $assignees as $user_id ) {
             if ( ! intval( $user_id ) ) {
                 continue ;
             }
-            $data = [
-                'task_id'     => $task->id,
-                'assigned_to' => $user_id,
-                'project_id'  => $task->project_id,
-            ];
 
-            $assignee = Assignee::firstOrCreate( $data );
-
-            if ( ! $assignee->assigned_at ) {
-                $assignee->assigned_at = Carbon::now();
-                $assignee->save();
-            }
+            $store->assign( $task->id, $user_id, $task->project_id );
         }
 
         do_action( 'wedevs_pm_after_assignees', $task, $assignees );
@@ -399,22 +397,20 @@ class Task_Controller extends RestController {
             'project_id'  => $task->project_id,
         ];
 
-        $assignee = Assignee::where( $data )->first();
+        $store    = new Assignee_Store();
+        $assignee = $store->find_first( $data );
 
         if ( !$assignee) {
             return false;
         }
 
         if(  $task->status == 'complete' && !$assignee->completed_at ){
-            $assignee->completed_at = Carbon::now();
-            $assignee->status = 1;
-            $assignee->save();
+            // Carbon::now() as before: PHP's clock, which WordPress keeps in UTC.
+            $store->update_item( $assignee, [ 'completed_at' => current_time( 'mysql', true ), 'status' => 1 ] );
         }
 
         if(  $task->status == 'incomplete' && $assignee->completed_at ){
-            $assignee->completed_at = null;
-            $assignee->status = 0;
-            $assignee->save();
+            $store->update_item( $assignee, [ 'completed_at' => null, 'status' => 0 ] );
         }
     }
 
@@ -434,10 +430,11 @@ class Task_Controller extends RestController {
     public static function task_update( $params ) {
         $task_id    = intval( $params['task_id'] );
 
-        $task = Task::with('assignees')->find( $task_id );
+        $task      = Task::find( $task_id );
+        $assignee  = new Assignee_Store();
 
         if ( ! isset( $params['assignees'] ) ) {
-            $assignees  = wp_list_pluck( $task->assignees->toArray(), 'assigned_to' );
+            $assignees  = $assignee->user_ids( $task->id );
         } else {
             $assignees  = empty( $params['assignees'] ) ? [] : array_map( 'intval', $params['assignees'] );
         }
@@ -448,7 +445,9 @@ class Task_Controller extends RestController {
         $params['list_id']    = $task->task_list;
         $is_private           = isset( $params['privacy'] ) ? $params['privacy'] : $task->is_private;
         $type_id              = empty( $params['type_id'] ) ? false : intval( $params['type_id'] );
-        $deleted_users        = $task->assignees()->whereNotIn( 'assigned_to', $assignees )->get()->toArray(); //->delete();
+        $deleted_users        = array_map( function ( $row ) {
+            return $row->to_array();
+        }, $assignee->query( [ 'where' => [ 'task_id' => $task->id ], 'extra' => self::not_in( 'assigned_to', $assignees ) ] ) );
         $deleted_users        = apply_filters( 'wedevs_pm_task_deleted_users', $deleted_users, $task );
         $deleted_users        = wp_list_pluck( $deleted_users, 'id' );
 
@@ -459,7 +458,7 @@ class Task_Controller extends RestController {
         }
 
         if ( $deleted_users ) {
-            Assignee::destroy( $deleted_users );
+            $assignee->delete_each( [ 'id' => $deleted_users ] );
         }
 
         self::getInstance()->attach_assignees( $task, $assignees );
@@ -501,7 +500,7 @@ class Task_Controller extends RestController {
             return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $task         = Task::with('assignees')->find( $task_id );
+        $task         = Task::find( $task_id );
         $status       = $request->get_param( 'status' );
         $old_value    = $task->status;
         $task->status = $status;
@@ -576,15 +575,15 @@ class Task_Controller extends RestController {
         do_action( 'wedevs_cpm_delete_task_prev', $task_id, $project_id, $project_id, $task );
 
         // Delete relations assoicated with the task
-        $task->boardables()->delete();
+        ( new Boardable_Store() )->delete_where( [ 'boardable_id' => $task->id, 'boardable_type' => 'task' ] );
         ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
         ( new Comment_Store() )->delete_on( 'task', $task->id );
 
         //remove task type
         Task_Type_Store::unlink_tasks( $task->id );
 
-        $task->assignees()->delete();
-        $task->metas()->delete();
+        ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
+        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
 
         Task::where('parent_id', $task->id)->delete();
         // Delete the task
@@ -626,15 +625,15 @@ class Task_Controller extends RestController {
         do_action( 'wedevs_cpm_delete_task_prev', $task_id, $project_id, $project_id, $task );
 
         // Delete relations assoicated with the task
-        $task->boardables()->delete();
+        ( new Boardable_Store() )->delete_where( [ 'boardable_id' => $task->id, 'boardable_type' => 'task' ] );
         ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
         ( new Comment_Store() )->delete_on( 'task', $task->id );
 
         //remove task type
         Task_Type_Store::unlink_tasks( $task->id );
 
-        $task->assignees()->delete();
-        $task->metas()->delete();
+        ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
+        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
         Task::where('parent_id', $task->id)->delete();
         // Delete the task
         $task->delete();
@@ -664,20 +663,21 @@ class Task_Controller extends RestController {
 
         // Bind task + board to the gated project (IDOR guard).
         $task  = Task::where( 'id', $task_id )->where( 'project_id', $project_id )->first();
-        $board = Board::where( 'id', $board_id )->where( 'project_id', $project_id )->first();
+        $board = ( new Board_Store() )->in_project( $board_id, $project_id );
 
         if ( ! $task || ! $board ) {
             return new \WP_Error( 'pm_task', __( 'Task or board not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $latest_order = Boardable::latest_order( $board->id, $board->type, 'task' );
-        $boardable    = Boardable::firstOrCreate([
+        $boardables   = new Boardable_Store();
+        $latest_order = $boardables->latest_order( $board->id, $board->type, 'task' );
+        $boardable    = $boardables->find_or_create( [
             'board_id'       => $board->id,
             'board_type'     => $board->type,
             'boardable_id'   => $task->id,
             'boardable_type' => 'task',
             'order'          => $latest_order + 1,
-        ]);
+        ] );
 
         $resource = new Item( $task, new Task_Transformer );
 
@@ -691,19 +691,23 @@ class Task_Controller extends RestController {
 
         // Bind task + board to the gated project (IDOR guard).
         $task  = Task::where( 'id', $task_id )->where( 'project_id', $project_id )->first();
-        $board = Board::where( 'id', $board_id )->where( 'project_id', $project_id )->first();
+        $board = ( new Board_Store() )->in_project( $board_id, $project_id );
 
         if ( ! $task || ! $board ) {
             return new \WP_Error( 'pm_task', __( 'Task or board not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $boardable = Boardable::where( 'board_id', $board->id )
-            ->where( 'board_type', $board->type )
-            ->where( 'boardable_id', $task->id )
-            ->where( 'boardable_type', 'task' )
-            ->first();
+        $boardables = new Boardable_Store();
+        $boardable  = $boardables->find_first( [
+            'board_id'       => $board->id,
+            'board_type'     => $board->type,
+            'boardable_id'   => $task->id,
+            'boardable_type' => 'task',
+        ] );
 
-        $boardable->delete();
+        if ( $boardable ) {
+            $boardables->delete( $boardable->get_id() );
+        }
     }
 
     public function attach_users( WP_REST_Request $request ) {
@@ -722,15 +726,10 @@ class Task_Controller extends RestController {
                     'project_id'  => $project->id,
                 ];
 
-                // firstOrCreate, matching assign_users(): plain create() wrote a
+                // Find or create, matching assign_users(): a plain create wrote a
                 // second row every time the same user was attached again, so the
                 // assignment count drifted above the number of real assignees.
-                $assignee = Assignee::firstOrCreate( $data );
-
-                if ( ! $assignee->assigned_at ) {
-                    $assignee->assigned_at = Carbon::now();
-                    $assignee->save();
-                }
+                ( new Assignee_Store() )->assign( $data['task_id'], $data['assigned_to'], $data['project_id'] );
             }
         }
 
@@ -750,7 +749,7 @@ class Task_Controller extends RestController {
             ->first();
 
         if ( $task && is_array( $user_ids ) ) {
-            $task->assignees()->whereIn( 'assigned_to', $user_ids )->delete();
+            ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id, 'assigned_to' => array_filter( $user_ids, 'is_scalar' ) ] );
         }
 
         $resource = new Item( $task, new Task_Transformer );
@@ -764,16 +763,18 @@ class Task_Controller extends RestController {
         $task_orders = $request->get_param( 'task_orders' );
 
         if ( is_array( $task_orders ) ) {
+            $boardables = new Boardable_Store();
+
             foreach ( $task_orders as $task_order ) {
-                $boardable = Boardable::where( 'board_id', $board_id )
-                    ->where( 'board_type', $board_type )
-                    ->where( 'boardable_id', $task_order['id'] )
-                    ->where( 'boardable_type', 'task' )
-                    ->first();
+                $boardable = $boardables->find_first( [
+                    'board_id'       => $board_id,
+                    'board_type'     => $board_type,
+                    'boardable_id'   => $task_order['id'],
+                    'boardable_type' => 'task',
+                ] );
 
                 if ( $boardable ) {
-                    $boardable->order = (int) $task_order['order'];
-                    $boardable->save();
+                    $boardables->update_item( $boardable, [ 'order' => (int) $task_order['order'] ] );
                 }
             }
         }
@@ -813,7 +814,7 @@ class Task_Controller extends RestController {
         // Access_Project proves the caller belongs to $project_id. Bind every id
         // supplied in the body to that same project so a member of one project
         // cannot reorder or relocate another project's tasks (WPScan #42604).
-        if ( $list_id && ! Board::where( 'id', $list_id )->where( 'project_id', $project_id )->exists() ) {
+        if ( $list_id && ! ( new Board_Store() )->in_project( $list_id, $project_id ) ) {
             wp_send_json_error( [ 'message' => __( 'The list does not belong to this project.', 'wedevs-project-manager' ) ], 403 );
         }
 
@@ -838,13 +839,11 @@ class Task_Controller extends RestController {
         if ( isset( $receive ) && $receive == 1 ) {
             $task = wedevs_pm_get_task( $task_id );
             $sender_list_id = $task ? $task['data']['task_list']['data']['id'] : false;
-            $boardable = Boardable::where( 'board_type', 'task_list' )
-                ->where( 'boardable_id', $task_id )
-                ->first();
+            $boardables = new Boardable_Store();
+            $boardable  = $boardables->find_first( [ 'board_type' => 'task_list', 'boardable_id' => $task_id ] );
 
             if ( $boardable ) {
-                $boardable->board_id = $list_id;
-                $boardable->update();
+                $boardables->update_item( $boardable, [ 'board_id' => $list_id ] );
             }
 
             $task = wedevs_pm_get_task( $task_id );
@@ -854,15 +853,16 @@ class Task_Controller extends RestController {
             $index   = empty( $order['index'] ) ? 0 : intval( $order['index'] );
             $task_id = empty( $order['id'] ) ? '' : intval( $order['id'] );
 
-            $boardable = Boardable::where( 'board_id', $list_id )
-                ->where( 'board_type', 'task_list' )
-                ->where( 'boardable_id', $task_id )
-                ->where( 'boardable_type', 'task' )
-                ->first();
+            $boardables = new Boardable_Store();
+            $boardable  = $boardables->find_first( [
+                'board_id'       => $list_id,
+                'board_type'     => 'task_list',
+                'boardable_id'   => $task_id,
+                'boardable_type' => 'task',
+            ] );
 
             if ( $boardable ) {
-                $boardable->order = $index;
-                $boardable->save();
+                $boardables->update_item( $boardable, [ 'order' => $index ] );
             }
         }
 
@@ -995,7 +995,7 @@ class Task_Controller extends RestController {
                     $narrow( $q );
 
                     if ( ! empty(  $assignees ) && ! empty(  $assignees[0] ) ) {
-                        $q->whereHas('assignees', function( $assign_query ) use( $assignees ) {
+                        $q->whereAssignee( function( $assign_query ) use( $assignees ) {
                             if( is_array( $assignees ) && $assignees[0] != 0 ) {
                                 $assign_query->whereIn('assigned_to', $assignees);
                             } else if ( !is_array( $assignees ) && $assignees != 0) {
@@ -1040,7 +1040,7 @@ class Task_Controller extends RestController {
                 $narrow( $q );
 
                 if ( ! empty(  $assignees ) && ! empty(  $assignees[0] ) ) {
-                    $q->whereHas('assignees', function( $assign_query ) use( $assignees ) {
+                    $q->whereAssignee( function( $assign_query ) use( $assignees ) {
                         if( is_array( $assignees ) && $assignees[0] != 0 ) {
                             $assign_query->whereIn('assigned_to', $assignees);
                         } else if ( !is_array( $assignees ) && $assignees != 0) {
@@ -1170,24 +1170,10 @@ class Task_Controller extends RestController {
         }
 
 
-        $per_page = 10;
+        $per_page   = 10;
+        $activities = ( new Activity_Store() )->paginate( [ 'resource_id' => $task_id, 'resource_type' => 'task' ], $per_page, $current_page, 'created_at DESC' );
 
-        Paginator::currentPageResolver(function () use ($current_page) {
-            return $current_page;
-        });
-
-        $activities = Activity::where('resource_id', $task_id)
-            ->where( 'resource_type', 'task' )
-            ->orderBy( 'created_at', 'DESC' )
-            ->paginate( $per_page );
-
-        $activity_collection = $activities->getCollection();
-
-        $resource = new Collection( $activity_collection, new Activity_Transformer );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $activities ) );
-
-
-        return $this->get_response( $resource );
+        return $this->collection_response( Activity_Controller::prepare_activities( $activities['items'] ), $activities['total'], $per_page, $current_page );
     }
 
     public function transform_tasks( $tasks ) {
@@ -1203,10 +1189,10 @@ class Task_Controller extends RestController {
             return [];
         }
 
-        $tasks = Task::select( 'id' )
-            ->with( 'assignees' )
+        $tasks     = Task::select( 'id' )
             ->whereIn( 'id', $tasks_ids )
             ->get();
+        $assignees = self::assignees_of( $tasks_ids );
 
         $comment_counts = ( new Comment_Store() )->count_on( 'task', $tasks_ids );
 
@@ -1216,11 +1202,11 @@ class Task_Controller extends RestController {
         foreach ( $tasks as $task ) {
             $users = [];
 
-            foreach ( $task->assignees as $assignee ) {
+            foreach ( $assignees[ $task->id ] ?? [] as $assignee ) {
                 $row = [];
 
                 foreach ( $fields as $field ) {
-                    $value         = $assignee->getAttributes()[ $field ] ?? null;
+                    $value         = $assignee->get_prop( $field );
                     $row[ $field ] = null === $value ? '' : (string) $value;
                 }
 
@@ -1454,7 +1440,6 @@ class Task_Controller extends RestController {
         $assignees = wedevs_pm_tb_prefix() . 'pm_assignees';
 
         $task_collection = Task::select( $task . '.*')
-            ->with( 'assignees' )
             // DISTINCT avoids cartesian inflation from sibling LEFT JOINs.
             ->selectRaw( "count(DISTINCT $comment.id) as total_comment" )
             ->whereIn( $task . '.id', $task_ids )
@@ -1476,6 +1461,12 @@ class Task_Controller extends RestController {
         $task_collection = apply_filters( 'wedevs_list_tasks_filter_query', $task_collection, $args );
 
         $task_collection = $task_collection->get();
+        $assignee_rows   = self::assignees_of( $task_collection->pluck( 'id' )->all() );
+
+        // List_Task_Transformer reads the rows where the eager-loaded relation was.
+        foreach ( $task_collection as $item ) {
+            $item->setRelation( 'assignees', $assignee_rows[ $item->id ] ?? [] );
+        }
         
         $task_transformer = new List_Task_Transformer();
         $task_transformer->list_task_transormer_filter = $args['list_task_transormer_filter'];
@@ -1539,24 +1530,87 @@ class Task_Controller extends RestController {
             $boardable_data['board_id'] = $list_id;
         }
 
-        foreach ( $task->boardables as $boardable ) {
-            $newBoardables = $this->replicate( $boardable, $boardable_data );
+        $boardables = new Boardable_Store();
+
+        foreach ( $boardables->query( [ 'where' => [ 'boardable_id' => $task->id, 'boardable_type' => 'task' ] ] ) as $boardable ) {
+            self::replicate_row( $boardables, $boardable, $boardable_data );
         }
 
         // Duplicate Assignee in this task
 
-        foreach ( $task->assignees as $assignee ) {
-            $newAssignee = $this->replicate( $assignee, $assignee_data );
+        $assignees = new Assignee_Store();
+
+        foreach ( $assignees->query( [ 'where' => [ 'task_id' => $task->id ] ] ) as $assignee ) {
+            self::replicate_row( $assignees, $assignee, $assignee_data );
         }
 
-        foreach ( $task->metas as $meta ) {
-            $newMeta = $this->replicate( $meta, $meta_data );
+        $metas = new Meta_Store();
+
+        foreach ( $metas->for_entity( 'task', $task->id ) as $meta ) {
+            self::replicate_row( $metas, $meta, $meta_data );
         }
 
         do_action( 'wedevs_cpm_task_duplicate_after', $newTask->id, $list_id, $project_id );
         do_action( 'wedevs_pm_task_duplicate_after', $newTask->id, $list_id, $project_id, $task );
 
         return $newTask;
+    }
+
+    /**
+     * Copy a row with new values and fresh timestamps, without hooks, as the
+     * ORM's replicate() + save() with events off did.
+     *
+     * @param Base_Store $store  Store of the row.
+     * @param Base_Model $row    Row.
+     * @param array      $values New values.
+     *
+     * @return Base_Model|null
+     */
+    private static function replicate_row( Base_Store $store, Base_Model $row, array $values ) {
+        return $store->create_item( array_merge( array_diff_key( $row->to_array(), array_flip( [ 'id', 'created_at', 'updated_at' ] ) ), $values ), false );
+    }
+
+    /**
+     * Assignee rows of tasks keyed by task id, in id order, as the eager-loaded
+     * assignees relation gave them.
+     *
+     * @param int[] $task_ids Task ids.
+     *
+     * @return array Task id => Assignee[].
+     */
+    private static function assignees_of( array $task_ids ) {
+        $rows = [];
+
+        if ( ! $task_ids ) {
+            return $rows;
+        }
+
+        foreach ( ( new Assignee_Store() )->query( [ 'where' => [ 'task_id' => array_map( 'intval', $task_ids ) ] ] ) as $assignee ) {
+            $rows[ (int) $assignee->task_id ][] = $assignee;
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Prepared " AND column NOT IN (...)" as the ORM's whereNotIn() built it
+     * (an empty list keeps every row).
+     *
+     * @param string $column Column from code.
+     * @param array  $values Values.
+     *
+     * @return string
+     */
+    private static function not_in( $column, array $values ) {
+        global $wpdb;
+
+        $values = array_values( array_filter( $values, 'is_scalar' ) );
+
+        if ( ! $values ) {
+            return '';
+        }
+
+        return $wpdb->prepare( " AND `{$column}` NOT IN (" . implode( ',', array_fill( 0, count( $values ), '%s' ) ) . ')', $values ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- column from code.
     }
 
     private function replicate( $model, $newValues=null, $fireEvents=false) {

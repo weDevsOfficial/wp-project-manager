@@ -5,9 +5,7 @@ namespace WeDevs\PM\Task_List\Models;
 use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
 use WeDevs\PM\Common\Traits\Model_Events;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\User\Models\User;
-use WeDevs\PM\Common\Models\Meta;
 use WeDevs\PM\Common\Traits\Board_Status;
 
 class Task_List extends Eloquent {
@@ -34,14 +32,6 @@ class Task_List extends Eloquent {
         return parent::newQuery( $except_deleted )->where( 'type', '=', 'task_list' );
     }
 
-    public function board() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Boardable', 'boardable_id' )->where( 'boardable_type', 'task_list' );
-    }
-
-    public function boardables() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Boardable', 'board_id' )->where( 'board_type', 'task_list' );
-    }
-
     public function tasks( $project_id = false ) {
         $tasks = $this->belongsToMany( 'WeDevs\PM\Task\Models\Task', wedevs_pm_tb_prefix() . 'pm_boardables', 'board_id', 'boardable_id' )
             ->where( wedevs_pm_tb_prefix() . 'pm_boardables.boardable_type', 'task' )
@@ -61,16 +51,46 @@ class Task_List extends Eloquent {
             ->where( 'boardable_type', 'user' );
     }
 
-    public function metas() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'entity_id' )
-            ->where( 'entity_type', 'task_list' );
+    /**
+     * Lists without a list meta row, as doesntHave('metas', 'and', $where) read them.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query Query.
+     * @param callable|null                         $where Narrows the pm_meta row.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeWithoutMeta( $query, $where = null ) {
+        $lists = $this->getTable();
+        $meta  = wedevs_pm_tb_prefix() . 'pm_meta';
+
+        return $query->whereNotExists( function ( $q ) use ( $lists, $meta, $where ) {
+            $q->from( $meta )->whereColumn( "{$lists}.id", "{$meta}.entity_id" )->where( 'entity_type', 'task_list' );
+
+            if ( $where ) {
+                $where( $q );
+            }
+        } );
     }
 
-    public function filter_privacy( $status ) {
-        return $this->hasOne( 'WeDevs\PM\Common\Models\Meta', 'entity_id' )
-            ->where( 'entity_type', 'task_list' )
-            ->where( 'meta_key', 'privary' )
-            ->where( 'meta_value', '!=', $status );
+    /**
+     * Lists with a list meta row, as has('metas', '>=', 1, 'and', $where) read them.
+     *
+     * @param \Illuminate\Database\Eloquent\Builder $query Query.
+     * @param callable|null                         $where Narrows the pm_meta row.
+     *
+     * @return \Illuminate\Database\Eloquent\Builder
+     */
+    public function scopeHasMeta( $query, $where = null ) {
+        $lists = $this->getTable();
+        $meta  = wedevs_pm_tb_prefix() . 'pm_meta';
+
+        return $query->whereExists( function ( $q ) use ( $lists, $meta, $where ) {
+            $q->from( $meta )->whereColumn( "{$lists}.id", "{$meta}.entity_id" )->where( 'entity_type', 'task_list' );
+
+            if ( $where ) {
+                $where( $q );
+            }
+        } );
     }
 
     public static function latest_order($project_id) {

@@ -19,10 +19,11 @@ use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use Illuminate\Pagination\Paginator;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Assignee;
+use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Project\Helper\Project_Role_Relation;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
@@ -155,7 +156,7 @@ class Project_Controller extends RestController {
 		if ( $exclude_archived ) {
 			$eloquent_sql = $eloquent_sql->where( 'status', '<>', Project::ARCHIVED );
 		}
-		$favourite 		  = $eloquent_sql->whereHas( 'meta', function ( $query ) use( $user_id ) {
+		$favourite 		  = $eloquent_sql->whereMeta( function ( $query ) use( $user_id ) {
 						$query->where('meta_key', '=', 'favourite_project')
 							->where('entity_id', '=', $user_id)
 							->whereNotNull( 'meta_value' );
@@ -184,7 +185,7 @@ class Project_Controller extends RestController {
 		$user_id = get_current_user_id();
 
 		if ($status == 'favourite' ) {
-			$projects = $projects->whereHas( 'meta', function ( $query ) use( $user_id ) {
+			$projects = $projects->whereMeta( function ( $query ) use( $user_id ) {
 				$query->where('meta_key', '=', 'favourite_project')
 					->where('entity_id', '=', $user_id)
 					->whereNotNull( 'meta_value' );
@@ -250,7 +251,7 @@ class Project_Controller extends RestController {
 		$resource = new Item( $project, new Project_Transformer );
 		$list_view = wedevs_pm_get_meta( $user_id, $id, 'list_view', 'list_view_type' );
 		$resource->setMeta([
-			'list_view_type' => $list_view ? $list_view->toArray() : null
+			'list_view_type' => $list_view ? $list_view->to_array() : null
 		]);
 
         return $this->get_response( $resource );
@@ -401,15 +402,15 @@ class Project_Controller extends RestController {
 			$tasks = $project->tasks;
 	        foreach ( $tasks as $task ) {
 	            ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
-	            $task->assignees()->delete();
-	            $task->metas()->delete();
+	            ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
+	            ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
 	        }
 			$project->tasks()->delete();
 
 			$task_lists = $project->task_lists;
 			foreach ( $task_lists as $task_list ) {
-				$task_list->boardables()->delete();
-		        $task_list->metas()->delete();
+				( new Boardable_Store() )->delete_where( [ 'board_id' => $task_list->id, 'board_type' => 'task_list' ] );
+		        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task_list->id, 'entity_type' => 'task_list' ] );
 		        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
 			}
 			$project->task_lists()->delete();
@@ -420,8 +421,8 @@ class Project_Controller extends RestController {
 			$project->assignees()->detach();
 			( new File_Store() )->delete_for_project( $project->id );
 			( new Settings_Store() )->delete_for_project( $project->id );
-			$project->activities()->delete();
-			$project->meta()->delete();
+			( new Activity_Store() )->delete_where( [ 'project_id' => $project->id ] );
+			( new Meta_Store() )->delete_where( [ 'project_id' => $project->id ] );
 			(new Project_Role_Relation)->after_delete_project( $project->id );
 
 			// Delete the main resource
@@ -448,15 +449,15 @@ class Project_Controller extends RestController {
 		$tasks = $project->tasks;
         foreach ( $tasks as $task ) {
             ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
-            $task->assignees()->delete();
-            $task->metas()->delete();
+            ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
+            ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
         }
 		$project->tasks()->delete();
 
 		$task_lists = $project->task_lists;
 		foreach ( $task_lists as $task_list ) {
-			$task_list->boardables()->delete();
-	        $task_list->metas()->delete();
+			( new Boardable_Store() )->delete_where( [ 'board_id' => $task_list->id, 'board_type' => 'task_list' ] );
+	        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task_list->id, 'entity_type' => 'task_list' ] );
 	        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
 		}
 		$project->task_lists()->delete();
@@ -467,18 +468,18 @@ class Project_Controller extends RestController {
 		// task_lists/discussion_boards/milestones above cover three of the four
 		// board types; kanboard columns share wp_pm_boards and were surviving the
 		// delete as orphans. Sweep whatever is left for this project by id.
-		$board_ids = Board::where( 'project_id', $id )->pluck( 'id' )->all();
+		$board_ids = self::board_ids( $id );
 		if ( ! empty( $board_ids ) ) {
-			Boardable::whereIn( 'board_id', $board_ids )->delete();
-			Board::whereIn( 'id', $board_ids )->delete();
+			( new Boardable_Store() )->delete_where( [ 'board_id' => $board_ids ] );
+			( new Board_Store() )->delete_where( [ 'id' => $board_ids ] );
 		}
 
 		( new Comment_Store() )->delete_where( [ 'project_id' => $project->id ] );
 		$project->assignees()->detach();
 		( new File_Store() )->delete_for_project( $project->id );
 		( new Settings_Store() )->delete_for_project( $project->id );
-		$project->activities()->delete();
-		$project->meta()->delete();
+		( new Activity_Store() )->delete_where( [ 'project_id' => $project->id ] );
+		( new Meta_Store() )->delete_where( [ 'project_id' => $project->id ] );
 		(new Project_Role_Relation)->after_delete_project( $id );
 
 		// Delete the main resource
@@ -504,18 +505,30 @@ class Project_Controller extends RestController {
 			return;
 		}
 
-		Assignee::where( 'project_id', $project_id )
-			->whereIn( 'assigned_to', $user_ids )
-			->delete();
+		( new Assignee_Store() )->delete_where( [ 'project_id' => $project_id, 'assigned_to' => $user_ids ] );
 
-		$board_ids = Board::where( 'project_id', $project_id )->pluck( 'id' )->all();
+		$board_ids = self::board_ids( $project_id );
 
 		if ( ! empty( $board_ids ) ) {
-			Boardable::whereIn( 'board_id', $board_ids )
-				->where( 'boardable_type', 'user' )
-				->whereIn( 'boardable_id', $user_ids )
-				->delete();
+			( new Boardable_Store() )->delete_where( [
+				'board_id'       => $board_ids,
+				'boardable_type' => 'user',
+				'boardable_id'   => $user_ids,
+			] );
 		}
+	}
+
+	/**
+	 * Ids of every board (any type) of a project.
+	 *
+	 * @param int $project_id Project id.
+	 *
+	 * @return int[]
+	 */
+	private static function board_ids( $project_id ) {
+		return array_map( function ( $board ) {
+			return $board->get_id();
+		}, ( new Board_Store() )->query( [ 'where' => [ 'project_id' => $project_id ] ] ) );
 	}
 
 	private function assign_users( Project $project, $assignees = [] ) {
@@ -537,13 +550,7 @@ class Project_Controller extends RestController {
 
 
         if ( $favourite == 'true' || $favourite === true ) {
-            // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-            $lastFavourite = Meta::where([
-				'entity_id'   => $user_id,
-				'entity_type' => 'project',
-				'meta_key'    => 'favourite_project'
-			])->max('meta_value');
-            // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            $lastFavourite = ( new Meta_Store() )->max_value( 'project', $user_id, 'favourite_project' );
 
             $lastFavourite = intval($lastFavourite ) + 1;
 
@@ -567,14 +574,13 @@ class Project_Controller extends RestController {
 
 	function create_list_inbox($project_id) {
 
-		// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-		$meta = Meta::firstOrCreate([
-			'entity_id'	=> $project_id,
+		$metas = new Meta_Store();
+		$meta  = $metas->find_or_create( [
+			'entity_id'   => $project_id,
 			'entity_type' => 'task_list',
-			'meta_key' => 'list-inbox',
-			'project_id' => $project_id,
-		]);
-		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			'meta_key'    => 'list-inbox', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+			'project_id'  => $project_id,
+		] );
 
 		if ( empty( $meta->meta_value ) ) {
 
@@ -585,8 +591,7 @@ class Project_Controller extends RestController {
 				'project_id' => $project_id,
 			]);
 
-			$meta->meta_value = $list->id;
-			$meta->save();
+			$metas->update_item( $meta, [ 'meta_value' => $list->id ] ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column.
 
 		}
 	}

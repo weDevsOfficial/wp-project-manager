@@ -1,8 +1,8 @@
 <?php
 
 use Illuminate\Database\Seeder;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Task\Models\Task;
 use Carbon\Carbon;
 
@@ -56,19 +56,18 @@ class WeDevs_PM_TaskListTableSeeder extends Seeder
             return;
         }
 
-        $list_order = (int) Board::where( 'project_id', $project_id )
-            ->where( 'type', 'task_list' )->max( 'order' );
+        $boards     = new Board_Store();
+        $last       = $boards->find_first( [ 'project_id' => $project_id, 'type' => 'task_list' ], 'order', 'DESC' );
+        $list_order = $last ? (int) $last->order : 0;
 
         foreach ( $this->lists() as $list_title => $tasks ) {
-            $exists = Board::where( 'project_id', $project_id )
-                ->where( 'type', 'task_list' )
-                ->where( 'title', $list_title )->first();
+            $exists = $boards->find_first( [ 'project_id' => $project_id, 'type' => 'task_list', 'title' => $list_title ] );
 
             if ( $exists ) {
                 continue; // idempotent — don't duplicate on re-run
             }
 
-            $list = Board::create( [
+            $list = $boards->create_item( [
                 'title'       => $list_title,
                 'description' => '',
                 'order'       => ++$list_order,
@@ -100,7 +99,7 @@ class WeDevs_PM_TaskListTableSeeder extends Seeder
                     'updated_by'   => $uid,
                 ] );
 
-                Boardable::create( [
+                ( new Boardable_Store() )->create_item( [
                     'board_id'       => $list->id,
                     'board_type'     => 'task_list',
                     'boardable_id'   => $task->id,

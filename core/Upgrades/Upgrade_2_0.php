@@ -6,15 +6,15 @@ use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Role\DataStore\Role_Store;
 use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Assignee;
+use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\Category\DataStore\Category_Store;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs_PM_Create_Table;
 
 /**
@@ -731,7 +731,7 @@ class Upgrade_2_0 extends WP_Background_Process
         $mid        = get_post_meta( $post['ID'], '_milestone', true );
 
         if ( $mid && !empty( $milestons ) ) {
-            $this->save_object( new Boardable, [
+            ( new Boardable_Store() )->create_item( [
                 'board_id'       => $milestons[$mid],
                 'board_type'     => 'milestone',
                 'boardable_id'   => $newDiscuss->id,
@@ -741,7 +741,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 'updated_by'     => $post['post_author'],
                 'created_at'     => $post['post_date'],
                 'updated_at'     => $post['post_modified'],
-            ] );
+            ], false );
         }
 
         $mag_pri = get_post_meta( $post['ID'], '_message_privacy', true );
@@ -812,7 +812,7 @@ class Upgrade_2_0 extends WP_Background_Process
         $mid      = get_post_meta( $post['ID'], '_milestone', true );
         $mid      = intval( $mid );
         if ( !empty( $mid ) && $mid != -1 && !empty( $milestons ) ) {
-            $this->save_object( new Boardable, [
+            ( new Boardable_Store() )->create_item( [
                 'board_id'       => $milestons[$mid],
                 'board_type'     => 'milestone',
                 'boardable_id'   => $taskList->id,
@@ -822,7 +822,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 'updated_by'     => $post['post_author'],
                 'created_at'     => $post['post_date'],
                 'updated_at'     => $post['post_modified'],
-            ] );
+            ], false );
         }
         $meta = array();
         $list_pri = get_post_meta( $post['ID'], '_tasklist_privacy', true );
@@ -901,7 +901,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 $board_id = $listitems[$post['post_parent']];
                 $boardable_type = 'task';
             }
-            $this->save_object( new Boardable, [
+            ( new Boardable_Store() )->create_item( [
                 'board_id'       => $board_id,
                 'board_type'     => 'task_list',
                 'boardable_id'   => $newTask->id,
@@ -911,7 +911,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 'updated_by'     => $post['post_author'],
                 'created_at'     => $post['post_date'],
                 'updated_at'     => $post['post_modified'],
-            ] );
+            ], false );
         }
 
         if ( $post['post_type'] == 'cpm_task' ){
@@ -948,7 +948,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 $completed_at = get_post_meta( $post_id, '_completed_on', true);
                 $completed_at = !empty( $completed_at ) ? $completed_at: null;
             }
-            $this->save_object( new Assignee, [
+            ( new Assignee_Store() )->create_item( [
                 'task_id'      => $task->id,
                 'assigned_to'  => (int)$assignee,
                 'assigned_at'  => $task->created_at,
@@ -958,7 +958,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 'created_at'   => $task->created_at,
                 'updated_at'   => $task->updated_at,
                 'project_id'   => $task->project_id,
-            ] );
+            ], false );
         }
     }
 
@@ -1225,7 +1225,7 @@ class Upgrade_2_0 extends WP_Background_Process
                     'updated_at'  => $payment_date,
                 ];
                 // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-                $this->save_object( New Meta, $data );
+                ( new Meta_Store() )->create_item( $data, false );
                 
             }
         }
@@ -1340,7 +1340,7 @@ class Upgrade_2_0 extends WP_Background_Process
         }
 
         // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-        $metaObj = $this->save_object( new Meta, [
+        $metaObj = ( new Meta_Store() )->create_item( [
             'entity_id'   => $group_id,
             'entity_type' => 'pm_buddypress',
             'meta_key'    => 'group_id',
@@ -1350,7 +1350,7 @@ class Upgrade_2_0 extends WP_Background_Process
             'updated_by'  => $newProject->updated_by,
             'created_at'  => $newProject->created_at,
             'updated_at'  => $newProject->updated_at,
-        ] );
+        ], false );
         // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 
     }
@@ -1364,7 +1364,7 @@ class Upgrade_2_0 extends WP_Background_Process
         }
 
         foreach ( $sections as $section ) {
-            $newBoard = $this->save_object( new Board, [
+            $newBoard = ( new Board_Store() )->create_item( [
                 'title'       => $section['name'],
                 'description' => null,
                 'order'       => $section['order'],
@@ -1374,7 +1374,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 'updated_by'  => $newProject->updated_by,
                 'created_at'  => $newProject->created_at,
                 'updated_at'  => $newProject->updated_at,
-            ]);
+            ], false );
             $newSections[$section['section_id']] = $newBoard->id;
         }
         if ( is_array( $tasks ) && !empty( $tasks ) ) {
@@ -1386,7 +1386,7 @@ class Upgrade_2_0 extends WP_Background_Process
                     continue ;
                 }
 
-                $this->save_object( new Boardable, [
+                ( new Boardable_Store() )->create_item( [
                     'board_id'       => $newSections[$section_id],
                     'board_type'     => 'kanboard',
                     'boardable_id'   => $newTaskId,
@@ -1396,7 +1396,7 @@ class Upgrade_2_0 extends WP_Background_Process
                     'updated_by'     => $newProject->updated_by,
                     'created_at'     => $newProject->created_at,
                     'updated_at'     => $newProject->updated_at,
-                ] ); 
+                ], false ); 
             }
         }
         
@@ -1537,7 +1537,7 @@ class Upgrade_2_0 extends WP_Background_Process
     }
 
     function created_activity( $activity, $resource_id, $resource_type, $meta, $newProjectId ) {
-        $this->save_object( new Activity, [
+        ( new Activity_Store() )->create_item( [
             'actor_id'      => $activity['user_id'],
             'action'        => 'cpm_migration',
             'action_type'   => 'migrated',
@@ -1547,7 +1547,7 @@ class Upgrade_2_0 extends WP_Background_Process
             'project_id'    => $newProjectId,
             'created_at'    => $activity['comment_date'],
             'updated_at'    => $activity['comment_date'],
-        ] );
+        ], false );
 
         $this->upgrade_observe_migration( [
             'comments' => true
@@ -1622,7 +1622,7 @@ class Upgrade_2_0 extends WP_Background_Process
     }
 
     function add_board( $post , $board_type, $newProjectID ) {
-        $newBoard = $this->save_object( new Board, [
+        $newBoard = ( new Board_Store() )->create_item( [
             'title'       => $post['post_title'],
             'description' => $post['post_content'],
             'order'       => $post['menu_order'],
@@ -1632,7 +1632,7 @@ class Upgrade_2_0 extends WP_Background_Process
             'updated_by'  => $post['post_author'],
             'created_at'  => $post['post_date'],
             'updated_at'  => $post['post_modified'],
-        ]);
+        ], false );
 
         return $newBoard;
     }
@@ -1644,7 +1644,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 continue ;
             }
             // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-            $metaObj = $this->save_object( new Meta, [
+            $metaObj = ( new Meta_Store() )->create_item( [
                 'entity_id'   => $object->id,
                 'entity_type' => $entity_type !== null? $entity_type : $object->type,
                 'meta_key'    => $key,
@@ -1654,7 +1654,7 @@ class Upgrade_2_0 extends WP_Background_Process
                 'updated_by'  => $object->updated_by,
                 'created_at'  => $object->created_at,
                 'updated_at'  => $object->updated_at,
-            ] );
+            ], false );
             // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 
             $meta_ids[] = $metaObj->id;

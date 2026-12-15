@@ -6,20 +6,19 @@ use WP_REST_Request;
 use League\Fractal;
 use League\Fractal\Resource\Item as Item;
 use League\Fractal\Resource\Collection as Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\User\Transformers\User_Transformer;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Pagination\Paginator;
 use WeDevs\PM\Calendar\Transformers\Calendar_Transformer;
 use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM\Activity\Transformers\Activity_Transformer;
+use WeDevs\PM\Activity\Controllers\Activity_Controller;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\User\Helper\Avatar;
-use WeDevs\PM\Common\Models\Assignee;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Meta;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\REST\RestController;
@@ -51,13 +50,12 @@ class MyTask_Controller extends RestController {
             'projects' => function ( $query ) use ( $id, $taskType, $today ) {
                 $query->with( [
                     'tasks' => function ( $task )  use ( $id, $taskType, $today ) {
-                        $task = $task->with( ['assignees', 'metas'] )
-                        ->parent()
-                        ->whereHas( 'assignees', function ( $assignees )  use ( $id ) {
+                        $task = $task->parent()
+                        ->whereAssignee( function ( $assignees )  use ( $id ) {
                             $assignees->where( 'assigned_to', $id );
                         } );
 
-                        $task->whereHas('boards',function( $query ) {
+                        $task->onBoard( function( $query ) {
                             $query->where('status', '1');
                         });
 
@@ -82,24 +80,26 @@ class MyTask_Controller extends RestController {
 
                         if ( ! wedevs_pm_has_manage_capability() ) {
                             /*exclude private tasks*/
-                            $task = $task->doesntHave( 'metas', 'and', function ($query) {
+                            $task = $task->withoutMeta( function ($query) {
                                     $query->where( 'meta_key', '=', 'privacy' )
                                         ->where( 'meta_value', '!=', '0' );
                                 });
                             /*exclude task private list*/
-                            $task = $task->doesntHave( 'task_lists.metas', 'and', function ($query) {
-                                $query->where( 'meta_key', '=', 'privacy' )
+                            $task = $task->whereDoesntHave( 'task_lists', function ( $lists ) {
+                                $lists->hasMeta( function ($query) {
+                                    $query->where( 'meta_key', '=', 'privacy' )
                                         ->where( 'meta_value', '!=', '0' );
-                                });
+                                } );
+                            } );
                         }
                     }
                 ])
                 ->whereHas('tasks', function ( $task )  use ( $id, $taskType, $today ) {
                     $task = $task->parent()
-                    ->whereHas( 'assignees', function ( $assignees )  use ( $id ) {
+                    ->whereAssignee( function ( $assignees )  use ( $id ) {
                         $assignees->where( 'assigned_to', $id );
                     } );
-                    $task->whereHas('boards',function( $query ) {
+                    $task->onBoard( function( $query ) {
                         $query->where('status', '1');
                     });
 
@@ -122,15 +122,17 @@ class MyTask_Controller extends RestController {
                     }
                     if ( ! wedevs_pm_has_manage_capability() ) {
                         /*exclude private tasks*/
-                        $task = $task->doesntHave( 'metas', 'and', function ($query) {
+                        $task = $task->withoutMeta( function ($query) {
                                 $query->where( 'meta_key', '=', 'privacy' )
                                     ->where( 'meta_value', '!=', '0' );
                             });
                         /*exclude task private list*/
-                        $task = $task->doesntHave( 'task_lists.metas', 'and', function ($query) {
-                            $query->where( 'meta_key', '=', 'privacy' )
+                        $task = $task->whereDoesntHave( 'task_lists', function ( $lists ) {
+                            $lists->hasMeta( function ($query) {
+                                $query->where( 'meta_key', '=', 'privacy' )
                                     ->where( 'meta_value', '!=', '0' );
-                            });
+                            } );
+                        } );
                     }
                 } );
             }
@@ -406,12 +408,13 @@ class MyTask_Controller extends RestController {
             return $related;
         }
 
-        $boardables = Boardable::select( 'board_id', 'boardable_id' )
-            ->whereIn( 'boardable_id', $task_ids )
-            ->where( 'board_type', 'task_list' )
-            ->where( 'boardable_type', 'task' )
-            ->orderBy( 'id' )
-            ->get();
+        $boardables = ( new Boardable_Store() )->query( [
+            'where' => [
+                'boardable_id'   => $task_ids,
+                'board_type'     => 'task_list',
+                'boardable_type' => 'task',
+            ],
+        ] );
 
         foreach ( $boardables as $boardable ) {
             if ( ! isset( $related['list_ids'][ $boardable->boardable_id ] ) ) {
@@ -422,12 +425,11 @@ class MyTask_Controller extends RestController {
         $related['task_privacy'] = $this->get_privacy_meta_values( 'task', $task_ids );
         $related['list_privacy'] = $this->get_privacy_meta_values( 'task_list', array_values( $related['list_ids'] ) );
 
-        $assignees = Assignee::select( 'task_id', 'assigned_to' )
-            ->whereIn( 'task_id', $task_ids )
-            ->orderBy( 'id' )
-            ->get();
+        $assignees = ( new Assignee_Store() )->query( [ 'where' => [ 'task_id' => $task_ids ] ] );
 
-        $user_ids = array_values( array_unique( array_map( 'intval', $assignees->pluck( 'assigned_to' )->all() ) ) );
+        $user_ids = array_values( array_unique( array_map( 'intval', wp_list_pluck( array_map( function ( $assignee ) {
+            return $assignee->to_array();
+        }, $assignees ), 'assigned_to' ) ) ) );
         $users    = [];
 
         if ( ! empty( $user_ids ) ) {
@@ -485,16 +487,18 @@ class MyTask_Controller extends RestController {
             return $values;
         }
 
-        $metas = Meta::select( 'entity_id', 'meta_value' )
-            ->whereIn( 'entity_id', array_map( 'intval', $entity_ids ) )
-            ->where( 'entity_type', $entity_type )
-            ->where( 'meta_key', 'privacy' )
-            ->orderBy( 'id' )
-            ->get();
+        $metas = ( new Meta_Store() )->query( [
+            'where' => [
+                'entity_id'   => array_map( 'intval', $entity_ids ),
+                'entity_type' => $entity_type,
+                'meta_key'    => 'privacy', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+            ],
+        ] );
 
         foreach ( $metas as $meta ) {
             if ( ! isset( $values[ $meta->entity_id ] ) ) {
-                $values[ $meta->entity_id ] = $meta->getAttributes()['meta_value'] ?? '';
+                // The column as stored, not unserialized.
+                $values[ $meta->entity_id ] = null === $meta->meta_value ? '' : maybe_serialize( $meta->meta_value );
             }
         }
 
@@ -786,19 +790,10 @@ class MyTask_Controller extends RestController {
         $page     = isset( $page ) ? $page : 1;
         $per_page = isset( $per_page ) ? $per_page : 15;
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        });
+        $page       = is_scalar( $page ) ? max( 1, (int) $page ) : 1;
+        $per_page   = is_scalar( $per_page ) && (int) $per_page > 0 ? (int) $per_page : 15;
+        $activities = ( new Activity_Store() )->paginate( [ 'actor_id' => $id ], $per_page, $page, 'created_at DESC' );
 
-        $activities = User::find($id)->activities()
-            ->orderBy( 'created_at', 'DESC' )
-            ->paginate( $per_page );
-
-        $activities_collection = $activities->getCollection();
-        $resource = New Collection( $activities_collection, new Activity_Transformer );
-
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $activities ) );
-
-        return $this->get_response( $resource );
+        return $this->collection_response( Activity_Controller::prepare_activities( $activities['items'] ), $activities['total'], $per_page, $page );
     }
 }

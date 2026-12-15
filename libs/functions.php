@@ -218,69 +218,81 @@ function wedevs_pm_set_settings( $key, $value, $project_id = false ){
 }
 
 function wedevs_pm_add_meta( $id, $project_id, $type, $key, $value ) {
-    // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-    WeDevs\PM\Common\Models\Meta::create([
+    ( new \WeDevs\PM\Common\DataStore\Meta_Store() )->create_item( [
         'entity_id'   => $id,
         'entity_type' => $type,
-        'meta_key'    => $key,
-        'meta_value'  => $value,
+        'meta_key'    => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+        'meta_value'  => $value, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column, not a WP meta query.
         'project_id'  => $project_id,
-        'created_by'  => get_current_user_id(),
-        'created_by'  => get_current_user_id()
-    ]);
-    // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+    ] );
 }
 
 
 function wedevs_pm_update_meta( $id, $project_id, $type, $key, $value ) {
-    // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-    $meta = WeDevs\PM\Common\Models\Meta::where( 'entity_id', $id )
-        ->where( 'project_id', $project_id )
-        ->where( 'entity_type', $type )
-        ->where( 'meta_key', $key )
-        ->first();
+    $store = new \WeDevs\PM\Common\DataStore\Meta_Store();
+    $meta  = $store->find_first( [
+        'entity_id'   => $id,
+        'project_id'  => $project_id,
+        'entity_type' => $type,
+        'meta_key'    => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+    ] );
 
     if ( $meta ) {
-        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-        $meta->update(['meta_value' => $value]);
+        $store->update_item( $meta, [ 'meta_value' => $value ] ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column, not a WP meta query.
     } else {
         wedevs_pm_add_meta( $id, $project_id, $type, $key, $value );
     }
 }
 
+/**
+ * @return \WeDevs\PM\Common\Models\Meta|null|array The first row, or with $single false every row as an array.
+ */
 function wedevs_pm_get_meta( $entity_id, $project_id, $type, $key, $single = true ) {
-    $entity_id = wedevs_pm_get_prepare_data( $entity_id );
+    $entity_id = array_values( wedevs_pm_get_prepare_data( $entity_id ) );
 
-    $meta = WeDevs\PM\Common\Models\Meta::where( function($q) use($project_id) {
-            if ( !empty( $project_id ) ) {
-                $q->where( 'project_id', $project_id );
-            }
-        } )
-        ->whereIn( 'entity_id', $entity_id )
-        ->where( 'entity_type',  $type )
-        ->where( 'meta_key', $key );
-
-    if ( $single ) {
-        $meta = $meta->first();
-    } else {
-        $meta = $meta->get()->toArray();
+    if ( ! $entity_id ) {
+        return $single ? null : [];
     }
 
-    return $meta;
+    $where = [
+        'entity_id'   => $entity_id,
+        'entity_type' => $type,
+        'meta_key'    => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+    ];
+
+    if ( ! empty( $project_id ) ) {
+        $where['project_id'] = $project_id;
+    }
+
+    $store = new \WeDevs\PM\Common\DataStore\Meta_Store();
+
+    if ( $single ) {
+        return $store->find_first( $where );
+    }
+
+    return array_map( function ( $meta ) {
+        return $meta->to_array();
+    }, $store->query( [ 'where' => $where ] ) );
 }
 
 function wedevs_pm_delete_meta( $id, $project_id, $type, $key = false ) {
-    $meta = WeDevs\PM\Common\Models\Meta::where( 'entity_id', $id )
-        ->where( 'project_id', $project_id )
-        ->where( 'entity_type', $type );
+    $store = new \WeDevs\PM\Common\DataStore\Meta_Store();
+    $where = [
+        'entity_id'   => $id,
+        'project_id'  => $project_id,
+        'entity_type' => $type,
+    ];
 
-    if ( $key ) {
-        $meta = $meta->where( 'meta_key', $key );
-        $meta = $meta->first();
+    if ( ! $key ) {
+        $store->delete_where( $where );
+        return;
     }
 
+    $where['meta_key'] = $key; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+    $meta              = $store->find_first( $where );
+
     if ( $meta ) {
-        $meta->delete();
+        $store->delete( $meta->get_id() );
     }
 }
 
@@ -360,9 +372,10 @@ function wedevs_pm_is_user_in_task( $project_id, $user_id = false ) {
     $project_id = (int) $project_id;
     $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $user_in_task = WeDevs\PM\Common\Models\Assignee::where( 'project_id', $project_id )
-        ->where( 'assigned_to', $user_id )
-        ->first();
+    $user_in_task = ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->find_first( [
+        'project_id'  => $project_id,
+        'assigned_to' => $user_id,
+    ] );
 
     return $user_in_task ? true : false;
 }
@@ -584,8 +597,7 @@ function wedevs_pm_user_can_complete_task( $task, $user_id = false ) {
         return true;
     }
 
-    $assignees = $task->assignees->toArray(); //pluck( 'assigned_to' )->all();
-    $assignees = wp_list_pluck( $assignees, 'assigned_to' );
+    $assignees = ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->user_ids( $task->id );
     $in_array = in_array( $user_id, $assignees );
 
     if ( !empty( $in_array ) ) {

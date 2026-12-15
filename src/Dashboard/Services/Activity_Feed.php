@@ -7,10 +7,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 use Carbon\Carbon;
-use WeDevs\PM\Activity\Models\Activity;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Meta;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\User\Helper\Avatar;
@@ -66,19 +67,9 @@ class Activity_Feed {
         $items       = [];
 
         for ( $round = 0; $round < self::ROUNDS && count( $items ) < $limit; $round++ ) {
-            $query = Activity::with( [ 'actor', 'project' ] )
-                ->whereIn( 'action', array_keys( $definitions ) )
-                ->where( 'created_at', '>=', $from )
-                ->orderBy( 'created_at', 'DESC' )
-                ->orderBy( 'id', 'DESC' )
-                ->skip( $round * self::BATCH )
-                ->take( self::BATCH );
+            $rows = ( new Activity_Store() )->feed( array_keys( $definitions ), $from, $this->project_ids, $round * self::BATCH, self::BATCH );
 
-            if ( null !== $this->project_ids ) {
-                $query->whereIn( 'project_id', empty( $this->project_ids ) ? [ 0 ] : $this->project_ids );
-            }
-
-            $rows = $query->get();
+            $this->attach_actor_and_project( $rows );
 
             $this->prime( $rows, $definitions );
 
@@ -94,7 +85,7 @@ class Activity_Feed {
                 }
             }
 
-            if ( $rows->count() < self::BATCH ) {
+            if ( count( $rows ) < self::BATCH ) {
                 break;
             }
         }
@@ -217,6 +208,26 @@ class Activity_Feed {
     }
 
     /**
+     * Give each row its actor (WP_User or null) and project (Project or
+     * null), as the eager-loaded actor and project relations did.
+     *
+     * @param \WeDevs\PM\Activity\Models\Activity[] $rows Rows.
+     */
+    protected function attach_actor_and_project( array $rows ) {
+        $project_ids = array_values( array_unique( array_map( function ( $row ) {
+            return (int) $row->project_id;
+        }, $rows ) ) );
+        $projects    = $project_ids ? Project::whereIn( 'id', $project_ids )->get()->keyBy( 'id' ) : null;
+
+        foreach ( $rows as $row ) {
+            $actor = $row->actor_id ? get_userdata( (int) $row->actor_id ) : false;
+
+            $row->set_prop( 'actor', $actor ? $actor : null );
+            $row->set_prop( 'project', $projects ? $projects->get( (int) $row->project_id ) : null );
+        }
+    }
+
+    /**
      * Load the items the rows point at in a few queries, so privacy and
      * existence checks do not query per row.
      */
@@ -244,10 +255,13 @@ class Activity_Feed {
             }
 
             // Subtasks are linked to their list as 'sub_task'.
-            $links = Boardable::whereIn( 'boardable_id', $task_ids )
-                ->whereIn( 'boardable_type', [ 'task', 'sub_task' ] )
-                ->where( 'board_type', 'task_list' )
-                ->get( [ 'board_id', 'boardable_id' ] );
+            $links = ( new Boardable_Store() )->query( [
+                'where' => [
+                    'boardable_id'   => array_values( $task_ids ),
+                    'boardable_type' => [ 'task', 'sub_task' ],
+                    'board_type'     => 'task_list',
+                ],
+            ] );
 
             foreach ( $links as $link ) {
                 $this->task_lists[ (int) $link->boardable_id ] = (int) $link->board_id;
@@ -258,7 +272,7 @@ class Activity_Feed {
         $board_ids = array_diff( array_unique( $ids['board'] ), array_keys( $this->boards ) );
 
         if ( $board_ids ) {
-            foreach ( Board::whereIn( 'id', $board_ids )->get( [ 'id', 'title', 'type', 'project_id', 'is_private' ] ) as $board ) {
+            foreach ( ( new Board_Store() )->query( [ 'where' => [ 'id' => array_values( $board_ids ) ] ] ) as $board ) {
                 $this->boards[ (int) $board->id ] = $board;
 
                 // Lists, milestones and discussions made private on create or
@@ -283,15 +297,17 @@ class Activity_Feed {
     }
 
     protected function prime_private( $group, $ids, $entity_types, $meta_key ) {
-        $private = Meta::whereIn( 'entity_id', $ids )
-            ->whereIn( 'entity_type', $entity_types )
-            ->where( 'meta_key', $meta_key )
-            ->where( 'meta_value', 1 )
-            ->pluck( 'entity_id' )
-            ->all();
+        $private = ( new Meta_Store() )->query( [
+            'where' => [
+                'entity_id'   => array_values( $ids ),
+                'entity_type' => $entity_types,
+                'meta_key'    => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+                'meta_value'  => 1, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column.
+            ],
+        ] );
 
-        foreach ( $private as $id ) {
-            $this->private[ $group . ':' . (int) $id ] = true;
+        foreach ( $private as $meta ) {
+            $this->private[ $group . ':' . (int) $meta->entity_id ] = true;
         }
     }
 

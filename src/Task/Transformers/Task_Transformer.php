@@ -5,19 +5,21 @@ namespace WeDevs\PM\Task\Transformers;
 use WeDevs\PM\Task\Models\Task;
 use League\Fractal\TransformerAbstract;
 use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
-use WeDevs\PM\Common\Transformers\Board_Transformer;
 use WeDevs\PM\Comment\Controllers\Comment_Controller;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
-use WeDevs\PM\Common\Transformers\Assignee_Transformer;
 use WeDevs\PM\File\Controllers\File_Controller;
 use WeDevs\PM\File\DataStore\File_Store;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\User\Transformers\User_Transformer;
-use WeDevs\PM\Activity\Transformers\Activity_Transformer;
+use WeDevs\PM\Activity\Controllers\Activity_Controller;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Common\Traits\Resource_Editors;
-use Illuminate\Pagination\Paginator;
-use WeDevs\PM\Common\Models\Boardable;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\REST\RestController;
+use WeDevs\PM\User\Helper\User_Response;
 use WeDevs\PM\Core\Router\WP_Router;
 
 
@@ -52,7 +54,7 @@ class Task_Transformer extends TransformerAbstract {
         if ( $item->pivot ) {
             $order = $item->pivot->order;
         } else {
-            $orderObj =  Boardable::where(['boardable_id' => $item->id, 'boardable_type' => 'task'])->first();
+            $orderObj = ( new Boardable_Store() )->find_first( [ 'boardable_id' => $item->id, 'boardable_type' => 'task' ] );
             if ( $orderObj ) {
                 $order = $orderObj->order;
             } else {
@@ -119,14 +121,13 @@ class Task_Transformer extends TransformerAbstract {
 
 
     public function meta( Task $item ) {
-        $meta = $item->metas()->get()->toArray();
-        $meta = wp_list_pluck( $meta, 'meta_value', 'meta_key' );
+        $meta = ( new Meta_Store() )->meta_values( 'task', $item->id );
 
         $metas = array_merge( $meta, [
             'total_comment'     => ( new Comment_Store() )->count( [ 'where' => [ 'commentable_type' => 'task', 'commentable_id' => $item->id ] ] ),
             'total_files'       => ( new File_Store() )->count( [ 'where' => [ 'fileable_type' => 'task', 'fileable_id' => $item->id ] ] ),
-            'total_board'       => $item->boards->count(),
-            'total_assignee'    => $item->assignees->count(),
+            'total_board'       => ( new Board_Store() )->of_task( $item->id )['total'],
+            'total_assignee'    => ( new Assignee_Store() )->count( [ 'where' => [ 'task_id' => $item->id ] ] ),
             'total_sub_task'    => 0,
             'can_complete_task' => wedevs_pm_user_can_complete_task( $item ),
         ] );
@@ -170,20 +171,23 @@ class Task_Transformer extends TransformerAbstract {
         $request = WP_Router::$request;
         $page    = $request ? ( $request->get_param( 'board_page' ) ?? 1 ) : 1;
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        }); 
+        $page   = is_scalar( $page ) ? max( 1, (int) $page ) : 1;
+        $boards = ( new Board_Store() )->of_task( $item->id, 10, $page );
 
-        $boards = $item->boards()
-            ->orderBy( 'created_at', 'DESC' )
-            ->paginate( 10 );
-
-        $board_collection = $boards->getCollection();
-        $resource = $this->collection( $board_collection, new Board_Transformer );
-
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $boards ) );
-
-        return $resource;
+        return $this->primitive( [
+            'data' => array_map( function ( $board ) {
+                return [
+                    'id'          => $board->get_id(),
+                    'title'       => html_entity_decode( (string) $board->title, ENT_QUOTES, 'UTF-8' ),
+                    'description' => $board->description,
+                    'board_type'  => $board->type,
+                    'created_at'  => wedevs_pm_format_date( $board->created_at ),
+                    'creator'     => User_Response::item( $board->created_by ),
+                    'updater'     => User_Response::item( $board->updated_by ),
+                ];
+            }, $boards['items'] ),
+            'meta' => [ 'pagination' => RestController::pagination( $boards['total'], count( $boards['items'] ), 10, $page ) ],
+        ] );
     }
 
     public function includeComments( Task $item ) {
@@ -204,12 +208,10 @@ class Task_Transformer extends TransformerAbstract {
         $request = WP_Router::$request;
         $page    = $request ? ( $request->get_param( 'activitie_page' ) ?? 1 ) : 1;
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        }); 
+        $scope      = $this->getCurrentScope()->getIdentifier( 'activities' ) . '.';
+        $activities = ( new Activity_Store() )->paginate( [ 'resource_type' => 'task', 'resource_id' => $item->id ], 10, is_scalar( $page ) ? $page : 1, 'created_at DESC' );
 
-        $activities = $item->activities()->paginate( 10 );
-        return $this->collection( $activities, new Activity_Transformer );
+        return $this->primitive( [ 'data' => Activity_Controller::prepare_activities( $activities['items'], $scope ) ] );
     }
 
     public function includeFiles( Task $item ) {

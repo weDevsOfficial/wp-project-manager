@@ -5,7 +5,7 @@ namespace WeDevs\PM\Comment\Observers;
 use WeDevs\PM\Core\Database\Model_Observer;
 use WeDevs\PM\Comment\Models\Comment;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Project\Models\Project;
@@ -120,7 +120,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'update_comment_on_task';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -151,7 +151,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'delete_comment_on_task_list';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -182,7 +182,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'delete_comment_on_discussion_board';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -213,7 +213,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'delete_comment_on_milestone';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -240,7 +240,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'update_comment_on_project';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -276,7 +276,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'delete_comment_on_file';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,

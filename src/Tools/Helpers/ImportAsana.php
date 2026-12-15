@@ -13,9 +13,9 @@ use WP_Background_Process;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Assignee;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
 
 
 class ImportAsana extends WP_Background_Process
@@ -171,31 +171,27 @@ class ImportAsana extends WP_Background_Process
 
     public function fetchAndSaveLists( $project_id, $pm_project_id ){
 
-            $pm_board = new Board();
-            $pm_board->title = "inbox";
-            $pm_board->description = "";
-            $pm_board->order = "1";
-            $pm_board->type = "task_list";
-            $pm_board->status = 1;//$list['closed'];
-            $pm_board->project_id = $pm_project_id;
-            $pm_board->created_by = get_current_user_id();
-            $pm_board->updated_by = get_current_user_id();
-            $pm_board->save();
+            $pm_board = ( new Board_Store() )->create_item( [
+                'title'       => "inbox",
+                'description' => "",
+                'order'       => "1",
+                'type'        => "task_list",
+                'status'      => 1, // $list['closed']
+                'project_id'  => $pm_project_id,
+            ] );
             $this->sections['inbox'] = $pm_board->id;
 
             $asana_sections_data = $this->asana->getAsana('projects/'.$project_id.'/sections');
             if(isset($asana_sections_data->data)) {
                 foreach ($asana_sections_data->data as $section) {
-                    $pm_board_pre = new Board();
-                    $pm_board_pre->title = $section->name;
-                    $pm_board_pre->description = "";
-                    $pm_board_pre->order = "1";
-                    $pm_board_pre->type = "task_list";
-                    $pm_board_pre->status = 1;//$list['closed'];
-                    $pm_board_pre->project_id = $pm_project_id;
-                    $pm_board_pre->created_by = get_current_user_id();
-                    $pm_board_pre->updated_by = get_current_user_id();
-                    $pm_board_pre->save();
+                    $pm_board_pre = ( new Board_Store() )->create_item( [
+                        'title'       => $section->name,
+                        'description' => "",
+                        'order'       => "1",
+                        'type'        => "task_list",
+                        'status'      => 1, // $list['closed']
+                        'project_id'  => $pm_project_id,
+                    ] );
                     $this->sections[$section->gid] = $pm_board_pre->id;
                 }
 
@@ -362,7 +358,7 @@ class ImportAsana extends WP_Background_Process
                             'status' => '0',
                             'project_id' => $pm_project_id
                         );
-                        Assignee::create($assignee);
+                        ( new Assignee_Store() )->create_item($assignee);
                     }
                 }
             }
@@ -448,7 +444,7 @@ class ImportAsana extends WP_Background_Process
                         'created_by' => get_current_user_id(),
                         'updated_by' => get_current_user_id(),
                     );
-                    Boardable::create($projectable);
+                    ( new Boardable_Store() )->create_item($projectable);
 
                     if (is_array($task->followers)) {
                         $this->migrateTaskFollowers($task->followers, $pm_project_id, $__sub_task->id);
@@ -489,15 +485,14 @@ class ImportAsana extends WP_Background_Process
         error_log('index : '.$asana_section_type);
         error_log(print_r($this->sections, TRUE));
         $board_id = $this->sections[$asana_section_type];
-        $boardable = new Boardable();
-        $boardable->board_id = $board_id;
-        $boardable->board_type = "task_list";
-        $boardable->boardable_id = $pm_task_id;
-        $boardable->boardable_type = "task";
-        $boardable->order = 1;
-        $boardable->created_by = get_current_user_id();
-        $boardable->updated_by = get_current_user_id();
-        $boardable->save();
+        // created_by/updated_by: the ORM stamped the current user over any given value.
+        ( new Boardable_Store() )->create_item( [
+            'board_id'       => $board_id,
+            'board_type'     => "task_list",
+            'boardable_id'   => $pm_task_id,
+            'boardable_type' => "task",
+            'order'          => 1,
+        ] );
         return $board_id;
     }
 

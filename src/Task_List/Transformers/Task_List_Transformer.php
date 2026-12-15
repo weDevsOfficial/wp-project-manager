@@ -66,8 +66,7 @@ class Task_List_Transformer extends TransformerAbstract {
     }
 
     public function meta( Task_List $item ) {
-        $meta = $item->metas()->get()->toArray();
-        $meta = wp_list_pluck( $meta, 'meta_value', 'meta_key' );
+        $meta = ( new \WeDevs\PM\Common\DataStore\Meta_Store() )->meta_values( 'task_list', $item->id );
 
         return array_merge( $meta, [
             'total_tasks'            => $item->tasks( $item->project_id )->count(),

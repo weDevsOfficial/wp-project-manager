@@ -116,7 +116,7 @@ class Menu {
         if ( wedevs_pm_has_manage_capability() ){
             $tasks = User::find( $user_id )
             	->tasks()
-                ->whereHas('boards')
+                ->onBoard()
                 ->parent()
                 ->where( wedevs_pm_tb_prefix() . 'pm_tasks.status', 0)
             	->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
@@ -126,17 +126,18 @@ class Menu {
                 ->parent()
                 ->where( wedevs_pm_tb_prefix() . 'pm_tasks.status', 0)
                 ->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
-                ->doesntHave( 'metas', 'and', function ($query) {
+                ->withoutMeta( function ($query) {
                     $query->where( 'meta_key', '=', 'privacy' )
                         ->where( 'meta_value', '!=', '0' );
 
                 });
 
-            $tasks = $tasks->doesntHave( 'task_lists.metas', 'and', function ($query) {
-                $query->where( 'meta_key', '=', 'privacy' )
+            $tasks = $tasks->whereDoesntHave( 'task_lists', function ( $lists ) {
+                $lists->hasMeta( function ($query) {
+                    $query->where( 'meta_key', '=', 'privacy' )
                         ->where( 'meta_value', '!=', '0' );
-
-                })->get();
+                } );
+            } )->get();
         }
 
         return $tasks->count();

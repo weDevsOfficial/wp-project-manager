@@ -16,14 +16,16 @@ use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
 use WeDevs\PM\Task_List\Transformers\New_Task_List_Transformer;
 use WeDevs\PM\Task\Transformers\Task_Transformer;
-use WeDevs\PM\Common\Models\Boardable;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
+use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\File\DataStore\File_Store;
 use Illuminate\Pagination\Paginator;
-use WeDevs\PM\Common\Models\Board;
+use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
 use WeDevs\PM\Task\Controllers\Task_Controller as Task_Controller;
 use WeDevs\PM\Task\Helper\Task as Helper_Task;
@@ -120,7 +122,6 @@ class Task_List_Controller extends RestController {
 
         // pm_meta join stays: the Pro privacy filter adds WHERE clauses on it.
         $task_lists = Task_List::select( $tb_lists . '.*' )
-            ->with( 'metas' )
             ->leftJoin( $tb_boardable, function( $join ) use($tb_boardable, $tb_lists) {
                 $join->on( $tb_lists . '.id', '=', $tb_boardable . '.board_id' );
             })
@@ -465,22 +466,24 @@ class Task_List_Controller extends RestController {
     }
 
     private function attach_milestone( Task_List $task_list, Milestone $milestone ) {
-        $boardable = Boardable::where( 'boardable_id', $task_list->id )
-            ->where( 'boardable_type', 'task_list' )
-            ->where( 'board_type', 'milestone' )
-            ->first();
+        $boardables = new Boardable_Store();
+        $boardable  = $boardables->find_first( [
+            'boardable_id'   => $task_list->id,
+            'boardable_type' => 'task_list',
+            'board_type'     => 'milestone',
+        ] );
 
         if ( !$boardable ) {
-            $boardable = Boardable::firstOrCreate([
+            $boardables->find_or_create( [
                 'boardable_id'   => $task_list->id,
                 'boardable_type' => 'task_list',
                 'board_id'       => $milestone->id,
                 'board_type'     => 'milestone'
-            ]);
+            ] );
         } else {
-            $boardable->update([
+            $boardables->update_item( $boardable, [
                 'board_id' => $milestone->id
-            ]);
+            ] );
         }
     }
 
@@ -488,10 +491,11 @@ class Task_List_Controller extends RestController {
      * Take a list out of its milestone.
      */
     private function detach_milestone( Task_List $task_list ) {
-        Boardable::where( 'boardable_id', $task_list->id )
-            ->where( 'boardable_type', 'task_list' )
-            ->where( 'board_type', 'milestone' )
-            ->delete();
+        ( new Boardable_Store() )->delete_where( [
+            'boardable_id'   => $task_list->id,
+            'boardable_type' => 'task_list',
+            'board_type'     => 'milestone',
+        ] );
     }
 
     private function detach_all_relations( Task_List $task_list ) {
@@ -504,12 +508,12 @@ class Task_List_Controller extends RestController {
         foreach ( $tasks as $task ) {
             $files->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
             $comments->delete_on( 'task', $task->id, false );
-            $task->assignees()->delete();
-            $task->metas()->delete();
+            ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
+            ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
             Task::where('parent_id', $task->id)->delete();
             $task->delete();
         }
-        $task_list->metas()->delete();
+        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task_list->id, 'entity_type' => 'task_list' ] );
         $files->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
         $this->detach_milestone( $task_list );
     }
@@ -532,7 +536,7 @@ class Task_List_Controller extends RestController {
                     'boardable_id' => $user_id,
                     'boardable_type' => 'user'
                 ];
-                Boardable::firstOrCreate( $data );
+                ( new Boardable_Store() )->find_or_create( $data );
             }
         }
 
@@ -591,13 +595,11 @@ class Task_List_Controller extends RestController {
             //$index   = empty( $order['index'] ) ? 0 : intval( $order['index'] );
             $list_id = empty( $order['id'] ) ? '' : intval( $order['id'] );
 
-            $board = Board::where( 'id', $list_id )
-                    ->where( 'type', 'task_list' )
-                    ->first();
+            $boards = new Board_Store();
+            $board  = $boards->find_first( [ 'id' => $list_id, 'type' => 'task_list' ] );
 
             if ( $board ) {
-                $board->order = $index;
-                $board->save();
+                $boards->update_item( $board, [ 'order' => $index ] );
             }
         }
 

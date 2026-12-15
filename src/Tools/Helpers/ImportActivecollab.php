@@ -14,11 +14,9 @@ use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM_Pro\User\Models\User;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Assignee;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
 
 use WeDevs\PM\Tools\Library\PM_ActiveCol;
 
@@ -168,30 +166,28 @@ class ImportActivecollab extends WP_Background_Process
 
     public function fetchAndSaveLists( $taskLists, $aclPID, $pm_project_id ){
 
-        $pm_board = new Board();
-        $pm_board->title = "inbox";
-        $pm_board->description = "";
-        $pm_board->order = "1";
-        $pm_board->type = "task_list";
-        $pm_board->status = 1;//$list['closed'];
-        $pm_board->project_id = $pm_project_id;
-        $pm_board->created_by = get_current_user_id();
-        $pm_board->updated_by = get_current_user_id();
-        $pm_board->save();
+        $pm_board = ( new Board_Store() )->create_item( [
+            'title'       => "inbox",
+            'description' => "",
+            'order'       => "1",
+            'type'        => "task_list",
+            'status'      => 1, // $list['closed']
+            'project_id'  => $pm_project_id,
+        ] );
         $this->taskLists['inbox'] = $pm_board->id;
 
 
             foreach ($taskLists as $taskList) {
-                $pm_board_pre = new Board();
-                $pm_board_pre->title = $taskList['title'];
-                $pm_board_pre->description = "";
-                $pm_board_pre->order = "1";
-                $pm_board_pre->type = "task_list";
-                $pm_board_pre->status = 1;//$list['closed'];
-                $pm_board_pre->project_id = $pm_project_id;
-                $pm_board_pre->created_by = $this->getOrCreateUserId($this->makeUname($taskList['created_by']),$taskList['created_by']);
-                $pm_board_pre->updated_by = $this->getOrCreateUserId($this->makeUname($taskList['created_by']),$taskList['created_by']);
-                $pm_board_pre->save();
+                // The ORM stamped the current user over this; the call still creates the imported user.
+                $this->getOrCreateUserId($this->makeUname($taskList['created_by']),$taskList['created_by']);
+                $pm_board_pre = ( new Board_Store() )->create_item( [
+                    'title'       => $taskList['title'],
+                    'description' => "",
+                    'order'       => "1",
+                    'type'        => "task_list",
+                    'status'      => 1, // $list['closed']
+                    'project_id'  => $pm_project_id,
+                ] );
                 $this->taskLists[$taskList['id']] = $pm_board_pre->id;
             }
 
@@ -272,7 +268,7 @@ class ImportActivecollab extends WP_Background_Process
                 'created_by' => 0,
                 'updated_by' => 0,
             );
-            Boardable::create($boardable);
+            ( new Boardable_Store() )->create_item($boardable);
 
             $this->setAssignee($tasksub['assignee_id'], $__sub_task->id, $pm_project_id);
         }
@@ -281,15 +277,14 @@ class ImportActivecollab extends WP_Background_Process
 
     public function makeBoardable($board_id, $pm_task_id){
 
-        $boardable = new Boardable();
-        $boardable->board_id = $board_id;
-        $boardable->board_type = "task_list";
-        $boardable->boardable_id = $pm_task_id;
-        $boardable->boardable_type = "task";
-        $boardable->order = 1;
-        $boardable->created_by = 0;
-        $boardable->updated_by = 0;
-        $boardable->save();
+        // created_by/updated_by: the ORM stamped the current user over any given value.
+        ( new Boardable_Store() )->create_item( [
+            'board_id'       => $board_id,
+            'board_type'     => "task_list",
+            'boardable_id'   => $pm_task_id,
+            'boardable_type' => "task",
+            'order'          => 1,
+        ] );
         return $board_id;
     }
 
@@ -301,7 +296,7 @@ class ImportActivecollab extends WP_Background_Process
                 'status' => '0',
                 'project_id' => $pm_project_id
             );
-            Assignee::create($assignee);
+            ( new Assignee_Store() )->create_item($assignee);
         }
     }
     /**
@@ -388,7 +383,7 @@ class ImportActivecollab extends WP_Background_Process
                         'status' => '0',
                         'project_id' => $pm_project_id
                     );
-                    Assignee::create($assignee);
+                    ( new Assignee_Store() )->create_item($assignee);
                 }
             }
         }
@@ -481,7 +476,7 @@ class ImportActivecollab extends WP_Background_Process
                             'created_by' => get_current_user_id(),
                             'updated_by' => get_current_user_id(),
                         );
-                        Boardable::create($projectable);
+                        ( new Boardable_Store() )->create_item($projectable);
                     }
                 }
             }

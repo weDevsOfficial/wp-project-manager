@@ -8,7 +8,7 @@ use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\File\DataStore\File_Store;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use Carbon\Carbon;
 use WeDevs\PM\REST\RestController;
 
@@ -292,7 +292,7 @@ class Drive_Controller extends RestController {
     private function log_task_activity( $action, $action_type, $task_id, $project_id, $meta ) {
         $task = Task::find( $task_id );
 
-        Activity::create( [
+        ( new Activity_Store() )->create_item( [
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
