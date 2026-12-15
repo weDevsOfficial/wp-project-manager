@@ -164,10 +164,16 @@ class Comment_Controller extends RestController {
 
             // Replies are one level deep: a reply to a reply joins the top comment's thread.
             $root           = $this->store->parent_comment( $parent->get_id() );
+
+            // A thread the user may not read takes no replies either.
+            if ( self::is_hidden( $root ) ) {
+                return new \WP_Error( 'pm_comment', __( 'Comment not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+            }
+
             $commentable_id = $root ? $root->get_id() : $parent->get_id();
             $data['commentable_id'] = $commentable_id;
             $request->set_param( 'commentable_id', $commentable_id );
-        } elseif ( ! $this->commentable_in_project( $commentable_type, $commentable_id, $project_id ) ) {
+        } elseif ( ! $this->commentable_in_project( $commentable_type, $commentable_id, $project_id ) || self::commentable_hidden( $commentable_type, $commentable_id ) ) {
             return new \WP_Error( 'pm_comment', __( 'The item you are commenting on was not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
     
@@ -239,6 +245,34 @@ class Comment_Controller extends RestController {
         do_action( 'wedevs_pm_comment_replies_delete', $reply_ids, $comment );
 
         $this->store->delete_where( [ 'id' => $reply_ids ] );
+    }
+
+    /**
+     * Whether the item is private and hidden from the current user, as its
+     * thread is in index() and show(): its creator still sees it.
+     *
+     * @param string $type Commentable type.
+     * @param mixed  $id   Commentable id.
+     *
+     * @return bool
+     */
+    private static function commentable_hidden( $type, $id ) {
+        $id     = is_scalar( $id ) ? intval( $id ) : 0;
+        $stores = [
+            'task'             => Task_Store::class,
+            'task_list'        => Task_List_Store::class,
+            'milestone'        => Milestone_Store::class,
+            'discussion_board' => Discussion_Board_Store::class,
+            'file'             => File_Store::class,
+        ];
+
+        if ( ! isset( $stores[ $type ] ) || ! in_array( $id, Privacy::hidden_ids( $type ), true ) ) {
+            return false;
+        }
+
+        $item = ( new $stores[ $type ]() )->read( $id );
+
+        return ! $item || (int) $item->created_by !== get_current_user_id();
     }
 
     /**
