@@ -517,6 +517,66 @@ abstract class Base_Store implements Data_Store {
     }
 
     /**
+     * Row counts per value of $column, for many values in one grouped query.
+     *
+     * @param string $column Column to group by (the model's).
+     * @param int[]  $ids    Values of $column.
+     * @param array  $where  More conditions, as query()'s where.
+     * @param string $extra  Prepared condition from code (" AND ..."), or ''.
+     *
+     * @return int[] Value => count; values without rows are left out.
+     */
+    public function count_by( $column, array $ids, array $where = [], $extra = '' ) {
+        global $wpdb;
+
+        $model = $this->model;
+        $ids   = array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+
+        if ( ! $ids || ! in_array( $column, array_merge( [ 'id' ], $model::FIELDS ), true ) ) {
+            return [];
+        }
+
+        $table            = esc_sql( $model::table() );
+        $where[ $column ] = $ids;
+        $rows             = $wpdb->get_results( "SELECT `{$column}` AS k, COUNT(*) AS n FROM {$table}" . $this->where( [ 'where' => $where, 'extra' => $extra ] ) . " GROUP BY `{$column}`" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, column allow-listed, where prepared.
+        $counts           = [];
+
+        foreach ( (array) $rows as $row ) {
+            $counts[ (int) $row->k ] = (int) $row->n;
+        }
+
+        return $counts;
+    }
+
+    /**
+     * meta_values() of many items in one query.
+     *
+     * @param string $entity_type Entity type.
+     * @param int[]  $entity_ids  Entity ids.
+     *
+     * @return array Entity id => [ meta_key => value ]; items without meta are left out.
+     */
+    public function meta_values_of( $entity_type, array $entity_ids ) {
+        global $wpdb;
+
+        $entity_ids = array_values( array_unique( array_filter( array_map( 'absint', $entity_ids ) ) ) );
+
+        if ( ! $entity_ids ) {
+            return [];
+        }
+
+        $table  = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+        $values = [];
+        $rows   = $wpdb->get_results( $wpdb->prepare( "SELECT entity_id, meta_key, meta_value FROM {$table} WHERE entity_type = %s AND entity_id IN (" . implode( ',', $entity_ids ) . ') ORDER BY id', $entity_type ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, absint ids.
+
+        foreach ( (array) $rows as $row ) {
+            $values[ (int) $row->entity_id ][ $row->meta_key ] = wedevs_pm_safe_unserialize( $row->meta_value );
+        }
+
+        return $values;
+    }
+
+    /**
      * Same value as stored, by the ORM's rule: identical, or both numeric and
      * equal as strings.
      *

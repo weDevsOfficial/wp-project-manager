@@ -55,6 +55,29 @@ class Board_Store extends Base_Store {
     }
 
     /**
+     * of_task() totals of many tasks in one query.
+     *
+     * @param int[] $task_ids Task ids.
+     *
+     * @return int[] Task id => board count; tasks on no board are left out.
+     */
+    public function task_counts( array $task_ids ) {
+        global $wpdb;
+
+        $task_ids = array_values( array_unique( array_filter( array_map( 'absint', $task_ids ) ) ) );
+
+        if ( ! $task_ids ) {
+            return [];
+        }
+
+        $boards     = esc_sql( Board::table() );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, COUNT(*) AS total FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.boardable_type = 'task' GROUP BY l.boardable_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+
+        return array_map( 'intval', array_column( array_map( 'get_object_vars', (array) $rows ), 'total', 'task_id' ) );
+    }
+
+    /**
      * Boards a task is linked to (any board type), newest first, as the
      * task's boards relation read them.
      *

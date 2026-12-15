@@ -23,12 +23,54 @@ class User_Response {
     private static $cache = [];
 
     /**
+     * PM roles by "id:project".
+     *
+     * @var array
+     */
+    private static $roles = [];
+
+    /**
      * Forget prepared users after a write (roles, profile).
      *
      * @return void
      */
     public static function flush() {
         self::$cache = [];
+        self::$roles = [];
+    }
+
+    /**
+     * Load users and their roles in a project for later prepare() calls:
+     * two queries for the users and one for the roles, not three per user.
+     *
+     * @param array    $users      User ids.
+     * @param int|null $project_id Project for the roles; null reads it from the route.
+     *
+     * @return void
+     */
+    public static function prime( array $users, $project_id = null ) {
+        $project_id = null === $project_id ? self::route_project_id() : (int) $project_id;
+        $ids        = [];
+
+        foreach ( $users as $user ) {
+            $id = is_scalar( $user ) ? absint( $user ) : 0;
+
+            if ( $id && ! isset( self::$roles[ $id . ':' . $project_id ] ) ) {
+                $ids[ $id ] = $id;
+            }
+        }
+
+        if ( ! $ids ) {
+            return;
+        }
+
+        cache_users( array_values( $ids ) );
+
+        $roles = self::role_rows( array_values( $ids ), $project_id );
+
+        foreach ( $ids as $id ) {
+            self::$roles[ $id . ':' . $project_id ] = isset( $roles[ $id ] ) ? $roles[ $id ] : [];
+        }
     }
 
     /**
@@ -115,26 +157,43 @@ class User_Response {
      * @return array
      */
     private static function roles( $user_id, $project_id ) {
+        $key = $user_id . ':' . $project_id;
+
+        if ( ! isset( self::$roles[ $key ] ) ) {
+            $roles               = self::role_rows( [ $user_id ], $project_id );
+            self::$roles[ $key ] = isset( $roles[ $user_id ] ) ? $roles[ $user_id ] : [];
+        }
+
+        return self::$roles[ $key ];
+    }
+
+    /**
+     * roles() of many users in one query.
+     *
+     * @param int[] $user_ids   User ids.
+     * @param int   $project_id Project id, or 0.
+     *
+     * @return array User id => roles; users without roles are left out.
+     */
+    private static function role_rows( array $user_ids, $project_id ) {
         global $wpdb;
 
         $tb_role_user = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
         $tb_roles     = esc_sql( wedevs_pm_tb_prefix() . 'pm_roles' );
-        $sql          = "SELECT r.id, r.title, r.description, r.created_at, r.slug FROM {$tb_role_user} ru INNER JOIN {$tb_roles} r ON r.id = ru.role_id WHERE ru.user_id = %d";
-        $args         = [ $user_id ];
+        $sql          = "SELECT ru.user_id, r.id, r.title, r.description, r.created_at, r.slug FROM {$tb_role_user} ru INNER JOIN {$tb_roles} r ON r.id = ru.role_id WHERE ru.user_id IN (" . implode( ',', array_map( 'absint', $user_ids ) ) . ')';
 
         if ( $project_id ) {
-            $sql   .= ' AND ru.project_id = %d';
-            $args[] = $project_id;
+            $sql .= $wpdb->prepare( ' AND ru.project_id = %d', $project_id );
         }
 
-        $roles = [];
+        $users = [];
 
-        foreach ( (array) $wpdb->get_results( $wpdb->prepare( $sql, $args ) ) as $role ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, values prepared.
-            if ( isset( $roles[ $role->id ] ) ) {
+        foreach ( (array) $wpdb->get_results( $sql ) as $role ) { // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids, project prepared.
+            if ( isset( $users[ (int) $role->user_id ][ $role->id ] ) ) {
                 continue;
             }
 
-            $roles[ $role->id ] = [
+            $users[ (int) $role->user_id ][ $role->id ] = [
                 'id'          => (int) $role->id,
                 'title'       => $role->title,
                 'description' => $role->description,
@@ -143,7 +202,7 @@ class User_Response {
             ];
         }
 
-        return array_values( $roles );
+        return array_map( 'array_values', $users );
     }
 
     /**

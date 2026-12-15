@@ -102,6 +102,36 @@ class Task_Store extends Base_Store {
     }
 
     /**
+     * list_id() of many tasks in one query.
+     *
+     * @param int[] $task_ids Task ids.
+     *
+     * @return int[] Task id => list id; tasks in no list are left out.
+     */
+    public function list_ids( array $task_ids ) {
+        global $wpdb;
+
+        $task_ids = array_values( array_unique( array_filter( array_map( 'absint', $task_ids ) ) ) );
+
+        if ( ! $task_ids ) {
+            return [];
+        }
+
+        $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, b.id FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list' ORDER BY l.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+        $ids        = [];
+
+        foreach ( (array) $rows as $row ) {
+            if ( ! isset( $ids[ (int) $row->task_id ] ) ) {
+                $ids[ (int) $row->task_id ] = (int) $row->id;
+            }
+        }
+
+        return $ids;
+    }
+
+    /**
      * Tasks linked to a board, each with the link's order, as the board's
      * relation read them.
      *
@@ -164,6 +194,39 @@ class Task_Store extends Base_Store {
     }
 
     /**
+     * list_counts() of many lists in one grouped query.
+     *
+     * @param int[]  $list_ids List ids.
+     * @param string $extra    Prepared condition on t. (" AND ..."), or ''.
+     *
+     * @return array List id => { total, complete, incomplete }; lists without tasks are left out.
+     */
+    public function list_counts_of( array $list_ids, $extra = '' ) {
+        global $wpdb;
+
+        $list_ids = array_values( array_unique( array_filter( array_map( 'absint', $list_ids ) ) ) );
+
+        if ( ! $list_ids ) {
+            return [];
+        }
+
+        $tasks      = esc_sql( Task::table() );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $counts     = [];
+        $rows       = $wpdb->get_results( "SELECT l.board_id, COUNT(*) AS total, SUM( CASE WHEN t.status = 1 THEN 1 ELSE 0 END ) AS complete, SUM( CASE WHEN t.status = 0 THEN 1 ELSE 0 END ) AS incomplete FROM {$tasks} t INNER JOIN {$boardables} l ON t.id = l.boardable_id WHERE l.board_id IN (" . implode( ',', $list_ids ) . ") AND l.boardable_type = 'task' AND l.board_type = 'task_list'" . $extra . ' GROUP BY l.board_id' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids, extra prepared by the caller.
+
+        foreach ( (array) $rows as $row ) {
+            $counts[ (int) $row->board_id ] = [
+                'total'      => (int) $row->total,
+                'complete'   => (int) $row->complete,
+                'incomplete' => (int) $row->incomplete,
+            ];
+        }
+
+        return $counts;
+    }
+
+    /**
      * Tasks with their comment count (total_comment), in the order the list
      * screens read them: by link order, highest first.
      *
@@ -203,6 +266,74 @@ class Task_Store extends Base_Store {
         $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
 
         return (array) $wpdb->get_results( $wpdb->prepare( "SELECT u.ID, a.completed_at, a.assigned_at, a.started_at, a.status FROM {$wpdb->users} u INNER JOIN {$assignees} a ON u.ID = a.assigned_to WHERE a.task_id = %d", $task_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+    }
+
+    /**
+     * assigned_users() of many tasks in one query.
+     *
+     * @param int[] $task_ids Task ids.
+     *
+     * @return array Task id => rows; tasks without assignees are left out.
+     */
+    public function assigned_users_of( array $task_ids ) {
+        global $wpdb;
+
+        $task_ids = array_values( array_unique( array_filter( array_map( 'absint', $task_ids ) ) ) );
+
+        if ( ! $task_ids ) {
+            return [];
+        }
+
+        $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+        $users     = [];
+        // By assignment row, the order the single-task query reads them in (task_id index).
+        $rows      = $wpdb->get_results( "SELECT a.task_id, u.ID, a.completed_at, a.assigned_at, a.started_at, a.status FROM {$wpdb->users} u INNER JOIN {$assignees} a ON u.ID = a.assigned_to WHERE a.task_id IN (" . implode( ',', $task_ids ) . ') ORDER BY a.id' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+
+        foreach ( (array) $rows as $row ) {
+            $task_id = (int) $row->task_id;
+
+            unset( $row->task_id );
+            $users[ $task_id ][] = $row;
+        }
+
+        return $users;
+    }
+
+    /**
+     * Type rows of many tasks, as Task_Controller::task_type() reads one.
+     *
+     * @param int[] $task_ids Task ids.
+     *
+     * @return object[] Task id => row; tasks without a type are left out.
+     */
+    public function types_of( array $task_ids ) {
+        global $wpdb;
+
+        $task_ids = array_values( array_unique( array_filter( array_map( 'absint', $task_ids ) ) ) );
+
+        if ( ! $task_ids ) {
+            return [];
+        }
+
+        $tb_task_types     = esc_sql( wedevs_pm_tb_prefix() . 'pm_task_types' );
+        $tb_task_type_task = esc_sql( wedevs_pm_tb_prefix() . 'pm_task_type_task' );
+        $tb_tasks          = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $types             = [];
+        $rows              = $wpdb->get_results(
+            "SELECT DISTINCT typ.id as type_id, typ.title, typ.description, tk.id as task_id
+            FROM {$tb_task_types} as typ
+            LEFT JOIN {$tb_task_type_task} as typt ON typ.id = typt.type_id
+            LEFT JOIN {$tb_tasks} as tk ON tk.id = typt.task_id
+            WHERE tk.id IN (" . implode( ',', $task_ids ) . ')' // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+        );
+
+        foreach ( (array) $rows as $row ) {
+            if ( ! isset( $types[ (int) $row->task_id ] ) ) {
+                $types[ (int) $row->task_id ] = $row;
+            }
+        }
+
+        return $types;
     }
 
     /**

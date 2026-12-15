@@ -10,6 +10,7 @@ use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
@@ -201,9 +202,13 @@ class Task_Controller extends RestController {
      */
     public static function prepare_task( Task $task, $scope = '', $order = null ) {
         if ( null === $order ) {
-            $link  = ( new Boardable_Store() )->find_first( [ 'boardable_id' => $task->id, 'boardable_type' => 'task' ] );
-            $order = $link ? $link->order : 0;
+            $order = Prefetch::get( 'task.order', $task->get_id(), function ( $ids ) {
+                return ( new Boardable_Store() )->first_orders( $ids, 'task' );
+            }, 0 );
         }
+
+        // Read once: the accessor queries on every read.
+        $list_id = self::list_id_of( $task->get_id() );
 
         $data = apply_filters(
             'wedevs_pm_task_transform',
@@ -226,7 +231,7 @@ class Task_Controller extends RestController {
                 'created_at'   => wedevs_pm_format_date( $task->created_at ),
                 'completed_at' => wedevs_pm_format_date( $task->completed_at ),
                 'updated_at'   => wedevs_pm_format_date( $task->updated_at ),
-                'task_list_id' => $task->task_list,
+                'task_list_id' => $list_id,
                 'meta'         => self::task_meta( $task ),
                 'type'         => self::task_type( $task->id ),
             ],
@@ -251,7 +256,9 @@ class Task_Controller extends RestController {
                     break;
 
                 case 'task_list':
-                    $list = $task->task_list ? ( new Task_List_Store() )->read( $task->task_list ) : null;
+                    $list = $list_id ? Prefetch::get( 'list.row', $list_id, function ( $ids ) {
+                        return ( new Task_List_Store() )->read_many( $ids );
+                    } ) : null;
 
                     if ( $list ) {
                         $data['task_list'] = [ 'data' => Task_List_Controller::prepare_list( $list, $scope . 'task_list.' ) ];
@@ -315,9 +322,38 @@ class Task_Controller extends RestController {
      * @return array
      */
     public static function prepare_tasks( array $tasks, $scope = '', array $orders = [] ) {
-        return array_map( function ( Task $task ) use ( $scope, $orders ) {
-            return self::prepare_task( $task, $scope, isset( $orders[ $task->get_id() ] ) ? $orders[ $task->get_id() ] : null );
-        }, $tasks );
+        // Each task's lists, meta, counts, assignees and type are read for the whole page at once.
+        return Prefetch::run( function () use ( $tasks, $scope, $orders ) {
+            $ids   = array_map( function ( Task $task ) {
+                return $task->get_id();
+            }, $tasks );
+            $users = [];
+
+            foreach ( [ 'task.list', 'task.meta', 'task.comments', 'task.files', 'task.boards', 'task.assignees', 'task.users', 'task.type' ] as $group ) {
+                Prefetch::want( $group, $ids );
+            }
+
+            Prefetch::want( 'task.order', array_diff( $ids, array_keys( $orders ) ) );
+
+            $list_ids = array_filter( array_map( [ __CLASS__, 'list_id_of' ], $ids ) );
+
+            Prefetch::want( 'list.row', $list_ids );
+            Task_List_Controller::want_lists( $list_ids );
+
+            foreach ( $tasks as $task ) {
+                array_push( $users, $task->created_by, $task->updated_by, $task->completed_by );
+
+                foreach ( self::assigned_rows( $task->get_id() ) as $row ) {
+                    $users[] = $row->ID;
+                }
+            }
+
+            User_Response::prime( $users );
+
+            return array_map( function ( Task $task ) use ( $scope, $orders ) {
+                return self::prepare_task( $task, $scope, isset( $orders[ $task->get_id() ] ) ? $orders[ $task->get_id() ] : null );
+            }, $tasks );
+        } );
     }
 
     /**
@@ -340,13 +376,26 @@ class Task_Controller extends RestController {
      * @return array
      */
     private static function task_meta( Task $task ) {
-        return array_merge( ( new Meta_Store() )->meta_values( 'task', $task->id ), [
-            'total_comment'     => ( new Comment_Store() )->count( [ 'where' => [ 'commentable_type' => 'task', 'commentable_id' => $task->id ] ] ),
-            'total_files'       => ( new File_Store() )->count( [ 'where' => [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] ] ),
-            'total_board'       => ( new Board_Store() )->of_task( $task->id )['total'],
-            'total_assignee'    => ( new Assignee_Store() )->count( [ 'where' => [ 'task_id' => $task->id ] ] ),
+        $id        = $task->get_id();
+        $assignees = Prefetch::get( 'task.assignees', $id, function ( $ids ) {
+            return ( new Assignee_Store() )->user_ids_of( $ids );
+        }, [] );
+
+        return array_merge( Prefetch::get( 'task.meta', $id, function ( $ids ) {
+            return ( new Meta_Store() )->meta_values_of( 'task', $ids );
+        }, [] ), [
+            'total_comment'     => (int) Prefetch::get( 'task.comments', $id, function ( $ids ) {
+                return ( new Comment_Store() )->count_on( 'task', $ids );
+            }, 0 ),
+            'total_files'       => Prefetch::get( 'task.files', $id, function ( $ids ) {
+                return ( new File_Store() )->count_by( 'fileable_id', $ids, [ 'fileable_type' => 'task' ] );
+            }, 0 ),
+            'total_board'       => Prefetch::get( 'task.boards', $id, function ( $ids ) {
+                return ( new Board_Store() )->task_counts( $ids );
+            }, 0 ),
+            'total_assignee'    => count( $assignees ),
             'total_sub_task'    => 0,
-            'can_complete_task' => wedevs_pm_user_can_complete_task( $task ),
+            'can_complete_task' => wedevs_pm_user_can_complete_task( $task, false, $assignees ),
         ] );
     }
 
@@ -358,24 +407,12 @@ class Task_Controller extends RestController {
      * @return object|null
      */
     public static function task_type( $task_id ) {
-        global $wpdb;
-
-        $tb_task_types     = esc_sql( wedevs_pm_tb_prefix() . 'pm_task_types' );
-        $tb_task_type_task = esc_sql( wedevs_pm_tb_prefix() . 'pm_task_type_task' );
-        $tb_tasks          = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
-
-        $result = $wpdb->get_row(
-            $wpdb->prepare(
-                "SELECT DISTINCT typ.id as type_id, typ.title, typ.description, tk.id as task_id
-                FROM {$tb_task_types} as typ
-                LEFT JOIN {$tb_task_type_task} as typt ON typ.id = typt.type_id
-                LEFT JOIN {$tb_tasks} as tk ON tk.id = typt.task_id
-                WHERE tk.id = %d",
-                absint( $task_id )
-            )
-        );
+        $result = Prefetch::get( 'task.type', absint( $task_id ), function ( $ids ) {
+            return ( new Task_Store() )->types_of( $ids );
+        } );
 
         if ( $result ) {
+            $result     = clone $result;
             $result->id = (int) $result->type_id;
 
             unset( $result->type_id );
@@ -394,7 +431,7 @@ class Task_Controller extends RestController {
     private static function assigned_users( Task $task ) {
         $users = [];
 
-        foreach ( ( new Task_Store() )->assigned_users( $task->id ) as $row ) {
+        foreach ( self::assigned_rows( $task->get_id() ) as $row ) {
             $user = User_Response::prepare( $row->ID );
 
             if ( ! $user ) {
@@ -416,6 +453,32 @@ class Task_Controller extends RestController {
         }
 
         return $users;
+    }
+
+    /**
+     * The first list of a task (Task_Store::list_id()).
+     *
+     * @param int $task_id Task id.
+     *
+     * @return int|null
+     */
+    private static function list_id_of( $task_id ) {
+        return Prefetch::get( 'task.list', $task_id, function ( $ids ) {
+            return ( new Task_Store() )->list_ids( $ids );
+        } );
+    }
+
+    /**
+     * Assignee rows of a task joined to their users (Task_Store::assigned_users()).
+     *
+     * @param int $task_id Task id.
+     *
+     * @return object[]
+     */
+    private static function assigned_rows( $task_id ) {
+        return Prefetch::get( 'task.users', $task_id, function ( $ids ) {
+            return ( new Task_Store() )->assigned_users_of( $ids );
+        }, [] );
     }
 
     public static function create_task( $data ) {

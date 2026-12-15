@@ -6,6 +6,7 @@ use WP_REST_Request;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
@@ -273,7 +274,9 @@ class Task_List_Controller extends RestController {
                     break;
 
                 case 'milestone':
-                    $milestone = ( new Milestone_Store() )->for_item( 'task_list', $list->id );
+                    $milestone = Prefetch::get( 'list.milestone', $list->get_id(), function ( $ids ) {
+                        return ( new Milestone_Store() )->for_items( 'task_list', $ids );
+                    } );
 
                     if ( $milestone ) {
                         $data['milestone'] = [ 'data' => Milestone_Controller::prepare_milestone( $milestone, $scope . 'milestone.' ) ];
@@ -281,7 +284,7 @@ class Task_List_Controller extends RestController {
                     break;
 
                 case 'assignees':
-                    $data['assignees'] = User_Response::collection( ( new Task_List_Store() )->user_ids( $list->id ) );
+                    $data['assignees'] = User_Response::collection( self::list_user_ids( $list->get_id() ) );
                     break;
 
                 case 'tasks':
@@ -377,17 +380,81 @@ class Task_List_Controller extends RestController {
      * @return array
      */
     private static function list_meta( Task_List $list ) {
-        // Private tasks are not counted (they were filtered by pm-pro).
-        $counts = ( new Task_Store() )->list_counts( $list->id, Privacy::where_visible( 'task', 't.id' ) );
+        $id     = $list->get_id();
+        $counts = Prefetch::get( 'list.counts', $id, function ( $ids ) {
+            // Private tasks are not counted (they were filtered by pm-pro).
+            return ( new Task_Store() )->list_counts_of( $ids, Privacy::where_visible( 'task', 't.id' ) );
+        }, [ 'total' => 0, 'complete' => 0, 'incomplete' => 0 ] );
 
-        return array_merge( ( new Meta_Store() )->meta_values( 'task_list', $list->id ), [
+        return array_merge( Prefetch::get( 'list.meta', $id, function ( $ids ) {
+            return ( new Meta_Store() )->meta_values_of( 'task_list', $ids );
+        }, [] ), [
             'total_tasks'            => $counts['total'],
             'total_complete_tasks'   => $counts['complete'],
             'total_incomplete_tasks' => $counts['incomplete'],
-            'total_comments'         => ( new Comment_Store() )->count( [ 'where' => [ 'commentable_type' => 'task_list', 'commentable_id' => $list->id ] ] ),
-            'totla_files'            => ( new File_Store() )->count( [ 'where' => [ 'fileable_type' => 'task_list', 'fileable_id' => $list->id ] ] ),
-            'total_assignees'        => count( ( new Task_List_Store() )->user_ids( $list->id ) ),
+            'total_comments'         => (int) Prefetch::get( 'list.comments', $id, function ( $ids ) {
+                return ( new Comment_Store() )->count_on( 'task_list', $ids );
+            }, 0 ),
+            'totla_files'            => Prefetch::get( 'list.files', $id, function ( $ids ) {
+                return ( new File_Store() )->count_by( 'fileable_id', $ids, [ 'fileable_type' => 'task_list' ] );
+            }, 0 ),
+            'total_assignees'        => count( self::list_user_ids( $id ) ),
         ] );
+    }
+
+    /**
+     * Users of a list (Task_List_Store::user_ids()).
+     *
+     * @param int $list_id List id.
+     *
+     * @return int[]
+     */
+    private static function list_user_ids( $list_id ) {
+        return Prefetch::get( 'list.users', $list_id, function ( $ids ) {
+            return ( new Task_List_Store() )->user_ids_of( $ids );
+        }, [] );
+    }
+
+    /**
+     * Lists as prepare_list() answers them, their counts, meta, users and
+     * milestones read for all of them at once.
+     *
+     * @param Task_List[] $lists Lists.
+     * @param string      $scope Include path of each list.
+     *
+     * @return array[]
+     */
+    public static function prepare_lists( array $lists, $scope = '' ) {
+        return Prefetch::run( function () use ( $lists, $scope ) {
+            self::want_lists( array_map( function ( Task_List $list ) {
+                return $list->get_id();
+            }, $lists ) );
+
+            $users = [];
+
+            foreach ( $lists as $list ) {
+                array_push( $users, $list->created_by, $list->updated_by );
+            }
+
+            User_Response::prime( $users );
+
+            return array_map( function ( Task_List $list ) use ( $scope ) {
+                return self::prepare_list( $list, $scope );
+            }, $lists );
+        } );
+    }
+
+    /**
+     * Queue lists for the batched reads of prepare_list() (inside a Prefetch::run()).
+     *
+     * @param int[] $list_ids List ids.
+     *
+     * @return void
+     */
+    public static function want_lists( array $list_ids ) {
+        foreach ( [ 'list.counts', 'list.meta', 'list.comments', 'list.files', 'list.users', 'list.milestone' ] as $group ) {
+            Prefetch::want( $group, $list_ids );
+        }
     }
 
     /**
@@ -746,9 +813,7 @@ class Task_List_Controller extends RestController {
 
         $task_lists = ( new Task_List_Store() )->paginate( $where, 0, 1, '', $extra );
 
-        return [ 'data' => array_map( function ( Task_List $list ) {
-            return self::prepare_list( $list );
-        }, $task_lists['items'] ) ];
+        return [ 'data' => self::prepare_lists( $task_lists['items'] ) ];
     }
 
     public function get_lists_tasks_count( $list_ids, $project_id, $filter_params = [] ) {

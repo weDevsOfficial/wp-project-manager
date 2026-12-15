@@ -56,4 +56,22 @@ class Assignee_Store extends Base_Store {
             return $assignee->assigned_to;
         }, $this->query( [ 'where' => [ 'task_id' => $task_id ] ] ) );
     }
+
+    /**
+     * user_ids() of many tasks in one query.
+     *
+     * @param int[] $task_ids Task ids.
+     *
+     * @return array Task id => user ids; tasks without assignees are left out.
+     */
+    public function user_ids_of( array $task_ids ) {
+        $task_ids = array_values( array_filter( array_map( 'absint', $task_ids ) ) );
+        $users    = [];
+
+        foreach ( $task_ids ? $this->query( [ 'where' => [ 'task_id' => $task_ids ] ] ) : [] as $assignee ) {
+            $users[ (int) $assignee->task_id ][] = $assignee->assigned_to;
+        }
+
+        return $users;
+    }
 }

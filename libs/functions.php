@@ -576,7 +576,7 @@ function wedevs_pm_has_project_managing_capability( $project_id, $user_id = fals
     return false;
 }
 
-function wedevs_pm_user_can_complete_task( $task, $user_id = false ) {
+function wedevs_pm_user_can_complete_task( $task, $user_id = false, $assignees = null ) {
     if(!$task) {
         return false;
     }
@@ -594,7 +594,8 @@ function wedevs_pm_user_can_complete_task( $task, $user_id = false ) {
         return true;
     }
 
-    $assignees = ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->user_ids( $task->id );
+    // Callers that already read the task's assignees pass them in.
+    $assignees = null === $assignees ? ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->user_ids( $task->id ) : $assignees;
     $in_array = in_array( $user_id, $assignees );
 
     if ( !empty( $in_array ) ) {

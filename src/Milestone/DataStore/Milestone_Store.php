@@ -115,6 +115,41 @@ class Milestone_Store extends Base_Store {
     }
 
     /**
+     * for_item() of many items in one query.
+     *
+     * @param string $boardable_type Item type.
+     * @param int[]  $boardable_ids  Item ids.
+     *
+     * @return Milestone[] Item id => milestone; items in no milestone are left out.
+     */
+    public function for_items( $boardable_type, array $boardable_ids ) {
+        global $wpdb;
+
+        $boardable_ids = array_values( array_unique( array_filter( array_map( 'absint', $boardable_ids ) ) ) );
+
+        if ( ! $boardable_ids ) {
+            return [];
+        }
+
+        $boards     = esc_sql( Milestone::table() );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $milestones = [];
+        $rows       = $wpdb->get_results( $wpdb->prepare( "SELECT m.*, b.boardable_id AS pm_item_id FROM {$boards} m INNER JOIN {$boardables} b ON m.id = b.board_id WHERE b.boardable_id IN (" . implode( ',', $boardable_ids ) . ") AND b.board_type = 'milestone' AND b.boardable_type = %s AND m.type = 'milestone' ORDER BY b.id", $boardable_type ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
+
+        foreach ( (array) $rows as $row ) {
+            $item_id = (int) $row->pm_item_id;
+
+            unset( $row->pm_item_id );
+
+            if ( ! isset( $milestones[ $item_id ] ) ) {
+                $milestones[ $item_id ] = new Milestone( $row );
+            }
+        }
+
+        return $milestones;
+    }
+
+    /**
      * Milestone rows of task lists, keyed by list id, with status as its name.
      *
      * @param int[] $list_ids Task list ids.
