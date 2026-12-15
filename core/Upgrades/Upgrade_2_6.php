@@ -85,8 +85,9 @@ class Upgrade_2_6 {
     }
 
     /**
-     * Move one attachment, its generated sizes and its original image into
-     * the protected folder, keeping the year/month path below it.
+     * Move one attachment, its generated sizes, its original image and the
+     * backups of an edited image into the protected folder, keeping the
+     * year/month path below it.
      *
      * @param int $id Attachment id.
      *
@@ -95,7 +96,18 @@ class Upgrade_2_6 {
     public static function move( $id ) {
         $rel = (string) get_post_meta( $id, '_wp_attached_file', true );
 
-        if ( 'attachment' !== get_post_type( $id ) || '' === $rel || path_is_absolute( $rel ) || File_System::is_protected( $id ) ) {
+        if ( 'attachment' !== get_post_type( $id ) || '' === $rel || path_is_absolute( $rel ) ) {
+            return;
+        }
+
+        // Already moved (also by an earlier run that left edited-image backups behind): move what is left.
+        if ( File_System::is_protected( $id ) ) {
+            $from = (string) get_post_meta( $id, '_pm_moved_from', true );
+
+            if ( '' !== $from && ! path_is_absolute( $from ) ) {
+                self::move_names( self::backup_names( $id ), dirname( wp_get_upload_dir()['basedir'] . '/' . ltrim( $from, '/' ) ), dirname( (string) get_attached_file( $id ) ) );
+            }
+
             return;
         }
 
@@ -122,16 +134,10 @@ class Upgrade_2_6 {
         wp_mkdir_p( dirname( $new ) );
 
         // The main file goes last: once it is in place the move only needs the path update.
+        $names   = array_merge( $names, self::backup_names( $id ) );
         $names[] = wp_basename( $old );
 
-        foreach ( array_unique( $names ) as $name ) {
-            $from = path_join( dirname( $old ), $name );
-            $to   = path_join( dirname( $new ), $name );
-
-            if ( is_file( $from ) && ! file_exists( $to ) ) {
-                rename( $from, $to ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- same filesystem, no copy needed.
-            }
-        }
+        self::move_names( $names, dirname( $old ), dirname( $new ) );
 
         if ( ! is_file( $new ) ) {
             return;
@@ -145,6 +151,46 @@ class Upgrade_2_6 {
         }
 
         update_post_meta( $id, '_pm_moved_from', $rel );
+    }
+
+    /**
+     * File names of the backups WordPress keeps when an image is edited.
+     *
+     * @param int $id Attachment id.
+     *
+     * @return string[]
+     */
+    private static function backup_names( $id ) {
+        $names = [];
+
+        foreach ( (array) get_post_meta( $id, '_wp_attachment_backup_sizes', true ) as $size ) {
+            if ( is_array( $size ) && ! empty( $size['file'] ) ) {
+                $names[] = wp_basename( $size['file'] );
+            }
+        }
+
+        return $names;
+    }
+
+    /**
+     * Move files by name from one folder to another; a file already in
+     * place is kept, so a repeated run changes nothing.
+     *
+     * @param string[] $names    File names.
+     * @param string   $from_dir Source folder.
+     * @param string   $to_dir   Target folder.
+     *
+     * @return void
+     */
+    private static function move_names( array $names, $from_dir, $to_dir ) {
+        foreach ( array_unique( $names ) as $name ) {
+            $from = path_join( $from_dir, $name );
+            $to   = path_join( $to_dir, $name );
+
+            if ( is_file( $from ) && ! file_exists( $to ) ) {
+                rename( $from, $to ); // phpcs:ignore WordPress.WP.AlternativeFunctions.rename_rename -- same filesystem, no copy needed.
+            }
+        }
     }
 
     /**
