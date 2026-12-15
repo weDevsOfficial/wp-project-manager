@@ -148,6 +148,23 @@ class Privacy {
     }
 
     /**
+     * Whether a stored item is private and hidden from the user, as the lists
+     * show it: its creator still sees it.
+     *
+     * @param string     $type    A key of TYPES.
+     * @param Base_Model $item    Stored row.
+     * @param int        $user_id Defaults to the current user.
+     *
+     * @return bool
+     */
+    public static function hides( $type, Base_Model $item, $user_id = 0 ) {
+        $user_id = $user_id ? (int) $user_id : get_current_user_id();
+
+        return in_array( $item->get_id(), self::hidden_ids( $type, $user_id ), true )
+            && (int) $item->get_prop( 'created_by' ) !== $user_id;
+    }
+
+    /**
      * Ids of comments made on private items of $type the user may not see.
      *
      * @param string $type    A key of TYPES.

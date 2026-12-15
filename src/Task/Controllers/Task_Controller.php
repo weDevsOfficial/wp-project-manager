@@ -580,8 +580,17 @@ class Task_Controller extends RestController {
         $board         = ( new Board_Store() )->in_project( $board_id, $project_id );
         $task          = null;
 
-        if ( $board_id && ! $board ) {
+        if ( $board_id && ( ! $board || Privacy::hides( (string) $board->type, $board ) ) ) {
             return new \WP_Error( 'pm_task', __( 'The list was not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
+        // A sub-task's parent is a task of this project that the user may see.
+        if ( ! empty( $data['parent_id'] ) ) {
+            $parent = ( new Task_Store() )->in_project( $data['parent_id'], $project_id );
+
+            if ( ! $parent || Privacy::hides( 'task', $parent ) ) {
+                return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+            }
         }
 
         if ( $project ) {
@@ -673,6 +682,7 @@ class Task_Controller extends RestController {
 
 
     public function attach_assignees( Task $task, $assignees = [] ) {
+        $assignees = self::assignable( $task->project_id, $assignees );
 
         do_action( 'wedevs_pm_before_assignees', $task, $assignees );
 
@@ -687,6 +697,22 @@ class Task_Controller extends RestController {
         }
 
         do_action( 'wedevs_pm_after_assignees', $task, $assignees );
+    }
+
+    /**
+     * The users among $user_ids that a task of the project can be assigned
+     * to: its members, and the current user, who passed the route's check.
+     *
+     * @param int   $project_id Project id.
+     * @param mixed $user_ids   User ids from the request.
+     *
+     * @return int[]
+     */
+    private static function assignable( $project_id, $user_ids ) {
+        $allowed   = ( new Project_Store() )->user_ids( $project_id );
+        $allowed[] = get_current_user_id();
+
+        return array_values( array_intersect( array_map( 'intval', array_filter( (array) $user_ids, 'is_scalar' ) ), $allowed ) );
     }
 
     private function update_task_status( Task $task ){
@@ -744,6 +770,9 @@ class Task_Controller extends RestController {
         $project_id           = $task->project_id;
         $params['project_id'] = $task->project_id;
         $params['list_id']    = $task->task_list;
+
+        // Sub-task links are not changed here.
+        unset( $params['parent_id'] );
         $is_private           = isset( $params['privacy'] ) ? $params['privacy'] : $task->is_private;
         $type_id              = empty( $params['type_id'] ) ? false : intval( $params['type_id'] );
         $deleted_users        = array_map( function ( $row ) {
@@ -992,7 +1021,7 @@ class Task_Controller extends RestController {
         }
 
         if ( $project && is_array( $user_ids ) ) {
-            foreach ( $user_ids as $user_id ) {
+            foreach ( self::assignable( $project->id, $user_ids ) as $user_id ) {
                 // Find or create, matching assign_users(): a plain create wrote a
                 // second row every time the same user was attached again, so the
                 // assignment count drifted above the number of real assignees.
@@ -1084,7 +1113,9 @@ class Task_Controller extends RestController {
         // Access_Project proves the caller belongs to $project_id. Bind every id
         // supplied in the body to that same project so a member of one project
         // cannot reorder or relocate another project's tasks (WPScan #42604).
-        if ( $list_id && ! ( new Board_Store() )->in_project( $list_id, $project_id ) ) {
+        $list = $list_id ? ( new Board_Store() )->in_project( $list_id, $project_id ) : null;
+
+        if ( $list_id && ( ! $list || Privacy::hides( (string) $list->type, $list ) ) ) {
             wp_send_json_error( [ 'message' => __( 'The list does not belong to this project.', 'wedevs-project-manager' ) ], 403 );
         }
 
