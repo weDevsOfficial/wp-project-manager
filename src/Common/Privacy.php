@@ -16,7 +16,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Tasks, lists, milestones, discussions and files can be private. A project
  * member who lacks the matching view_private_* capability in that project
- * (clients by default) must not receive them from any query.
+ * (clients by default) must not receive them from any query, unless they
+ * made the item or, for a task, are assigned to it. Sub-tasks of a hidden
+ * task and what a hidden folder holds are hidden with it.
  *
  * An item counts as private when its is_private column is set, or when the
  * older pm_meta `privacy` flag is set (lists and files only had the meta).
@@ -93,7 +95,8 @@ class Privacy {
     }
 
     /**
-     * Ids of private items of $type the user may not see.
+     * Ids of private items of $type the user may not see: neither made by
+     * them nor, for tasks, assigned to them.
      *
      * @param string $type    A key of TYPES.
      * @param int    $user_id Defaults to the current user.
@@ -144,12 +147,60 @@ class Privacy {
             }
         }
 
-        return self::$ids[ $key ] = array_values( array_unique( array_map( 'absint', $ids ) ) );
+        return self::$ids[ $key ] = self::not_own( $type, array_values( array_unique( array_map( 'absint', $ids ) ) ), $projects, $user_id );
+    }
+
+    /**
+     * Drop from $ids the items the user made and, for tasks, the ones they are
+     * assigned to. Then add the sub-tasks of the hidden tasks and the content
+     * of the hidden folders, which are hidden with them.
+     *
+     * @param string $type     A key of TYPES.
+     * @param int[]  $ids      Private ids in $projects.
+     * @param int[]  $projects Projects where the user may not see them.
+     * @param int    $user_id  User id.
+     *
+     * @return int[]
+     */
+    private static function not_own( $type, array $ids, array $projects, $user_id ) {
+        global $wpdb;
+
+        if ( ! $ids ) {
+            return [];
+        }
+
+        $tables = [ 'task' => 'pm_tasks', 'file' => 'pm_files' ];
+        $table  = esc_sql( wedevs_pm_tb_prefix() . ( isset( $tables[ $type ] ) ? $tables[ $type ] : 'pm_boards' ) );
+        $in     = self::in( $projects );
+        $sql    = $wpdb->prepare( "SELECT id FROM {$table} WHERE project_id IN ({$in}) AND created_by = %d", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, list of ints.
+
+        if ( 'task' === $type ) {
+            $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+            $sql      .= $wpdb->prepare( " UNION SELECT a.task_id FROM {$assignees} a INNER JOIN {$table} t ON t.id = a.task_id WHERE t.project_id IN ({$in}) AND a.assigned_to = %d", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, list of ints.
+        }
+
+        $own    = array_map( 'absint', $wpdb->get_col( $sql ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- prepared above.
+        $hidden = array_values( array_diff( $ids, $own ) );
+
+        if ( ! isset( $tables[ $type ] ) ) {
+            return $hidden;
+        }
+
+        $parent = 'task' === $type ? 'parent_id' : 'parent';
+        $level  = $hidden;
+
+        // shortcut: follows 10 levels of sub-tasks and nested folders; raise the bound if deeper trees appear.
+        for ( $depth = 0; $level && $depth < 10; $depth++ ) {
+            $level  = array_values( array_diff( array_map( 'absint', $wpdb->get_col( "SELECT id FROM {$table} WHERE {$parent} IN (" . self::in( $level ) . ')' ) ), $own, $hidden ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table and column from code, list of ints.
+            $hidden = array_merge( $hidden, $level );
+        }
+
+        return $hidden;
     }
 
     /**
      * Whether a stored item is private and hidden from the user, as the lists
-     * show it: its creator still sees it.
+     * show it: its creator (and a task's assignees) still see it.
      *
      * @param string     $type    A key of TYPES.
      * @param Base_Model $item    Stored row.
@@ -160,8 +211,7 @@ class Privacy {
     public static function hides( $type, Base_Model $item, $user_id = 0 ) {
         $user_id = $user_id ? (int) $user_id : get_current_user_id();
 
-        return in_array( $item->get_id(), self::hidden_ids( $type, $user_id ), true )
-            && (int) $item->get_prop( 'created_by' ) !== $user_id;
+        return in_array( $item->get_id(), self::hidden_ids( $type, $user_id ), true );
     }
 
     /**
@@ -183,19 +233,6 @@ class Privacy {
         }
 
         $ids = self::hidden_ids( $type, $user_id );
-
-        if ( ! $ids ) {
-            return self::$ids[ $key ] = [];
-        }
-
-        // The item's creator still sees its comments, as item lists let them see the item.
-        $tables = [ 'task' => 'pm_tasks', 'file' => 'pm_files' ];
-        $table  = esc_sql( wedevs_pm_tb_prefix() . ( isset( $tables[ $type ] ) ? $tables[ $type ] : 'pm_boards' ) );
-        $own    = $wpdb->get_col( $wpdb->prepare(
-            "SELECT id FROM {$table} WHERE created_by = %d AND id IN (" . self::in( $ids ) . ')', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, list of ints.
-            $user_id
-        ) );
-        $ids    = array_values( array_diff( $ids, array_map( 'absint', $own ) ) );
 
         if ( ! $ids ) {
             return self::$ids[ $key ] = [];

@@ -129,57 +129,16 @@ class Task_Controller extends RestController {
     }
 
     /**
-     * Whether the current user may read this task: it must not be private, and
-     * the list holding it must not be private, unless the matching
-     * view_private_* capability is held. Mirrors the index-query filter.
+     * Whether the current user may read this task (Privacy: a private task, a
+     * task of a private list and a sub-task of either stay hidden unless the
+     * user may see private items, made the task or is assigned to it).
      *
      * @param int $task_id
      * @param int $project_id
      * @return bool
      */
     private static function can_view_task( $task_id, $project_id ) {
-        $task = ( new Task_Store() )->read( $task_id );
-
-        if ( $task && intval( $task->is_private ) === 1
-            && ! wedevs_pm_user_can( 'view_private_task', $project_id ) ) {
-            return false;
-        }
-
-        // A subtask is only as visible as the task it belongs to.
-        if ( $task && intval( $task->parent_id ) > 0 ) {
-            return self::can_view_task( intval( $task->parent_id ), $project_id );
-        }
-
-        return self::can_view_parent_list( $task_id, $project_id );
-    }
-
-    /**
-     * Whether the current user may see the task list this task belongs to.
-     *
-     * @param int $task_id
-     * @param int $project_id
-     * @return bool
-     */
-    private static function can_view_parent_list( $task_id, $project_id ) {
-        $boardable = ( new Boardable_Store() )->find_first( [
-            'boardable_id'   => $task_id,
-            'boardable_type' => [ 'task', 'sub_task' ],
-            'board_type'     => 'task_list',
-        ] );
-
-        if ( ! $boardable ) {
-            return true;
-        }
-
-        // A list is private through its is_private column (set on create/update)
-        // or its privacy meta (set by the privacy toggle).
-        $board = ( new Board_Store() )->read( $boardable->board_id );
-        $meta  = wedevs_pm_get_meta( $boardable->board_id, $project_id, 'task_list', 'privacy' );
-
-        $is_private = ( $board && intval( $board->is_private ) === 1 )
-            || ( $meta && intval( $meta->meta_value ) === 1 );
-
-        return ! $is_private || wedevs_pm_user_can( 'view_private_list', $project_id );
+        return ! in_array( (int) $task_id, Privacy::hidden_ids( 'task' ), true );
     }
 
     public static function get_task( $task_id, $project_id = false, $request=[] ) {

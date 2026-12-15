@@ -487,7 +487,7 @@ class Users_Controller extends RestController {
      */
     private static function user_meta( $user_id ) {
         $today = gmdate( 'Y-m-d', strtotime( current_time( 'mysql' ) ) );
-        $tasks = ( new Task_Store() )->assigned_to( $user_id, Task_Store::on_board_sql() . Task_Store::in_projects_sql( array_keys( ( new User_Role_Store() )->role_ids( $user_id ) ) ) . ' AND t.parent_id = 0' . ( wedevs_pm_has_manage_capability() ? '' : Task_Store::not_private_sql() ) );
+        $tasks = ( new Task_Store() )->assigned_to( $user_id, Task_Store::on_board_sql() . Task_Store::in_projects_sql( array_keys( ( new User_Role_Store() )->role_ids( $user_id ) ) ) . ' AND t.parent_id = 0' . Task_Store::visible_sql() );
 
         $incomplete = array_filter( $tasks, function ( $item ) {
             return 'incomplete' == $item->status;
@@ -602,7 +602,7 @@ class Users_Controller extends RestController {
      */
     private static function user_tasks( $user_id, $scope ) {
         $project_ids = self::visible_project_ids( array_keys( ( new User_Role_Store() )->role_ids( $user_id ) ) );
-        $tasks       = ( new Task_Store() )->assigned_to( $user_id, Task_Store::in_projects_sql( $project_ids ) . ' AND t.parent_id = 0' . ( wedevs_pm_has_manage_capability() ? '' : Task_Store::not_private_sql() ) . Task_Store::visible_sql() );
+        $tasks       = ( new Task_Store() )->assigned_to( $user_id, Task_Store::in_projects_sql( $project_ids ) . ' AND t.parent_id = 0' . Task_Store::visible_sql() );
 
         // Read through the assignee link, which has no order: every task read order 0.
         $orders = array_fill_keys( array_map( function ( $task ) {

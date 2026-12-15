@@ -383,21 +383,6 @@ class Task_Store extends Base_Store {
     }
 
     /**
-     * Condition for assigned_to(): tasks without a privacy flag of their own
-     * or of a list they are in.
-     *
-     * @return string
-     */
-    public static function not_private_sql() {
-        $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
-        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $meta       = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
-
-        return " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE t.id = m.entity_id AND m.entity_type = 'task' AND m.meta_key = 'privacy' AND m.meta_value != '0' )"
-            . " AND NOT EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list' AND EXISTS ( SELECT 1 FROM {$meta} lm WHERE b.id = lm.entity_id AND lm.entity_type = 'task_list' AND lm.meta_key = 'privacy' AND lm.meta_value != '0' ) )";
-    }
-
-    /**
      * Condition for assigned_to(): private tasks (and tasks of private lists)
      * the current user may not see stay out, unless they made the task or are
      * assigned to it, as the task queries hide them.
@@ -407,11 +392,6 @@ class Task_Store extends Base_Store {
      * @return string
      */
     public static function visible_sql( $alias = 't' ) {
-        global $wpdb;
-
-        $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
-        $user_id   = get_current_user_id();
-
-        return Privacy::where_visible( 'task', "{$alias}.id", $wpdb->prepare( "{$alias}.created_by = %d OR {$alias}.id IN ( SELECT task_id FROM {$assignees} WHERE assigned_to = %d )", $user_id, $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, alias from code.
+        return Privacy::where_visible( 'task', "{$alias}.id" );
     }
 }

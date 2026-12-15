@@ -123,17 +123,13 @@ class Menu {
         $assignees  = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
         $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $meta       = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
         // One row per assignment, as the user's tasks relation counted them.
         $sql        = $wpdb->prepare( "SELECT COUNT(*) FROM {$tasks} t INNER JOIN {$assignees} a ON t.id = a.task_id WHERE a.assigned_to = %d AND t.parent_id = 0 AND t.status = 0", $user_id ) . ' AND t.project_id IN (' . implode( ',', $project_ids ) . ')'; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
 
         if ( wedevs_pm_has_manage_capability() ){
             $sql .= " AND EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.boardable_type = 'task' )";
         }else{
-            // Not private, and not in a private list.
-            $sql .= " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE t.id = m.entity_id AND m.entity_type = 'task' AND m.meta_key = 'privacy' AND m.meta_value != '0' )"
-                . " AND NOT EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list'"
-                . " AND EXISTS ( SELECT 1 FROM {$meta} m WHERE b.id = m.entity_id AND m.entity_type = 'task_list' AND m.meta_key = 'privacy' AND m.meta_value != '0' ) )";
+            $sql .= \WeDevs\PM\Task\DataStore\Task_Store::visible_sql();
         }
 
         return (int) $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- prepared above, ints and escaped tables.

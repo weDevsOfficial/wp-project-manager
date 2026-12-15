@@ -10,7 +10,7 @@ use Carbon\Carbon;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
-use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Task\DataStore\Task_Store;
@@ -45,7 +45,6 @@ class Activity_Feed {
     protected $task_lists   = [];
     protected $boards       = [];
     protected $files        = [];
-    protected $private      = [];
     protected $capabilities = [];
 
     public function __construct( $user_id, $is_admin, $project_ids = null ) {
@@ -278,15 +277,7 @@ class Activity_Feed {
         if ( $board_ids ) {
             foreach ( ( new Board_Store() )->query( [ 'where' => [ 'id' => array_values( $board_ids ) ] ] ) as $board ) {
                 $this->boards[ (int) $board->id ] = $board;
-
-                // Lists, milestones and discussions made private on create or
-                // update carry the column; the privacy toggle writes the meta.
-                if ( 1 === (int) $board->is_private ) {
-                    $this->private[ 'board:' . (int) $board->id ] = true;
-                }
             }
-
-            $this->prime_private( 'board', $board_ids, [ 'task_list', 'milestone', 'discussion_board' ], 'privacy' );
         }
 
         $file_ids = array_diff( array_unique( $ids['file'] ), array_keys( $this->files ) );
@@ -295,23 +286,6 @@ class Activity_Feed {
             foreach ( ( new File_Store() )->paginate( [ 'id' => array_values( $file_ids ) ] )['items'] as $file ) {
                 $this->files[ $file->get_id() ] = true;
             }
-
-            $this->prime_private( 'file', $file_ids, [ 'file' ], 'private' );
-        }
-    }
-
-    protected function prime_private( $group, $ids, $entity_types, $meta_key ) {
-        $private = ( new Meta_Store() )->query( [
-            'where' => [
-                'entity_id'   => array_values( $ids ),
-                'entity_type' => $entity_types,
-                'meta_key'    => $meta_key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
-                'meta_value'  => 1, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column.
-            ],
-        ] );
-
-        foreach ( $private as $meta ) {
-            $this->private[ $group . ':' . (int) $meta->entity_id ] = true;
         }
     }
 
@@ -401,30 +375,7 @@ class Activity_Feed {
     }
 
     protected function visible( $type, $id, $project_id ) {
-        $caps = [
-            'task_list'        => 'view_private_list',
-            'milestone'        => 'view_private_milestone',
-            'discussion_board' => 'view_private_message',
-            'file'             => 'view_private_file',
-        ];
-
-        if ( 'task' === $type ) {
-            if ( 1 === (int) $this->tasks[ $id ]->is_private && ! $this->can( 'view_private_task', $project_id ) ) {
-                return false;
-            }
-
-            $list_id = isset( $this->task_lists[ $id ] ) ? $this->task_lists[ $id ] : 0;
-
-            return ! $list_id || ! isset( $this->private[ 'board:' . $list_id ] ) || $this->can( 'view_private_list', $project_id );
-        }
-
-        if ( ! isset( $caps[ $type ] ) ) {
-            return true;
-        }
-
-        $group = 'file' === $type ? 'file' : 'board';
-
-        return ! isset( $this->private[ $group . ':' . $id ] ) || $this->can( $caps[ $type ], $project_id );
+        return ! isset( Privacy::TYPES[ $type ] ) || ! in_array( (int) $id, Privacy::hidden_ids( $type, $this->user_id ), true );
     }
 
     protected function title( $type, $id, $row, $meta, $exists ) {
@@ -461,20 +412,6 @@ class Activity_Feed {
         if ( ! isset( $this->capabilities[ $key ] ) ) {
             $this->capabilities[ $key ] = wedevs_pm_has_manage_capability( $this->user_id )
                 || wedevs_pm_is_manager( $project_id, $this->user_id );
-        }
-
-        return $this->capabilities[ $key ];
-    }
-
-    protected function can( $cap, $project_id ) {
-        if ( $this->is_admin ) {
-            return true;
-        }
-
-        $key = $cap . ':' . $project_id;
-
-        if ( ! isset( $this->capabilities[ $key ] ) ) {
-            $this->capabilities[ $key ] = (bool) wedevs_pm_user_can( $cap, $project_id, $this->user_id );
         }
 
         return $this->capabilities[ $key ];

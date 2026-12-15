@@ -885,8 +885,7 @@ class Dashboard_Controller extends RestController {
 
     /**
      * Not-complete milestones the viewer may see, loaded once per request (three
-     * dashboard blocks read them). Private ones (is_private column or privacy
-     * meta) need view_private_milestone in their project.
+     * dashboard blocks read them), without the private ones Privacy hides.
      */
     protected function scoped_milestones() {
         if ( null !== $this->milestones_cache ) {
@@ -896,31 +895,9 @@ class Dashboard_Controller extends RestController {
         $milestones = ( new \WeDevs\PM\Milestone\DataStore\Milestone_Store() )->open_milestones( $this->is_admin ? null : $this->scope_ids() );
 
         if ( ! $this->is_admin && $milestones ) {
-            $private_meta = array_flip( array_map( function ( $meta ) {
-                return (int) $meta->entity_id;
-            }, ( new \WeDevs\PM\Common\DataStore\Meta_Store() )->query( [
-                'where' => [
-                    'entity_id'   => array_map( function ( $m ) {
-                        return $m->get_id();
-                    }, $milestones ),
-                    'entity_type' => 'milestone',
-                    'meta_key'    => 'privacy', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
-                    'meta_value'  => 1, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column.
-                ],
-            ] ) ) );
-
-            $can_private = [];
-            $milestones  = array_filter( $milestones, function ( $m ) use ( $private_meta, &$can_private ) {
-                if ( 1 !== (int) $m->is_private && ! isset( $private_meta[ (int) $m->id ] ) ) {
-                    return true;
-                }
-
-                $project_id = (int) $m->project_id;
-                if ( ! isset( $can_private[ $project_id ] ) ) {
-                    $can_private[ $project_id ] = wedevs_pm_user_can( 'view_private_milestone', $project_id );
-                }
-
-                return $can_private[ $project_id ];
+            $hidden     = \WeDevs\PM\Common\Privacy::hidden_ids( 'milestone' );
+            $milestones = array_filter( $milestones, function ( $m ) use ( $hidden ) {
+                return ! in_array( $m->get_id(), $hidden, true );
             } );
         }
 

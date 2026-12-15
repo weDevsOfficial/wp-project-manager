@@ -6,6 +6,8 @@ use WP_REST_Request;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\User\REST\Users_Controller;
 use WeDevs\PM\User\DataStore\User_Role_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\User\DataStore\User_Store;
 use WeDevs\PM\Activity\Controllers\Activity_Controller;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
@@ -87,7 +89,6 @@ class MyTask_Controller extends RestController {
         $assignees  = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
         $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $meta       = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
 
         $sql  = ' AND t.parent_id = 0';
         $sql .= $wpdb->prepare( " AND EXISTS ( SELECT 1 FROM {$assignees} a WHERE t.id = a.task_id AND a.assigned_to = %d )", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
@@ -106,13 +107,7 @@ class MyTask_Controller extends RestController {
             $sql .= $wpdb->prepare( ' AND t.due_date < %s', $today );
         }
 
-        if ( ! wedevs_pm_has_manage_capability() ) {
-            /*exclude private tasks and tasks of private lists*/
-            $sql .= " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE t.id = m.entity_id AND m.entity_type = 'task' AND m.meta_key = 'privacy' AND m.meta_value != '0' )";
-            $sql .= " AND NOT EXISTS ( SELECT 1 FROM {$boards} lb INNER JOIN {$boardables} ll ON lb.id = ll.board_id WHERE t.id = ll.boardable_id AND ll.board_type = 'task_list' AND ll.boardable_type = 'task' AND lb.type = 'task_list' AND EXISTS ( SELECT 1 FROM {$meta} lm WHERE lb.id = lm.entity_id AND lm.entity_type = 'task_list' AND lm.meta_key = 'privacy' AND lm.meta_value != '0' ) )";
-        }
-
-        return $sql;
+        return $sql . Task_Store::visible_sql();
     }
 
     public function user_calender_tasks( WP_REST_Request $request ) {
@@ -333,14 +328,7 @@ class MyTask_Controller extends RestController {
             $event->project_title = $related['project_titles'][ $event->project_id ] ?? '';
 
 
-            if ( ! $this->has_view_permission(
-                    $has_manage_cap,
-                    $role,
-                    $event->list_privacy,
-                    $event->task_privacy,
-                    $event->settings
-                )
-            ) {
+            if ( in_array( (int) $event->id, Privacy::hidden_ids( 'task' ), true ) ) {
                 continue;
             }
 

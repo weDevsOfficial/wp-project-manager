@@ -1461,31 +1461,7 @@ class Task {
 	 * @return self
 	 */
 	private function where_privacy() {
-		global $wpdb;
-		$user_id      = get_current_user_id();
-		$tb_assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
-		$tb_boardable = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-
-		$own = $wpdb->prepare(
-			"{$this->tb_tasks}.created_by = %d OR {$this->tb_tasks}.id IN ( SELECT task_id FROM {$tb_assignees} WHERE assigned_to = %d )",
-			$user_id,
-			$user_id
-		);
-
-		$this->where .= Privacy::where_visible( 'task', "{$this->tb_tasks}.id", $own );
-
-		// Tasks inside a private list the user may not see.
-		$lists = Privacy::hidden_ids( 'task_list', $user_id );
-
-		if ( $lists ) {
-			$task_ids = array_map( 'absint', $wpdb->get_col(
-				"SELECT boardable_id FROM {$tb_boardable} WHERE boardable_type = 'task' AND board_type = 'task_list' AND board_id IN (" . implode( ',', $lists ) . ')' // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- list of ints.
-			) );
-
-			if ( $task_ids ) {
-				$this->where .= " AND ( {$this->tb_tasks}.id NOT IN (" . implode( ',', $task_ids ) . ") OR ( {$own} ) )";
-			}
-		}
+		$this->where .= Privacy::where_visible( 'task', "{$this->tb_tasks}.id" );
 
 		return $this;
 	}
