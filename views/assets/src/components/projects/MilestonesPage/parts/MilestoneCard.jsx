@@ -35,7 +35,7 @@ import {
 import ProBadge from "@components/common/ProBadge";
 import {
   Trash2, MoreHorizontal, CheckCircle, Clock,
-  Lock, Unlock, Pencil, MessageSquare, Minus,
+  Lock, Unlock, Pencil, MessageSquare, Unlink,
   ListChecks, ChevronDown, Calendar, Timer, Flag, Layers, Loader2,
 } from "lucide-react";
 import TaskCheckbox from "./TaskCheckbox";
@@ -422,7 +422,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                       <span className="text-[11px] font-medium text-pm-text-muted tabular-nums w-8 text-right">{progressPct}%</span>
                     </div>
                     {/* Actions — unlink */}
-                    <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 justify-self-end">
+                    <div className="justify-self-end">
                       <button
                         type="button"
                         className="h-6 w-6 rounded flex items-center justify-center text-pm-text-muted hover:text-destructive hover:bg-destructive/10 disabled:opacity-50"
@@ -432,7 +432,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                         aria-label={__("Unlink from milestone", 'wedevs-project-manager')}
                         title={__("Unlink from milestone", 'wedevs-project-manager')}
                       >
-                        {busyTaskId === task.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Minus className="h-4 w-4" />}
+                        {busyTaskId === task.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Unlink className="h-4 w-4" />}
                       </button>
                     </div>
                   </div>
