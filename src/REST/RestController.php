@@ -53,8 +53,18 @@ abstract class RestController extends WP_REST_Controller {
             is_array( $method ) ? $method : [ $this, $method ],
             $permissions,
             $validator,
-            $sanitizer
+            $sanitizer,
+            $this->route_namespace()
         );
+    }
+
+    /**
+     * REST namespace for route(); Pro controllers answer pm-pro/v2.
+     *
+     * @return string
+     */
+    protected function route_namespace() {
+        return wedevs_pm_api_namespace();
     }
 
     /**

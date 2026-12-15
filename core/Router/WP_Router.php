@@ -74,10 +74,16 @@ class WP_Router {
 	 * @return bool
 	 */
 	private static function is_plugin_route( $request ) {
-		$namespace = wedevs_pm_api_namespace();
-		$route     = ltrim( (string) $request->get_route(), '/' );
+		$route = ltrim( (string) $request->get_route(), '/' );
 
-		return $route === $namespace || strpos( $route, $namespace . '/' ) === 0;
+		// pm/v2, plus pm-pro/v2 when Pro adds it.
+		foreach ( (array) apply_filters( 'wedevs_pm_rest_namespaces', [ wedevs_pm_api_namespace() ] ) as $namespace ) {
+			if ( $route === $namespace || strpos( $route, $namespace . '/' ) === 0 ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -122,12 +128,13 @@ class WP_Router {
 	 * @param array         $permissions Permission class names.
 	 * @param string|null   $validator   Validator class name.
 	 * @param string|null   $sanitizer   Sanitizer class name.
+	 * @param string|null   $namespace   REST namespace; pm/v2 by default.
 	 *
 	 * @return void
 	 */
-	public function register_route( $http_verb, $uri, $callback, $permissions, $validator = null, $sanitizer = null ) {
+	public function register_route( $http_verb, $uri, $callback, $permissions, $validator = null, $sanitizer = null, $namespace = null ) {
 		$uri       = '/' . ltrim( $uri, '/' );
-		$namespace = wedevs_pm_api_namespace();
+		$namespace = $namespace ? $namespace : wedevs_pm_api_namespace();
 
 		register_rest_route( $namespace, $uri, array(
 			'methods'             => $http_verb,
@@ -393,7 +400,7 @@ class WP_Router {
 	 * @return array (Array of arguments/parameters that will be passed to a
 	 * wp rest route.)
 	 */
-	protected function apply_validation( $args, Validator $validator ) {
+	protected function apply_validation( $args, $validator ) {
 		$rules = $validator->rules();
 		$keys  = array_keys( $rules );
 
@@ -433,7 +440,7 @@ class WP_Router {
 	 * @return array (Array of arguments/parameters that will be passed to a
 	 * wp rest route.)
 	 */
-	protected function apply_sanitizer( $args, Sanitizer $sanitizer ) {
+	protected function apply_sanitizer( $args, $sanitizer ) {
 		$filters = $sanitizer->filters();
 		$keys = array_keys( $filters );
 
