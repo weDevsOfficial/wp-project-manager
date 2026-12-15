@@ -402,9 +402,10 @@ class Milestone_Controller extends RestController {
             'meta'         => array_merge( Prefetch::get( 'milestone.meta', $id, function ( $ids ) use ( $store ) {
                 return $store->meta_values_of( 'milestone', $ids );
             }, [] ), [
-                'total_task_list'        => count( self::linked( $id, 'task_list' ) ),
-                'total_discussion_board' => count( self::linked( $id, 'discussion_board' ) ),
-                'total_direct_tasks'     => count( self::linked( $id, 'task' ) ),
+                // Private items the user may not see are not counted, as the includes leave them out.
+                'total_task_list'        => count( array_diff( self::linked( $id, 'task_list' ), Privacy::hidden_ids( 'task_list' ) ) ),
+                'total_discussion_board' => count( array_diff( self::linked( $id, 'discussion_board' ), Privacy::hidden_ids( 'discussion_board' ) ) ),
+                'total_direct_tasks'     => count( array_diff( self::linked( $id, 'task' ), Privacy::hidden_ids( 'task' ) ) ),
             ] ),
         ];
 

@@ -255,8 +255,8 @@ class Project_Controller extends RestController {
 		$visible = Privacy::where_visible( 'task', 'id' );
 		$total   = $tasks->count_by( 'project_id', $ids, [ 'parent_id' => 0 ], $visible );
 		$done    = $tasks->count_by( 'project_id', $ids, [ 'parent_id' => 0, 'status' => Task::COMPLETE ], $visible );
-		$subs    = $tasks->count_by( 'project_id', $ids, [], ' AND parent_id != 0' );
-		// Private discussions, milestones and files the user may not see are not counted.
+		$subs    = $tasks->count_by( 'project_id', $ids, [], ' AND parent_id != 0' . $visible );
+		// Private discussions, milestones, files, comments and activities the user may not see are not counted.
 		$private = ( new File_Store() )->private_ids_of( $ids );
 		$counts  = [
 			'total_task_lists'        => ( new Task_List_Store() )->count_by( 'project_id', $ids, [], Privacy::where_visible( 'task_list', 'id' ) ),
@@ -267,9 +267,9 @@ class Project_Controller extends RestController {
 			'total_subtasks'          => $subs,
 			'total_discussion_boards' => ( new Discussion_Board_Store() )->count_by( 'project_id', $ids, [], Discussion_Board_Controller::privacy_sql() ),
 			'total_milestones'        => ( new Milestone_Store() )->count_by( 'project_id', $ids, [], Milestone_Controller::privacy_sql() ),
-			'total_comments'          => ( new Comment_Store() )->count_by( 'project_id', $ids, [], " AND commentable_type != 'task_activity'" ),
+			'total_comments'          => ( new Comment_Store() )->count_by( 'project_id', $ids, [], " AND commentable_type != 'task_activity'" . Privacy::where_comment_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' ) ) ),
 			'total_files'             => ( new File_Store() )->count_by( 'project_id', $ids, [], $private ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', $private ) ) . ')' : '' ),
-			'total_activities'        => ( new Activity_Store() )->count_by( 'project_id', $ids ),
+			'total_activities'        => ( new Activity_Store() )->count_by( 'project_id', $ids, [], Privacy::where_activity_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_activities' ) ) ),
 		];
 		$meta    = [];
 
