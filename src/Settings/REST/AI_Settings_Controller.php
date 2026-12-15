@@ -86,8 +86,8 @@ class AI_Settings_Controller extends RestController {
             }
         }
 
-        // Get provider from request parameter (for UI provider switching) or from database
-        $provider = sanitize_text_field( $request->get_param( 'provider' ) );
+        // Provider switching (it can trigger a model refresh, an outbound call) is for PM admins only.
+        $provider = wedevs_pm_has_manage_capability() ? sanitize_key( (string) $request->get_param( 'provider' ) ) : '';
 
         if ( !$provider ) {
             // Fall back to database value

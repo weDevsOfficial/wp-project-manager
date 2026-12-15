@@ -83,6 +83,12 @@ jobs:
 
       # Role/permission specs log in as pre-existing PM users (defaults mirror
       # utils/testData.ts). No pm_client_user — client role is Pro-only (RMX0003 skips).
+      # Security gate: every pm/v2 and pm-pro/v2 route has a permission check
+      # and only allow-listed webhooks are public.
+      - name: Route permission lint
+        working-directory: tests/e2e-playwright
+        run: npx wp-env run tests-cli wp eval-file wp-content/plugins/wedevs-project-manager/tests/contract/tools/route-lint.php
+
       - name: Seed QA users
         working-directory: tests/e2e-playwright
         run: |

@@ -108,7 +108,7 @@ class Users_Controller extends RestController {
      * @return true|WP_Error
      */
     public function get_item_permissions_check( $request ) {
-        if ( is_user_logged_in() && current_user_can( 'pm_view_user', $request->get_param( 'id' ) ) ) {
+        if ( is_user_logged_in() && current_user_can( 'pm_view_user', $this->url_param( $request, 'id' ) ) ) {
             return true;
         }
 
@@ -157,7 +157,7 @@ class Users_Controller extends RestController {
      * @return array
      */
     public function get_items( $request ) {
-        $ids = $request->get_param( 'id' );
+        $ids = $this->url_param( $request, 'id' );
 
         if ( is_array( $ids ) ) {
             $ids = array_values( array_filter( array_map( 'absint', $ids ) ) );
@@ -189,7 +189,7 @@ class Users_Controller extends RestController {
      * @return array|WP_Error
      */
     public function get_item( $request ) {
-        $user = User::find( $request->get_param( 'id' ) );
+        $user = User::find( $this->url_param( $request, 'id' ) );
 
         if ( ! $user ) {
             return new WP_Error( 'pm_user_not_found', __( 'User not found.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
@@ -217,13 +217,18 @@ class Users_Controller extends RestController {
         $limit = min( (int) $request->get_param( 'limit' ) ?: 20, 50 );
         $like  = '%' . $query . '%';
 
-        $users = User::where( 'user_login', 'LIKE', $like )
-            ->orWhere( 'user_nicename', 'LIKE', $like )
-            ->orWhere( 'display_name', 'LIKE', $like );
+        $by_email = current_user_can( 'list_users' ) || wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug() );
 
-        if ( current_user_can( 'list_users' ) || wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug() ) ) {
-            $users = $users->orWhere( 'user_email', 'LIKE', $like );
-        }
+        // Grouped, so the multisite scope applies to every match.
+        $users = User::where( function ( $q ) use ( $like, $by_email ) {
+            $q->where( 'user_login', 'LIKE', $like )
+                ->orWhere( 'user_nicename', 'LIKE', $like )
+                ->orWhere( 'display_name', 'LIKE', $like );
+
+            if ( $by_email ) {
+                $q->orWhere( 'user_email', 'LIKE', $like );
+            }
+        } );
 
         return $this->get_response( new Collection( $users->multisite()->limit( $limit )->get(), new User_Transformer() ) );
     }

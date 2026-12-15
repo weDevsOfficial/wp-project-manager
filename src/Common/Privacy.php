@@ -119,6 +119,16 @@ class Privacy {
             $ids   = array_merge( $ids, $wpdb->get_col( "SELECT id FROM {$table} WHERE is_private = 1 AND project_id IN ({$in})" ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table escaped, $in is a list of ints.
         }
 
+        // A task inside a private list is private too.
+        if ( 'task' === $type ) {
+            $lists = self::hidden_ids( 'task_list', $user_id );
+
+            if ( $lists ) {
+                $tb_boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+                $ids           = array_merge( $ids, $wpdb->get_col( "SELECT boardable_id FROM {$tb_boardables} WHERE board_type = 'task_list' AND boardable_type = 'task' AND board_id IN (" . self::in( $lists ) . ')' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table escaped, list of ints.
+            }
+        }
+
         return self::$ids[ $key ] = array_values( array_unique( array_map( 'absint', $ids ) ) );
     }
 

@@ -116,7 +116,7 @@ class Settings_Controller extends RestController {
      * @return true|WP_Error
      */
     public function view_project_permissions_check( $request ) {
-        return $this->can( 'pm_view_project', $request->get_param( 'project_id' ) );
+        return $this->can( 'pm_view_project', $this->url_param( $request, 'project_id' ) );
     }
 
     /**
@@ -125,7 +125,7 @@ class Settings_Controller extends RestController {
      * @return true|WP_Error
      */
     public function manage_project_permissions_check( $request ) {
-        return $this->can( 'pm_manage_project', $request->get_param( 'project_id' ) );
+        return $this->can( 'pm_manage_project', $this->url_param( $request, 'project_id' ) );
     }
 
     /**
@@ -136,7 +136,7 @@ class Settings_Controller extends RestController {
      * @return array|null
      */
     public function get_items( $request ) {
-        $project_id = (int) $request->get_param( 'project_id' );
+        $project_id = (int) $this->url_param( $request, 'project_id' );
         $key        = sanitize_key( (string) $request->get_param( 'key' ) );
         $rows       = $this->store->read( $project_id, $key );
 
@@ -156,8 +156,8 @@ class Settings_Controller extends RestController {
      * @return array|WP_Error
      */
     public function update_items( $request ) {
-        $project_id = (int) $request->get_param( 'project_id' );
-        $id         = (int) $request->get_param( 'id' );
+        $project_id = (int) $this->url_param( $request, 'project_id' );
+        $id         = (int) $this->url_param( $request, 'id' );
         $settings   = $request->get_param( 'settings' );
         $data       = $this->extract_non_empty_values( $request );
 
@@ -186,7 +186,8 @@ class Settings_Controller extends RestController {
             $saved = [];
 
             foreach ( $settings as $row ) {
-                $saved[] = Settings_Store::save( $row, $project_id, $id );
+                // A row id only names one row: bulk rows resolve by key.
+                $saved[] = Settings_Store::save( $row, $project_id );
             }
 
             $resource = new Collection( $saved, new Settings_Transformer() );
@@ -212,7 +213,7 @@ class Settings_Controller extends RestController {
      * @return array|WP_Error
      */
     public function delete_item( $request ) {
-        $row = $this->store->find_in_scope( $request->get_param( 'id' ), $request->get_param( 'project_id' ) );
+        $row = $this->store->find_in_scope( $this->url_param( $request, 'id' ), $this->url_param( $request, 'project_id' ) );
 
         if ( ! $row ) {
             return new WP_Error( 'pm_settings_not_found', __( 'Settings not found.', 'wedevs-project-manager' ), [ 'status' => 404 ] );

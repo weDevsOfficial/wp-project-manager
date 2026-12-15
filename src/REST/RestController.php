@@ -68,6 +68,22 @@ abstract class RestController extends WP_REST_Controller {
     }
 
     /**
+     * A request value where the URL wins: on GET, WordPress lets ?project_id=
+     * or a body value override the path, so a check and a handler could read
+     * different objects.
+     *
+     * @param \WP_REST_Request $request Request.
+     * @param string           $key     Param name.
+     *
+     * @return mixed
+     */
+    protected function url_param( $request, $key ) {
+        $url = $request->get_url_params();
+
+        return array_key_exists( $key, $url ) ? $url[ $key ] : $request->get_param( $key );
+    }
+
+    /**
      * A required positive integer route argument.
      *
      * @param string $description Shown in the REST index.
