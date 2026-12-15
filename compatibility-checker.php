@@ -3,9 +3,10 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit; // Exit if accessed directly
 }
 
-// Lowest Pro version that works with this Free version (Free and Pro 4.1.0 ship as a pair)
+// Lowest Pro version that works with this Free version. 4.2.0 rebuilt the backend
+// Pro runs on, so an older Pro is paused (updater only) until it is updated.
 function wedevs_pm_min_pro_version() {
-    return '4.1.0';
+    return '4.2.0';
 }
 
 /**
