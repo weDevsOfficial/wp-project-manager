@@ -586,7 +586,6 @@ class Task_List_Controller {
         $query->whereRaw( '1 = 1' . Privacy::where_visible(
             'task_list',
             "{$table}.id",
-            "{$table}.project_id",
             $wpdb->prepare( "{$table}.created_by = %d", get_current_user_id() )
         ) );
 

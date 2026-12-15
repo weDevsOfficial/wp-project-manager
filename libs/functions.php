@@ -399,7 +399,9 @@ function wedevs_pm_get_role( $project_id, $user_id = false ) {
         ->where( 'user_id', $user_id )
         ->first();
 
-    if ( $role ) {
+    // The role row can point at a role that no longer exists (e.g. Pro's client
+    // role after Pro was removed): treat that as no role instead of a PHP warning.
+    if ( $role && $role->role ) {
         return $role->role->slug;
     }
 

@@ -11,11 +11,15 @@ if ( ! defined( 'ABSPATH' ) ) {
  *
  * Tasks, lists, milestones, discussions and files can be private. A project
  * member who lacks the matching view_private_* capability in that project
- * (clients by default) must not receive them from any query. Every list query
- * builds its privacy condition from here instead of repeating the rule.
+ * (clients by default) must not receive them from any query.
  *
  * An item counts as private when its is_private column is set, or when the
  * older pm_meta `privacy` flag is set (lists and files only had the meta).
+ *
+ * The private ids are looked up once per request, only inside the projects
+ * where the user may not see them, and queries filter with a plain id list:
+ * correlated "NOT IN ( SELECT ... UNION ... )" subqueries made large sites
+ * take tens of seconds per request.
  */
 class Privacy {
 
@@ -33,11 +37,12 @@ class Privacy {
     ];
 
     /**
-     * Per-request cache of hidden_projects().
+     * Per-request caches.
      *
      * @var array
      */
     private static $hidden = [];
+    private static $ids    = [];
 
     /**
      * Projects of the user where they may NOT see private items of $type.
@@ -77,80 +82,92 @@ class Privacy {
     }
 
     /**
-     * SQL subquery returning the ids of private items of $type.
+     * Ids of private items of $type the user may not see.
      *
-     * @param string $type A key of TYPES.
+     * @param string $type    A key of TYPES.
+     * @param int    $user_id Defaults to the current user.
      *
-     * @return string
+     * @return int[]
      */
-    public static function private_ids_sql( $type ) {
+    public static function hidden_ids( $type, $user_id = 0 ) {
         global $wpdb;
 
-        $tb_meta = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
-        $meta    = $wpdb->prepare(
-            "SELECT entity_id FROM {$tb_meta} WHERE entity_type = %s AND meta_key = 'privacy' AND meta_value = '1'",
-            $type
-        );
-        $table   = self::TYPES[ $type ][1];
+        $user_id = $user_id ? (int) $user_id : get_current_user_id();
+        $key     = $type . ':' . $user_id;
 
-        if ( ! $table ) {
-            return $meta;
+        if ( isset( self::$ids[ $key ] ) ) {
+            return self::$ids[ $key ];
         }
 
-        $table = esc_sql( wedevs_pm_tb_prefix() . $table );
+        $projects = self::hidden_projects( $type, $user_id );
 
-        return "SELECT id FROM {$table} WHERE is_private = 1 UNION {$meta}";
+        if ( ! $projects ) {
+            return self::$ids[ $key ] = [];
+        }
+
+        $in      = self::in( $projects );
+        $tb_meta = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+        $ids     = $wpdb->get_col( $wpdb->prepare(
+            "SELECT entity_id FROM {$tb_meta} WHERE entity_type = %s AND meta_key = 'privacy' AND meta_value = '1' AND project_id IN ({$in})", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $in is a list of ints.
+            $type
+        ) );
+
+        $table = self::TYPES[ $type ][1];
+
+        if ( $table ) {
+            $table = esc_sql( wedevs_pm_tb_prefix() . $table );
+            $ids   = array_merge( $ids, $wpdb->get_col( "SELECT id FROM {$table} WHERE is_private = 1 AND project_id IN ({$in})" ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table escaped, $in is a list of ints.
+        }
+
+        return self::$ids[ $key ] = array_values( array_unique( array_map( 'absint', $ids ) ) );
+    }
+
+    /**
+     * Ids of comments made on private items of $type the user may not see.
+     *
+     * @param string $type    A key of TYPES.
+     * @param int    $user_id Defaults to the current user.
+     *
+     * @return int[]
+     */
+    public static function hidden_comment_ids( $type, $user_id = 0 ) {
+        global $wpdb;
+
+        $ids = self::hidden_ids( $type, $user_id );
+
+        if ( ! $ids ) {
+            return [];
+        }
+
+        $tb_comments = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
+
+        return array_map( 'absint', $wpdb->get_col( $wpdb->prepare(
+            "SELECT id FROM {$tb_comments} WHERE commentable_type = %s AND commentable_id IN (" . self::in( $ids ) . ')', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- list of ints.
+            $type
+        ) ) );
     }
 
     /**
      * Condition that drops private items of $type the user may not see.
      *
-     * Returns '' when nothing is hidden, otherwise " AND ( ... )".
+     * @param string $type      A key of TYPES.
+     * @param string $id_col    Column holding the item id, e.g. "wp_pm_boards.id".
+     * @param string $owner_sql Prepared condition under which the user keeps the
+     *                          item anyway (creator, assignee), or ''.
+     * @param int    $user_id   Defaults to the current user.
      *
-     * @param string $type        A key of TYPES.
-     * @param string $id_col      Column holding the item id, e.g. "wp_pm_boards.id".
-     * @param string $project_col Column holding the item's project id.
-     * @param string $owner_sql   Prepared condition under which the user keeps the
-     *                            item anyway (creator, assignee), or ''.
-     * @param int    $user_id     Defaults to the current user.
-     *
-     * @return string
+     * @return string " AND ( ... )" or ''.
      */
-    public static function where_visible( $type, $id_col, $project_col, $owner_sql = '', $user_id = 0 ) {
-        global $wpdb;
+    public static function where_visible( $type, $id_col, $owner_sql = '', $user_id = 0 ) {
+        $ids = self::hidden_ids( $type, $user_id );
 
-        $user_id = $user_id ? (int) $user_id : get_current_user_id();
-        $hidden  = self::hidden_projects( $type, $user_id );
-
-        if ( ! $hidden ) {
+        if ( ! $ids ) {
             return '';
         }
 
-        $format = implode( ',', array_fill( 0, count( $hidden ), '%d' ) );
-        $sql    = $wpdb->prepare( "{$project_col} NOT IN ($format)", $hidden );
-        $sql   .= ' OR ' . $id_col . ' NOT IN ( ' . self::private_ids_sql( $type ) . ' )';
+        $sql = "{$id_col} NOT IN (" . self::in( $ids ) . ')';
 
-        if ( $owner_sql ) {
-            $sql .= " OR ( {$owner_sql} )";
-        }
-
-        return " AND ( {$sql} )";
-    }
-
-    /**
-     * SQL subquery returning the ids of comments made on private items of $type.
-     *
-     * @param string $type A key of TYPES.
-     *
-     * @return string
-     */
-    public static function comments_on_private_sql( $type ) {
-        global $wpdb;
-
-        $tb_comments = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
-
-        return $wpdb->prepare( "SELECT id FROM {$tb_comments} WHERE commentable_type = %s", $type )
-            . ' AND commentable_id IN ( ' . self::private_ids_sql( $type ) . ' )';
+        return $owner_sql ? " AND ( {$sql} OR ( {$owner_sql} ) )" : " AND {$sql}";
     }
 
     /**
@@ -162,25 +179,13 @@ class Privacy {
      * @return string " AND ..." or ''.
      */
     public static function where_comment_visible( $comments_table, $user_id = 0 ) {
-        global $wpdb;
-
-        $sql = '';
+        $ids = [];
 
         foreach ( array_keys( self::TYPES ) as $type ) {
-            $hidden = self::hidden_projects( $type, $user_id );
-
-            if ( ! $hidden ) {
-                continue;
-            }
-
-            $format = implode( ',', array_fill( 0, count( $hidden ), '%d' ) );
-            $sql   .= $wpdb->prepare(
-                " AND NOT ( {$comments_table}.commentable_type = %s AND {$comments_table}.project_id IN ($format)",
-                array_merge( [ $type ], $hidden )
-            ) . " AND {$comments_table}.commentable_id IN ( " . self::private_ids_sql( $type ) . ' ) )';
+            $ids = array_merge( $ids, self::hidden_comment_ids( $type, $user_id ) );
         }
 
-        return $sql;
+        return $ids ? " AND {$comments_table}.id NOT IN (" . self::in( $ids ) . ')' : '';
     }
 
     /**
@@ -195,24 +200,35 @@ class Privacy {
     public static function where_activity_visible( $activity_table, $user_id = 0 ) {
         global $wpdb;
 
-        $sql = '';
+        $sql      = '';
+        $comments = [];
 
         foreach ( array_keys( self::TYPES ) as $type ) {
-            $hidden = self::hidden_projects( $type, $user_id );
+            $ids = self::hidden_ids( $type, $user_id );
 
-            if ( ! $hidden ) {
-                continue;
+            if ( $ids ) {
+                $sql .= $wpdb->prepare( " AND NOT ( {$activity_table}.resource_type = %s", $type ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table name from code.
+                    . " AND {$activity_table}.resource_id IN (" . self::in( $ids ) . ') )';
             }
 
-            $format  = implode( ',', array_fill( 0, count( $hidden ), '%d' ) );
-            $project = $wpdb->prepare( "{$activity_table}.project_id IN ($format)", $hidden );
+            $comments = array_merge( $comments, self::hidden_comment_ids( $type, $user_id ) );
+        }
 
-            $sql .= $wpdb->prepare( " AND NOT ( {$activity_table}.resource_type = %s", $type )
-                . " AND {$project} AND {$activity_table}.resource_id IN ( " . self::private_ids_sql( $type ) . ' ) )';
-            $sql .= " AND NOT ( {$activity_table}.resource_type = 'comment'"
-                . " AND {$project} AND {$activity_table}.resource_id IN ( " . self::comments_on_private_sql( $type ) . ' ) )';
+        if ( $comments ) {
+            $sql .= " AND NOT ( {$activity_table}.resource_type = 'comment' AND {$activity_table}.resource_id IN (" . self::in( $comments ) . ') )';
         }
 
         return $sql;
+    }
+
+    /**
+     * Comma-separated list of ints for an IN ().
+     *
+     * @param int[] $ids Ids.
+     *
+     * @return string
+     */
+    private static function in( array $ids ) {
+        return implode( ',', array_map( 'absint', $ids ) );
     }
 }

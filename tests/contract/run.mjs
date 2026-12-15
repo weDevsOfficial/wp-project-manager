@@ -148,7 +148,10 @@ async function seed() {
     body: { title, description: `${title} description`, status: 'incomplete', assignees: members },
   }), `project ${title}`)
 
-  const membersA = Object.entries(PM_ROLE_ID).map(([role, role_id]) => ({ user_id: users[role].id, role_id }))
+  // The client role exists only with Pro; on a Free-only site the client user stays a non-member.
+  const roles = (await admin.call('GET', 'pm/v2/roles')).json?.data || []
+  const hasRole = (id) => roles.some((r) => Number(r.id) === id)
+  const membersA = Object.entries(PM_ROLE_ID).filter(([, role_id]) => hasRole(role_id)).map(([role, role_id]) => ({ user_id: users[role].id, role_id }))
   const A = await project('Contract Project A', membersA)
   const B = await project(`${SECRET} Project`, [])
 

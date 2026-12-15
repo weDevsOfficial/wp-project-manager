@@ -843,7 +843,6 @@ class Task_List {
 		$this->where .= Privacy::where_visible(
 			'task_list',
 			"{$this->tb_list}.id",
-			"{$this->tb_list}.project_id",
 			$wpdb->prepare( "{$this->tb_list}.created_by = %d", get_current_user_id() )
 		);
 

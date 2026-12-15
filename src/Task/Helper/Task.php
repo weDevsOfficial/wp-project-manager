@@ -1515,17 +1515,19 @@ class Task {
 			$user_id
 		);
 
-		$this->where .= Privacy::where_visible( 'task', "{$this->tb_tasks}.id", "{$this->tb_tasks}.project_id", $own );
+		$this->where .= Privacy::where_visible( 'task', "{$this->tb_tasks}.id", $own );
 
-		$hidden = Privacy::hidden_projects( 'task_list', $user_id );
+		// Tasks inside a private list the user may not see.
+		$lists = Privacy::hidden_ids( 'task_list', $user_id );
 
-		if ( $hidden ) {
-			$format       = implode( ',', array_fill( 0, count( $hidden ), '%d' ) );
-			$this->where .= $wpdb->prepare( " AND ( {$this->tb_tasks}.project_id NOT IN ($format)", $hidden )
-				. " OR {$own} OR NOT EXISTS ("
-				. " SELECT 1 FROM {$tb_boardable} pb WHERE pb.boardable_id = {$this->tb_tasks}.id"
-				. " AND pb.boardable_type = 'task' AND pb.board_type = 'task_list'"
-				. ' AND pb.board_id IN ( ' . Privacy::private_ids_sql( 'task_list' ) . ' ) ) )';
+		if ( $lists ) {
+			$task_ids = array_map( 'absint', $wpdb->get_col(
+				"SELECT boardable_id FROM {$tb_boardable} WHERE boardable_type = 'task' AND board_type = 'task_list' AND board_id IN (" . implode( ',', $lists ) . ')' // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- list of ints.
+			) );
+
+			if ( $task_ids ) {
+				$this->where .= " AND ( {$this->tb_tasks}.id NOT IN (" . implode( ',', $task_ids ) . ") OR ( {$own} ) )";
+			}
 		}
 
 		return $this;
