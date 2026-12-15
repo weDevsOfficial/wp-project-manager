@@ -357,7 +357,12 @@ function wedevs_pm_pro_get_project_capabilities( $project_id ) {
 }
 
 function wedevs_pm_is_user_in_project( $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
     $user_in_project = WeDevs\PM\User\Models\User_Role::where( 'project_id', $project_id )
         ->where( 'user_id', $user_id )
@@ -367,7 +372,12 @@ function wedevs_pm_is_user_in_project( $project_id, $user_id = false ) {
 }
 
 function wedevs_pm_is_user_in_task( $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
     $user_in_task = WeDevs\PM\Common\Models\Assignee::where( 'project_id', $project_id )
         ->where( 'assigned_to', $user_id )
@@ -377,7 +387,12 @@ function wedevs_pm_is_user_in_task( $project_id, $user_id = false ) {
 }
 
 function wedevs_pm_get_role( $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
     $role = WeDevs\PM\User\Models\User_Role::with('role')
         ->where( 'project_id', $project_id )
@@ -402,7 +417,12 @@ function wedevs_pm_get_role_caps( $project_id, $role ) {
 }
 
 function wedevs_pm_is_manager( $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
     $role = wedevs_pm_get_role( $project_id, $user_id );
 
@@ -502,7 +522,12 @@ function wedevs_pm_user_can_access( $cap = false, $user_id = false ) {
  * @return [type]
  */
 function wedevs_pm_user_can( $cap, $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
     $cache_key  = 'pm_user_can-' . md5( serialize( [
         'cap'        => $cap,
@@ -552,6 +577,11 @@ function wedevs_pm_has_project_create_capability( $user_id = false ) {
 }
 
 function wedevs_pm_has_project_managing_capability( $project_id, $user_id = false ) {
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
     if ( wedevs_pm_has_manage_capability( $user_id ) ) {
         return true;
     }

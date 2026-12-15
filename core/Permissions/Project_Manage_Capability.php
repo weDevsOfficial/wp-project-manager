@@ -10,13 +10,13 @@ class Project_Manage_Capability extends Abstract_Permission {
         $user_id    = get_current_user_id();
         // The route's own project id wins, so a query param cannot name another project.
         $url_params = $this->request->get_url_params();
-        $project_id = isset( $url_params['project_id'] ) ? $url_params['project_id'] : ( isset( $url_params['id'] ) ? $url_params['id'] : null );
+        $project_id = isset( $url_params['project_id'] ) ? self::to_id( $url_params['project_id'] ) : ( isset( $url_params['id'] ) ? self::to_id( $url_params['id'] ) : null );
 
         if ( null === $project_id ) {
-            $project_id = $this->request->get_param( 'id' );
+            $project_id = $this->id_param( 'id' );
 
             if ( empty( $project_id ) ) {
-                $project_id = $this->request->get_param( 'project_id' );
+                $project_id = $this->id_param( 'project_id' );
             }
         }
 

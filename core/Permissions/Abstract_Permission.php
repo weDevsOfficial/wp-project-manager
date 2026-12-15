@@ -28,5 +28,25 @@ abstract class Abstract_Permission implements Permission {
      *
      * @return boolean (true if operation is permitted; otherwise false).
      */
+    /**
+     * Read an ID param as a non-negative int; arrays and objects become 0.
+     *
+     * @param string $key
+     *
+     * @return int
+     */
+    protected function id_param( $key ) {
+        return self::to_id( $this->request->get_param( $key ) );
+    }
+
+    /**
+     * @param mixed $value
+     *
+     * @return int
+     */
+    public static function to_id( $value ) {
+        return is_scalar( $value ) ? absint( $value ) : 0;
+    }
+
     abstract public function check();
 }

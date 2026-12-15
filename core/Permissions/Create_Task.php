@@ -7,7 +7,7 @@ use WP_REST_Request;
 
 class Create_Task extends Abstract_Permission {
     public function check() {
-        $project_id = $this->request->get_param( 'project_id' );
+        $project_id = $this->id_param( 'project_id' );
 
         $pm_task_create_permission = apply_filters( 'wedevs_pm_check_permission', true, $project_id, 'create_task' );
 

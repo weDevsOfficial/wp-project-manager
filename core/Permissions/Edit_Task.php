@@ -9,8 +9,8 @@ use WP_REST_Request;
 class Edit_Task extends Abstract_Permission {
    
     public function check() {
-        $id = $this->request->get_param( 'task_id' );
-        $project_id = $this->request->get_param( 'project_id' );
+        $id = $this->id_param( 'task_id' );
+        $project_id = $this->id_param( 'project_id' );
         $user_id = get_current_user_id();
 
         if ( $user_id ) {

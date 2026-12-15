@@ -1316,6 +1316,14 @@ class Project {
 			$inUsers = get_current_user_id();
 		}
 
+		// Non-admins only see projects they belong to; inUsers can narrow that list, never widen it.
+		if ( ! wedevs_pm_has_admin_capability( get_current_user_id() ) ) {
+			$this->where .= $wpdb->prepare(
+				" AND {$this->tb_project}.id IN ( SELECT project_id FROM {$this->tb_project_user} WHERE user_id = %d )",
+				get_current_user_id()
+			);
+		}
+
 		$inUsers = wedevs_pm_get_prepare_data( $inUsers );
 
 		if ( is_array( $inUsers ) ) {

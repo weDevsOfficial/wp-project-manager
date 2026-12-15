@@ -9,7 +9,7 @@ class Project_Settings_Page_Access extends Abstract_Permission {
     
     public function check() {
         $user_id    = get_current_user_id();
-        $project_id = $this->request->get_param( 'project_id' );
+        $project_id = $this->id_param( 'project_id' );
 
         if ( empty( $user_id ) || empty( $project_id ) ) {
             return new \WP_Error( 'project', __( "You have no permission.", "wedevs-project-manager" ) );
