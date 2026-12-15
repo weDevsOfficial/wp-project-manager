@@ -108,7 +108,7 @@ class Milestone_Controller extends RestController {
     public static function create_milestone( $data ) {
         $self = self::getInstance();
         $is_private    = isset( $data['privacy'] ) ? $data['privacy'] : null;
-        $data['is_private']    = $is_private == 'true' || $is_private === true ? 1 : 0;
+        $data['is_private']    = Privacy::flag( $is_private );
         // Milestone achieve date
         $achieve_date = isset( $data['achieve_date'] ) ? $data['achieve_date'] : null;
 
@@ -138,7 +138,7 @@ class Milestone_Controller extends RestController {
         // Grab non empty user input
         $data = $this->extract_non_empty_values( $request );
         $is_private    = sanitize_text_field( (string) $request->get_param( 'privacy' ) );
-        $data['is_private']    = $is_private == 'true' || $is_private === true ? 1 : 0;
+        $data['is_private']    = Privacy::flag( $is_private );
         $data['project_id']    = intval( $this->url_param( $request, 'project_id' ) );
 
         // Milestone achieve date
@@ -194,7 +194,7 @@ class Milestone_Controller extends RestController {
         $achieve_date = $request->get_param( 'achieve_date' );
 
         $is_private    = $request->get_param( 'privacy' );
-        $data['is_private']    = $is_private == 'true' || $is_private === true ? 1 : 0;
+        $data['is_private']    = Privacy::flag( $is_private );
 
         // Who made a milestone is not editable.
         unset( $data['created_by'], $data['updated_by'] );
@@ -584,7 +584,8 @@ class Milestone_Controller extends RestController {
      * @return array
      */
     private static function tasks( Milestone $milestone ) {
-        $tasks    = ( new Task_Store() )->on_board( $milestone->get_id(), 'milestone', [ 'orderby' => 't.created_at DESC' ] );
+        // Private tasks the user may not see stay out, as in the task lists.
+        $tasks    = ( new Task_Store() )->on_board( $milestone->get_id(), 'milestone', [ 'orderby' => 't.created_at DESC', 'extra' => Task_Store::visible_sql() ] );
         $task_ids = array_map( function ( Task $task ) {
             return $task->get_id();
         }, $tasks['items'] );

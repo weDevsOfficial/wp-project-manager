@@ -10,6 +10,7 @@ use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\REST\RestController;
 
 class Search_Controller extends RestController {
@@ -101,7 +102,7 @@ class Search_Controller extends RestController {
 		global $wpdb;
 
 		$user_id = empty($user_id) ? get_current_user_id() : $user_id;
-		$extra   = $wpdb->prepare( ' AND title LIKE %s', '%' . $string . '%' );
+		$extra   = $wpdb->prepare( ' AND title LIKE %s', '%' . $wpdb->esc_like( $string ) . '%' );
 
 		// user is assigneed in project
 		if ( !wedevs_pm_has_manage_capability( $user_id ) ){
@@ -126,20 +127,15 @@ class Search_Controller extends RestController {
 
 		global $wpdb;
 
-		// Privacy is filtered in the query (tasks_privacy / remove_private_task).
+		// Private tasks, and tasks of private lists, the user may not see are left out (both privacy flags).
 		$where = [];
-		$extra = $wpdb->prepare( ' AND title LIKE %s', '%' . $string . '%' );
+		$extra = $wpdb->prepare( ' AND title LIKE %s', '%' . $wpdb->esc_like( $string ) . '%' )
+			. Privacy::where_visible( 'task', esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' ) . '.id' );
 
 		if ( $project_id ) {
-
 			$where['project_id'] = $project_id;
-			$extra              .= $this->tasks_privacy( $project_id );
-
-		} else {
-			if (! wedevs_pm_has_manage_capability() ) {
-				$where['project_id'] = array_values( (array) $this->user_in_projects() );
-				$extra              .= $this->remove_private_task();
-			}
+		} elseif ( ! wedevs_pm_has_manage_capability() ) {
+			$where['project_id'] = array_values( (array) $this->user_in_projects() );
 		}
 
 		$tasks = ( new Task_Store() )->query( [ 'where' => $where, 'extra' => $extra, 'orderby' => 'created_at', 'order' => 'DESC' ] );
@@ -161,22 +157,19 @@ class Search_Controller extends RestController {
 
 		global $wpdb;
 
-		$where = [];
-		$extra = $wpdb->prepare( ' AND title LIKE %s', '%' . $string . '%' );
+		$where  = [];
+		$boards = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+		$extra  = $wpdb->prepare( ' AND title LIKE %s', '%' . $wpdb->esc_like( $string ) . '%' );
+
+		// Private boards the user may not see are left out (both privacy flags).
+		foreach ( $type ? (array) $type : [ 'milestone', 'discussion_board', 'task_list' ] as $board_type ) {
+			$extra .= Privacy::where_visible( $board_type, "{$boards}.id" );
+		}
 
 		if ( $project_id ) {
 			$where['project_id'] = $project_id;
-			$extra              .= $this->board_privacy( $type, $project_id );
-		} else {
-			if (! wedevs_pm_has_manage_capability() ) {
-
-				$project_ids = $this->user_in_projects();
-
-				$where['project_id'] = array_values( (array) $project_ids );
-				foreach ( $project_ids as $pid ) {
-					$extra .= $this->board_privacy( $type, $pid );
-				}
-			}
+		} elseif ( ! wedevs_pm_has_manage_capability() ) {
+			$where['project_id'] = array_values( (array) $this->user_in_projects() );
 		}
 
 		if ( ! empty( $type ) ) {
@@ -187,39 +180,6 @@ class Search_Controller extends RestController {
 	}
 
 
-	/**
-	 * Prepared condition hiding the boards made private in a project, or ''
-	 * when the user may see them.
-	 *
-	 * @param string[] $board_type Board types searched.
-	 * @param int      $project_id Project id.
-	 *
-	 * @return string
-	 */
-	function board_privacy ( $board_type, $project_id ) {
-		global $wpdb;
-
-		if ( wedevs_pm_is_manager( $project_id ) ) {
-			return '';
-		}
-
-		if ( in_array( 'milestone', $board_type ) && wedevs_pm_user_can( 'view_private_milestone', $project_id ) ) {
-			return '';
-		}
-
-		if ( in_array( 'discussion_board', $board_type ) && wedevs_pm_user_can( 'view_private_message', $project_id ) ) {
-			return '';
-		}
-
-		if ( in_array( 'task_list', $board_type ) && wedevs_pm_user_can( 'view_private_list', $project_id ) ) {
-			return '';
-		}
-
-		$boards = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
-		$meta   = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
-
-		return $wpdb->prepare( " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE m.entity_id = {$boards}.id AND m.entity_type IN ( 'milestone', 'task_list', 'discussion_board' ) AND m.meta_key = 'privacy' AND m.meta_value != '0' AND m.project_id = %s )", $project_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
-	}
 	/**
 	 * Get Results of search
 	 *
@@ -253,7 +213,7 @@ class Search_Controller extends RestController {
     		}
 
     		if ( $type == 'board' ) {
-    			// Private boards are already left out by board_privacy().
+    			// Private boards are already left out by Privacy::where_visible().
     			$result['type'] = $item->type;
     		}
 
@@ -264,63 +224,6 @@ class Search_Controller extends RestController {
     	}
 
     	return $items_array;
-	}
-
-	/**
-	 * Here is a complex situation
-	 * you are searching in gloablly not in project,
-	 * you Dosen't know have ability to view the project
-	 * 		&& have permissions to view tasks (task is private)
-	 * 		&& also task list is private
-	 *
-	 * @return string Prepared condition on the tasks table; the caller keeps the
-	 *                tasks to the user's projects.
-	 */
-	function remove_private_task ( $user_id = false ) {
-		$user_id = empty($user_id) ? get_current_user_id() : $user_id;
-		$sql     = '';
-
-		foreach ( $this->user_in_projects($user_id) as $pid ) {
-			// filter private tasks if not ability
-			$sql .= $this->tasks_privacy( $pid );
-		}
-
-		return $sql;
-
-	}
-
-	/**
-	 * Condition hiding the private tasks, and the tasks of private lists, of a
-	 * project the user may not see.
-	 *
-	 * @param $project_id initeger
-	 *
-	 * @return string Prepared " AND ..." on the tasks table, or ''.
-	 */
-	function tasks_privacy ( $project_id ) {
-		global $wpdb;
-
-		if ( wedevs_pm_is_manager( $project_id ) ) {
-			return '';
-		}
-
-		$tasks      = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
-		$boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
-		$boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-		$meta       = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
-		$sql        = '';
-
-		if ( ! wedevs_pm_user_can( 'view_private_task', $project_id ) ) {
-			// when tasks are praivate and not ability to view
-			$sql .= $wpdb->prepare( " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE {$tasks}.id = m.entity_id AND m.entity_type = 'task' AND m.meta_key = 'privacy' AND m.meta_value != '0' AND m.project_id = %s )", $project_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
-		}
-
-		// When list is private and not avility to view list
-		if ( ! wedevs_pm_user_can( 'view_private_list', $project_id )  ) {
-			$sql .= $wpdb->prepare( " AND NOT EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE {$tasks}.id = l.boardable_id AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list' AND EXISTS ( SELECT 1 FROM {$meta} m WHERE b.id = m.entity_id AND m.entity_type = 'task_list' AND m.meta_key = 'privacy' AND m.meta_value != '0' AND m.project_id = %s ) )", $project_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
-		}
-
-		return $sql;
 	}
 
 	/**

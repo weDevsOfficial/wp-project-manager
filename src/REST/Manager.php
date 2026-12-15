@@ -69,6 +69,9 @@ class Manager {
         foreach ( [ 'wedevs_pm_created', 'wedevs_pm_updated', 'wedevs_pm_deleted', 'wedevs_pm_after_save_settings', 'profile_update', 'set_user_role' ] as $hook ) {
             add_action( $hook, [ __CLASS__, 'flush_caches' ] );
         }
+
+        add_action( 'wedevs_pm_created', [ \WeDevs\PM\Common\Privacy::class, 'sync_flag' ] );
+        add_action( 'wedevs_pm_updated', [ \WeDevs\PM\Common\Privacy::class, 'sync_flag' ], 10, 2 );
     }
 
     /**

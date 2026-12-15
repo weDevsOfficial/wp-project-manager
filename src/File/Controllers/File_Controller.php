@@ -12,6 +12,7 @@ use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\REST\RestController;
 use WeDevs\PM\User\Helper\User_Response;
 use WeDevs\PM\Common\Prefetch;
+use WeDevs\PM\Common\Privacy;
 
 class File_Controller extends RestController {
 
@@ -282,7 +283,8 @@ class File_Controller extends RestController {
             'directory'     => $file->directory,
             'attachment_id' => $file->attachment_id,
             'attached_at'   => wedevs_pm_format_date( $file->created_at ),
-            'fileable'      => 'comment' === $file->fileable_type ? Prefetch::get( 'file.comment', $file->fileable_id, function ( $ids ) use ( $store ) {
+            // A comment the user may not see (on a private item) is not returned.
+            'fileable'      => 'comment' === $file->fileable_type && ! in_array( (int) $file->fileable_id, Privacy::hidden_comments(), true ) ? Prefetch::get( 'file.comment', $file->fileable_id, function ( $ids ) use ( $store ) {
                 return $store->comment_rows( $ids );
             } ) : null,
             'meta'          => Prefetch::get( 'file.meta', $file->get_id(), function ( $ids ) use ( $store ) {

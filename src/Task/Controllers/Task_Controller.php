@@ -508,7 +508,7 @@ class Task_Controller extends RestController {
         $board_id   = $data[ 'board_id' ];
         $assignees  = $data[ 'assignees' ];
         $is_private = $data[ 'privacy' ];
-        $data['is_private']    = ($is_private === 'true' || $is_private === true || $is_private === 1 || $is_private === '1') ? 1 : 0;
+        $data['is_private']    = Privacy::flag( $is_private );
 
         if ( empty( $board_id ) ) {
             $inbox            = wedevs_pm_get_meta($project_id, $project_id, 'task_list', 'list-inbox');
@@ -565,9 +565,9 @@ class Task_Controller extends RestController {
         $assignees     = is_array($request->get_param('assignees')) ?
         array_map('intval', $request->get_param('assignees')) : [];
 
-        $is_private    = intval( $request->get_param( 'privacy' ) );
+        $is_private    = $request->get_param( 'privacy' );
         $type_id       = intval( $request->get_param( 'type_id' ) );
-        $data['is_private']    = ($is_private === 'true' || $is_private === true || $is_private === 1 || $is_private === '1') ? 1 : 0;
+        $data['is_private']    = Privacy::flag( $is_private );
 
         if ( empty( $board_id ) ) {
             $inbox            = wedevs_pm_get_meta($project_id, $project_id, 'task_list', 'list-inbox');
@@ -752,11 +752,7 @@ class Task_Controller extends RestController {
         $deleted_users        = apply_filters( 'wedevs_pm_task_deleted_users', $deleted_users, $task );
         $deleted_users        = wp_list_pluck( $deleted_users, 'id' );
 
-        if ( $is_private === 'true' || $is_private === true || $is_private === 1 || $is_private === '1' ) {
-            $params['is_private'] = 1;
-        } else {
-            $params['is_private'] = 0;
-        }
+        $params['is_private'] = Privacy::flag( $is_private );
 
         if ( $deleted_users ) {
             $assignee->delete_each( [ 'id' => $deleted_users ] );

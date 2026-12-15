@@ -3,6 +3,7 @@
 namespace WeDevs\PM\File\DataStore;
 
 use WeDevs\PM\File\Models\File;
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Core\Abstracts\Base_Store;
 use WeDevs\PM\Core\File_System\File_System;
 
@@ -82,9 +83,10 @@ class File_Store extends Base_Store {
     }
 
     /**
-     * Ids of files the current user may not see in a project: flagged private
-     * (any non-zero `private` meta) and uploaded by someone else. Empty when
-     * the user holds view_private_file.
+     * Ids of files the current user may not see in a project, unless they
+     * uploaded them: files flagged private (any non-zero `private` meta) when
+     * the user lacks view_private_file, and files attached to a task, list,
+     * milestone, discussion or comment the user may not see.
      *
      * @param int $project_id Project id.
      *
@@ -93,18 +95,76 @@ class File_Store extends Base_Store {
     public function private_ids( $project_id ) {
         global $wpdb;
 
-        if ( wedevs_pm_user_can( 'view_private_file', $project_id ) ) {
-            return [];
+        $files   = esc_sql( File::table() );
+        $meta    = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+        $user_id = get_current_user_id();
+        $ids     = [];
+
+        if ( ! wedevs_pm_user_can( 'view_private_file', $project_id ) ) {
+            $ids = (array) $wpdb->get_col( $wpdb->prepare(
+                "SELECT DISTINCT m.entity_id FROM {$meta} m INNER JOIN {$files} f ON f.id = m.entity_id WHERE m.project_id = %d AND m.entity_type = 'file' AND m.meta_key = 'private' AND m.meta_value NOT IN ( '0', '', 'false' ) AND ( f.created_by IS NULL OR f.created_by != %d )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+                $project_id,
+                $user_id
+            ) );
         }
 
-        $files = esc_sql( File::table() );
-        $meta  = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+        $fileables = self::hidden_fileables_sql( $user_id );
 
-        return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare(
-            "SELECT DISTINCT m.entity_id FROM {$meta} m INNER JOIN {$files} f ON f.id = m.entity_id WHERE m.project_id = %d AND m.entity_type = 'file' AND m.meta_key = 'private' AND m.meta_value NOT IN ( '0', '', 'false' ) AND ( f.created_by IS NULL OR f.created_by != %d )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
-            $project_id,
-            get_current_user_id()
-        ) ) );
+        if ( $fileables ) {
+            $ids = array_merge( $ids, (array) $wpdb->get_col( $wpdb->prepare(
+                "SELECT id FROM {$files} WHERE project_id = %d AND ( created_by IS NULL OR created_by != %d ) AND ( {$fileables} )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, condition built from ints.
+                $project_id,
+                $user_id
+            ) ) );
+        }
+
+        return array_values( array_unique( array_map( 'intval', $ids ) ) );
+    }
+
+    /**
+     * Condition on pm_files matching files attached to items, or comments,
+     * hidden from the user by Privacy. Items the user made (or, for tasks, is
+     * assigned to) stay visible, as the item lists show them.
+     *
+     * @param int $user_id User id.
+     *
+     * @return string '' when nothing is hidden.
+     */
+    private static function hidden_fileables_sql( $user_id ) {
+        global $wpdb;
+
+        $tables = [
+            'task'             => 'pm_tasks',
+            'task_list'        => 'pm_boards',
+            'milestone'        => 'pm_boards',
+            'discussion_board' => 'pm_boards',
+        ];
+        $parts  = [];
+
+        foreach ( $tables as $type => $table ) {
+            $ids = Privacy::hidden_ids( $type, $user_id );
+
+            if ( ! $ids ) {
+                continue;
+            }
+
+            $table = esc_sql( wedevs_pm_tb_prefix() . $table );
+            $own   = $wpdb->prepare( "SELECT id FROM {$table} WHERE created_by = %d", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+
+            if ( 'task' === $type ) {
+                $own .= $wpdb->prepare( ' UNION SELECT task_id FROM ' . esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' ) . ' WHERE assigned_to = %d', $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table escaped.
+            }
+
+            $parts[] = "( fileable_type = '{$type}' AND fileable_id IN (" . implode( ',', array_map( 'absint', $ids ) ) . ") AND fileable_id NOT IN ( {$own} ) )";
+        }
+
+        $comments = Privacy::hidden_comments( $user_id );
+
+        if ( $comments ) {
+            $parts[] = "( fileable_type = 'comment' AND fileable_id IN (" . implode( ',', array_map( 'absint', $comments ) ) . ') )';
+        }
+
+        return implode( ' OR ', $parts );
     }
 
     /**

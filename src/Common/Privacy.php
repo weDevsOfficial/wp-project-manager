@@ -2,6 +2,8 @@
 
 namespace WeDevs\PM\Common;
 
+use WeDevs\PM\Core\Abstracts\Base_Model;
+use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\User\DataStore\User_Role_Store;
 
@@ -156,10 +158,17 @@ class Privacy {
     public static function hidden_comment_ids( $type, $user_id = 0 ) {
         global $wpdb;
 
+        $user_id = $user_id ? (int) $user_id : get_current_user_id();
+        $key     = 'comment:' . $type . ':' . $user_id;
+
+        if ( isset( self::$ids[ $key ] ) ) {
+            return self::$ids[ $key ];
+        }
+
         $ids = self::hidden_ids( $type, $user_id );
 
         if ( ! $ids ) {
-            return [];
+            return self::$ids[ $key ] = [];
         }
 
         // The item's creator still sees its comments, as item lists let them see the item.
@@ -167,20 +176,37 @@ class Privacy {
         $table  = esc_sql( wedevs_pm_tb_prefix() . ( isset( $tables[ $type ] ) ? $tables[ $type ] : 'pm_boards' ) );
         $own    = $wpdb->get_col( $wpdb->prepare(
             "SELECT id FROM {$table} WHERE created_by = %d AND id IN (" . self::in( $ids ) . ')', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, list of ints.
-            $user_id ? (int) $user_id : get_current_user_id()
+            $user_id
         ) );
         $ids    = array_values( array_diff( $ids, array_map( 'absint', $own ) ) );
 
         if ( ! $ids ) {
-            return [];
+            return self::$ids[ $key ] = [];
         }
 
         $tb_comments = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
 
-        return array_map( 'absint', $wpdb->get_col( $wpdb->prepare(
+        return self::$ids[ $key ] = array_map( 'absint', $wpdb->get_col( $wpdb->prepare(
             "SELECT id FROM {$tb_comments} WHERE commentable_type = %s AND commentable_id IN (" . self::in( $ids ) . ')', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- list of ints.
             $type
         ) ) );
+    }
+
+    /**
+     * Ids of comments on any private item the user may not see.
+     *
+     * @param int $user_id Defaults to the current user.
+     *
+     * @return int[]
+     */
+    public static function hidden_comments( $user_id = 0 ) {
+        $ids = [];
+
+        foreach ( array_keys( self::TYPES ) as $type ) {
+            $ids = array_merge( $ids, self::hidden_comment_ids( $type, $user_id ) );
+        }
+
+        return $ids;
     }
 
     /**
@@ -215,11 +241,7 @@ class Privacy {
      * @return string " AND ..." or ''.
      */
     public static function where_comment_visible( $comments_table, $user_id = 0 ) {
-        $ids = [];
-
-        foreach ( array_keys( self::TYPES ) as $type ) {
-            $ids = array_merge( $ids, self::hidden_comment_ids( $type, $user_id ) );
-        }
+        $ids = self::hidden_comments( $user_id );
 
         return $ids ? " AND {$comments_table}.id NOT IN (" . self::in( $ids ) . ')' : '';
     }
@@ -255,6 +277,60 @@ class Privacy {
         }
 
         return $sql;
+    }
+
+    /**
+     * 1 when a request's privacy value means private ('true', '1', true, 1, 'on'), else 0.
+     *
+     * @param mixed $value Request value.
+     *
+     * @return int
+     */
+    public static function flag( $value ) {
+        return filter_var( $value, FILTER_VALIDATE_BOOLEAN ) ? 1 : 0;
+    }
+
+    /**
+     * Keep the older pm_meta `privacy` flag equal to the is_private column of
+     * tasks, lists, milestones and discussions, for add-ons that read either.
+     * Runs on wedevs_pm_created, and on wedevs_pm_updated when the column changed.
+     *
+     * @param mixed $item Stored row.
+     * @param mixed $old  The row before an update, if any.
+     *
+     * @return void
+     */
+    public static function sync_flag( $item, $old = null ) {
+        if ( ! $item instanceof Base_Model || null === $item->get_prop( 'is_private' ) ) {
+            return;
+        }
+
+        $table = $item::TABLE;
+        $type  = 'pm_tasks' === $table ? 'task' : ( 'pm_boards' === $table ? (string) $item->get_prop( 'type' ) : '' );
+
+        if ( ! in_array( $type, [ 'task', 'task_list', 'milestone', 'discussion_board' ], true ) ) {
+            return;
+        }
+
+        $value = (int) $item->get_prop( 'is_private' ) ? 1 : 0;
+
+        if ( $old instanceof Base_Model && $value === ( (int) $old->get_prop( 'is_private' ) ? 1 : 0 ) ) {
+            return;
+        }
+
+        $store = new Meta_Store();
+        $where = [
+            'entity_id'   => $item->get_id(),
+            'entity_type' => $type,
+            'meta_key'    => 'privacy', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+        ];
+        $meta  = $store->find_first( $where );
+
+        if ( $meta ) {
+            $store->update_item( $meta, [ 'meta_value' => $value ] ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column, not a WP meta query.
+        } elseif ( $value ) {
+            $store->create_item( $where + [ 'project_id' => (int) $item->get_prop( 'project_id' ), 'meta_value' => $value ] ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column, not a WP meta query.
+        }
     }
 
     /**

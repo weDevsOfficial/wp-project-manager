@@ -280,7 +280,8 @@ class Task_List_Controller extends RestController {
                 case 'milestone':
                     $milestone = self::milestone_of( $list->get_id() );
 
-                    if ( $milestone ) {
+                    // A private milestone the user may not see is left out, as when there is none.
+                    if ( $milestone && ! in_array( $milestone->get_id(), Privacy::hidden_ids( 'milestone' ), true ) ) {
                         $data['milestone'] = [ 'data' => Milestone_Controller::prepare_milestone( $milestone, $scope . 'milestone.' ) ];
                     }
                     break;
@@ -531,7 +532,7 @@ class Task_List_Controller extends RestController {
         $milestone_id       = $data[ 'milestone' ];
         $project_id         = $data[ 'project_id' ];
         $is_private         = $data[ 'privacy' ];
-        $data['is_private'] = $is_private == 'true' || $is_private === true ? 1 : 0;
+        $data['is_private'] = Privacy::flag( $is_private );
 
         $store         = new Task_List_Store();
         $milestone     = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );
@@ -559,7 +560,7 @@ class Task_List_Controller extends RestController {
         $milestone_id       = sanitize_text_field( $request->get_param( 'milestone' ) );
         $project_id         = intval( $request->get_param( 'project_id' ) );
         $is_private         = sanitize_text_field($request->get_param( 'privacy' ) );
-        $data['is_private'] = $is_private == 'true' || $is_private === true ? 1 : 0;
+        $data['is_private'] = Privacy::flag( $is_private );
 
         $store         = new Task_List_Store();
         $milestone     = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );
@@ -590,7 +591,7 @@ class Task_List_Controller extends RestController {
         $milestone_id        = intval($request->get_param('milestone'));
         $data['description'] = wp_kses_post($request->get_param('description'));
         $is_private          = $request->get_param( 'privacy' );
-        $data['is_private']  = $is_private == 'true' || $is_private === true ? 1 : 0;
+        $data['is_private']  = Privacy::flag( $is_private );
 
         $store     = new Task_List_Store();
         $milestone = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );

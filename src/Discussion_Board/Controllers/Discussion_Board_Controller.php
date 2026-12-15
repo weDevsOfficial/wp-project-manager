@@ -99,7 +99,7 @@ class Discussion_Board_Controller extends RestController {
         
 
         $is_private    = $request->get_param( 'privacy' );
-        $data['is_private']    = $is_private == 'true' || $is_private === true ? 1 : 0;
+        $data['is_private']    = Privacy::flag( $is_private );
         $data['project_id']    = $project_id;
         
         $size_error = $files ? \WeDevs\PM\Core\File_System\File_System::size_limit_error( $files ) : '';
@@ -150,7 +150,7 @@ class Discussion_Board_Controller extends RestController {
         }
 
         $is_private    = sanitize_text_field( (string) $request->get_param( 'privacy' ) );
-        $data['is_private']    = $is_private == 'true' || $is_private === true ? 1 : 0;
+        $data['is_private']    = Privacy::flag( $is_private );
 
         // Who made a discussion is not editable.
         unset( $data['created_by'], $data['updated_by'] );
@@ -470,7 +470,8 @@ class Discussion_Board_Controller extends RestController {
                 case 'milestone':
                     $milestone = self::milestone_of( $id );
 
-                    if ( $milestone ) {
+                    // A private milestone the user may not see is left out, as when there is none.
+                    if ( $milestone && ! in_array( $milestone->get_id(), Privacy::hidden_ids( 'milestone' ), true ) ) {
                         $data['milestone'] = [ 'data' => Milestone_Controller::prepare_milestone( $milestone, $scope . 'milestone.' ) ];
                     }
                     break;
