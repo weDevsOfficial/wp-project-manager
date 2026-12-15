@@ -79,7 +79,9 @@ export default function FileUploadArea({ files = [], onFilesChange, compact = fa
 
       {/* File list */}
       {files.length > 0 && (
-        <div className="space-y-1.5">
+        // Capped so a long selection scrolls instead of pushing the dialog's
+        // Upload button off the screen.
+        <div className="space-y-1.5 max-h-60 overflow-y-auto pr-1">
           {files.map((f, i) => (
             <div key={i} data-testid="pm-file-upload-item" className="flex items-center gap-2 bg-muted/30 rounded-md px-3 py-1.5 min-w-0">
               <FileThumbnail file={f} />
