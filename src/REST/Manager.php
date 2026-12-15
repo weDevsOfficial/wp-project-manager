@@ -64,6 +64,19 @@ class Manager {
         // also for handlers that answer with wp_send_json_*() and exit.
         add_filter( 'rest_post_dispatch', [ $router, 'send_nocache_headers' ], 10, 3 );
         add_filter( 'rest_pre_dispatch', [ $router, 'send_early_nocache_headers' ], 10, 3 );
+
+        // Per-request caches must not outlive a write in the same request.
+        foreach ( [ 'wedevs_pm_created', 'wedevs_pm_updated', 'wedevs_pm_deleted', 'wedevs_pm_after_save_settings', 'profile_update', 'set_user_role' ] as $hook ) {
+            add_action( $hook, [ __CLASS__, 'flush_caches' ] );
+        }
+    }
+
+    /**
+     * @return void
+     */
+    public static function flush_caches() {
+        \WeDevs\PM\Common\Privacy::flush();
+        \WeDevs\PM\User\Helper\User_Response::flush();
     }
 
     /**

@@ -45,6 +45,16 @@ class Privacy {
     private static $ids    = [];
 
     /**
+     * Forget the per-request lists after a write (privacy, roles, settings).
+     *
+     * @return void
+     */
+    public static function flush() {
+        self::$hidden = [];
+        self::$ids    = [];
+    }
+
+    /**
      * Projects of the user where they may NOT see private items of $type.
      *
      * Empty for PM managers and admins, who see everything.

@@ -23,6 +23,15 @@ class User_Response {
     private static $cache = [];
 
     /**
+     * Forget prepared users after a write (roles, profile).
+     *
+     * @return void
+     */
+    public static function flush() {
+        self::$cache = [];
+    }
+
+    /**
      * A user wrapped as { data: {...} }, or { data: [] } when there is none.
      *
      * @param int|\WP_User|null $user       User or id.

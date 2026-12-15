@@ -513,44 +513,34 @@ function wedevs_pm_user_can( $cap, $project_id, $user_id = false ) {
     $project_id = (int) $project_id;
     $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $cache_key  = 'pm_user_can-' . md5( serialize( [
-        'cap'        => $cap,
-        'project_id' => $project_id,
-        'user_id'    => $user_id
-    ] ) );
+    // Not cached: roles and capabilities change through settings, and a
+    // persistent object cache kept serving the old answer.
+    if ( wedevs_pm_has_manage_capability( $user_id ) ) {
+        return true;
+    }
 
-    $items  = wp_cache_get( $cache_key, 'pm' );
+    if ( ! wedevs_pm_is_user_in_project( $project_id, $user_id ) ) {
+        return false;
+    }
 
-    if ( false === $items ) {
-        if ( wedevs_pm_has_manage_capability( $user_id ) ) {
-            return true;
-        }
+    if ( wedevs_pm_is_manager( $project_id, $user_id ) ) {
+        return true;
+    }
 
-        if ( ! wedevs_pm_is_user_in_project( $project_id, $user_id ) ) {
-            return false;
-        }
+    $role = wedevs_pm_get_role( $project_id, $user_id );
+    
+    if ( !$role ) {
+        return false;
+    }
 
-        if ( wedevs_pm_is_manager( $project_id, $user_id ) ) {
-            return true;
-        }
+    if ( $cap === 'view_project' ) {
+        return true;
+    }
 
-        $role = wedevs_pm_get_role( $project_id, $user_id );
-        
-        if ( !$role ) {
-            return false;
-        }
+    $role_caps = wedevs_pm_get_role_caps( $project_id, $role );
 
-        if ( $cap === 'view_project' ) {
-            return true;
-        }
-
-        $role_caps = wedevs_pm_get_role_caps( $project_id, $role );
-
-        if ( isset( $role_caps[$cap] ) ) {
-            return $role_caps[$cap];
-        }
-
-        wp_cache_set( $cache_key, $items, 'pm' );
+    if ( isset( $role_caps[$cap] ) ) {
+        return $role_caps[$cap];
     }
 
     return false;
