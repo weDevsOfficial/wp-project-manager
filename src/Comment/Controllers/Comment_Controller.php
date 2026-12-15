@@ -340,6 +340,13 @@ class Comment_Controller extends RestController {
             return new \WP_Error( 'pm_comment', __( 'Comment not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
+        // What a comment is on never changes: a value other than the stored one is dropped (an equal one is echoed back).
+        foreach ( [ 'commentable_id', 'commentable_type', 'project_id' ] as $key ) {
+            if ( array_key_exists( $key, $data ) && ! ( is_scalar( $data[ $key ] ) && (string) $data[ $key ] === (string) $comment->get_prop( $key ) ) ) {
+                unset( $data[ $key ] );
+            }
+        }
+
         $size_error = $files ? \WeDevs\PM\Core\File_System\File_System::size_limit_error( $files ) : '';
 
         if ( $size_error ) {
