@@ -187,6 +187,9 @@ function RoutedToaster({ position = 'bottom-center' }) {
     <Toaster
       position={position}
       richColors
+      // Expanded: Sonner's collapsed stack fades the back toasts' text with
+      // transitions, which the app turns off, so stacked toasts showed blank.
+      expand
       toastOptions={{ style: { zIndex: 99999 } }}
       style={{ zIndex: 99999 }}
     />,
