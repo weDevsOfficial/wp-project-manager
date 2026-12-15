@@ -388,6 +388,11 @@ class Kanboard_Controller extends RestController {
             return new \WP_Error( 'rest_forbidden', __( 'One or more tasks do not belong to this project.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
+        // Moving a card changes the task and runs the column's automation: its editor or a project manager only.
+        if ( ! current_user_can( 'pm_edit_task', $task_id, $project_id ) ) {
+            return new \WP_Error( 'rest_forbidden', __( 'You have no permission.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+        }
+
         if ( $is_move == 'yes' ) {
             if ( ! $this->board_in_project( $sender_board_id, $project_id ) ) {
                 return new \WP_Error( 'not_found', __( 'Board not found', 'wedevs-project-manager' ), [ 'status' => 404 ] );
@@ -402,7 +407,9 @@ class Kanboard_Controller extends RestController {
             ] ] ) : [];
 
             foreach ( $from_sender_board as $key => $board ) {
-                $store->update_where( [ 'id' => $board->id ], [ 'board_id' => $board_id ] );
+                if ( current_user_can( 'pm_edit_task', $board->boardable_id, $project_id ) ) {
+                    $store->update_where( [ 'id' => $board->id ], [ 'board_id' => $board_id ] );
+                }
             }
 
             $this->check_automation( $request->get_params() );
@@ -906,10 +913,11 @@ class Kanboard_Controller extends RestController {
 
         $project_id = empty( $task->project_id ) ? 0 : intval( $task->project_id );
         $task_id    = $task->id;
-        $status     = $task->status;
+        // The task reads its status as a name ('complete'); (int) of a name was always 0, so every change ran as a reopen.
+        $status     = is_numeric( $task->status ) ? (int) $task->status : array_search( $task->status, Task::$status, true );
 
         // When task mark undone or reopen
-        if ( (int) $status === Task::INCOMPLETE ) {
+        if ( $status === Task::INCOMPLETE ) {
 
             // Finding in_progress type columna and none type column and add this task
             $metas = ( new Meta_Store() )->rows_of_key( $project_id, 'kanboard', 'automation' );
@@ -950,7 +958,7 @@ class Kanboard_Controller extends RestController {
         }
 
         // When task mark undone or reopen
-        if ( (int) $status === Task::COMPLETE ) {
+        if ( $status === Task::COMPLETE ) {
 
             //When task mark done
             $metas = ( new Meta_Store() )->rows_of_key( $project_id, 'kanboard', 'automation' );

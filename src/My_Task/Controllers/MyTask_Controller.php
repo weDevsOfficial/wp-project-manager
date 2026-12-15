@@ -759,8 +759,19 @@ class MyTask_Controller extends RestController {
         $users    = User::find($user_ids);
 
         $resource = new Collection( $users, new User_Transformer );
+        $response = $this->get_response( $resource );
 
-        return $this->get_response( $resource );
+        // Co-members' addresses are for PM managers; the key stays for the mobile app.
+        if ( ! $is_manager && ! empty( $response['data'] ) ) {
+            foreach ( $response['data'] as &$user ) {
+                if ( (int) $user['id'] !== $current_user ) {
+                    $user['email'] = '';
+                }
+            }
+            unset( $user );
+        }
+
+        return $response;
     }
 
     public function user_activities ( WP_REST_Request $request ) {

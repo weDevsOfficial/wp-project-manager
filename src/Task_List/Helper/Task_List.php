@@ -21,7 +21,6 @@ use WP_REST_Request;
 class Task_List {
 	private static $_instance;
 	private $query_params;
-	private $select;
 	private $join;
 	private $where;
 	private $limit;
@@ -770,50 +769,6 @@ class Task_List {
 		foreach ( $this->lists as $key => $list ) {
 			$list->meta['total_assignees'] = empty( $metas[$list->id] ) ? 0 : $metas[$list->id];
 		}
-
-		return $this;
-	}
-
-	private function get_selectable_items( $tb, $key ) {
-		$select = '';
-		$select_items = $this->query_params[$key];
-
-		if ( empty( $select_items ) ) {
-			$select = $tb . '.*';
-		}
-
-		$select_items = str_replace( ' ', '', $select_items );
-		$select_items = explode( ',', $select_items );
-
-		foreach ( $select_items as $key => $item ) {
-			$select .= $tb . '.' . $item . ',';
-		}
-
-		return substr( $select, 0, -1 );
-	}
-
-	private function select() {
-		$select = '';
-
-		if ( empty( $this->query_params['select'] ) ) {
-			$this->select = $this->tb_list . '.*';
-
-			return $this;
-		}
-
-		$select_items = $this->query_params['select'];
-
-		if ( ! is_array( $select_items ) ) {
-			$select_items = str_replace( ' ', '', $select_items );
-			$select_items = explode( ',', $select_items );
-		}
-
-		foreach ( $select_items as $key => $item ) {
-			$item = str_replace( ' ', '', $item );
-			$select .= $this->tb_list . '.' . $item . ',';
-		}
-
-		$this->select = substr( $select, 0, -1 );
 
 		return $this;
 	}

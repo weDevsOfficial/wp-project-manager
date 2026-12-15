@@ -28,7 +28,6 @@ class Task {
 	private $tb_lists;
 	private $tb_tasks;
 	private $query_params;
-	private $select;
 	private $join;
 	private $where;
 	private $orderby;
@@ -152,7 +151,6 @@ class Task {
 		$self->query_params = $params;
 
 		$self
-            ->select()
 			->join()
 			->where()
 			->limit()
@@ -1210,58 +1208,6 @@ class Task {
 
 		return $this;
 		
-	}
-
-	/**
-	 * Choose table select item
-	 * 
-	 * @param  string $tb
-	 * @param  string $key
-	 * 
-	 * @return string
-	 */
-	private function get_selectable_items( $tb, $key ) {
-		$select = '';
-		$select_items = $this->query_params[$key];
-		
-		if ( empty( $select_items ) ) {
-			$select = $tb . '.*';
-		}
-
-		$select_items = str_replace( ' ', '', $select_items );
-		$select_items = explode( ',', $select_items );
-
-		foreach ( $select_items as $key => $item ) {
-			$select .= $tb . '.' . $item . ',';
-		}
-
-		return substr( $select, 0, -1 );
-	}
-
-	private function select() {
-		$select = '';
-		
-		if ( empty( $this->query_params['select'] ) ) {
-			$this->select = $this->tb_tasks . '.*';
-
-			return $this;
-		}
-
-		$select_items = $this->query_params['select'];
-
-		if ( ! is_array( $select_items ) ) {
-			$select_items = str_replace( ' ', '', $select_items );
-			$select_items = explode( ',', $select_items );
-		}
-
-		foreach ( $select_items as $key => $item ) {
-			$item = str_replace( ' ', '', $item );
-			$select .= $this->tb_tasks . '.' . $item . ',';
-		}
-		
-		$this->select = substr( $select, 0, -1 );
-		
-		return $this;
 	}
 
 	private function join() {
