@@ -96,6 +96,14 @@ function toQuery(obj, prefix = '') {
 
 const anonymous = () => new Session('anonymous')
 
+// Run async jobs with a fixed number in flight (CONTRACT_CONCURRENCY, default 8).
+async function pool(jobs, size = Number(process.env.CONTRACT_CONCURRENCY || 8)) {
+  let next = 0
+  await Promise.all(Array.from({ length: size }, async () => {
+    while (next < jobs.length) await jobs[next++]()
+  }))
+}
+
 // ---------------------------------------------------------------- seed
 
 async function must(p, what) {
@@ -150,6 +158,7 @@ async function seed() {
     const milestone = await must(admin.call('POST', `pm/v2/projects/${pid}/milestones`, { body: { title: `${tag} milestone`, description: tag, achieve_date: '2030-01-01' } }), 'milestone')
     const discussion = await must(admin.call('POST', `pm/v2/projects/${pid}/discussion-boards`, { body: { title: `${tag} discussion`, description: `${tag} discussion` } }), 'discussion')
     const comment = await must(admin.call('POST', `pm/v2/projects/${pid}/comments`, { body: { content: `${tag} comment`, commentable_type: 'task', commentable_id: task.id, project_id: pid } }), 'comment')
+    await must(admin.call('POST', `pm/v2/projects/${pid}/comments`, { body: { content: `${tag} ${PRIVATE} comment`, commentable_type: 'task', commentable_id: privTask.id, project_id: pid } }), 'private comment')
     return { project_id: pid, task_list_id: list.id, private_list_id: privList.id, task_id: task.id, private_task_id: privTask.id, milestone_id: milestone.id, discussion_board_id: discussion.id, comment_id: comment.id }
   }
 
@@ -262,21 +271,25 @@ async function access(s, seedData) {
     { project_id: -B }, { project_id: `${B} OR 1=1` }, { inUsers: seedData.users.admin.id }, { per_page: 100000 },
   ]
 
+  const jobs = []
   for (const role of ROLES.filter((r) => r !== 'admin')) {
     for (const { pattern } of routes.filter((r) => r.method === 'GET')) {
       for (const fx of [seedData.A, seedData.B]) {
         const route = build(pattern, fx, seedData.users[role].id)
         if (!route) continue
         for (const q of fuzz) {
-          const query = Object.fromEntries(Object.entries(q).map(([k, v]) => [k.replace('[]', ''), k.endsWith('[]') ? [v] : v]))
-          const r = await s[role].call('GET', route, { query })
-          const leak = leaks(role, r.text)
-          if (leak) fails.push(`LEAK ${role} GET ${route} ${JSON.stringify(q)} -> ${r.status} contains ${leak}`)
-          if (r.status >= 500) fails.push(`500 ${role} GET ${route} ${JSON.stringify(q)}`)
+          jobs.push(async () => {
+            const query = Object.fromEntries(Object.entries(q).map(([k, v]) => [k.replace('[]', ''), k.endsWith('[]') ? [v] : v]))
+            const r = await s[role].call('GET', route, { query })
+            const leak = leaks(role, r.text)
+            if (leak) fails.push(`LEAK ${role} GET ${route} ${JSON.stringify(q)} -> ${r.status} contains ${leak}`)
+            if (r.status >= 500) fails.push(`500 ${role} GET ${route} ${JSON.stringify(q)}`)
+          })
         }
       }
     }
   }
+  await pool(jobs)
 
   // Anonymous and outsider must not be able to change project B.
   const anon = anonymous()
@@ -289,7 +302,7 @@ async function access(s, seedData) {
       if (r.status < 300) fails.push(`WRITE ${who} ${method} ${route} -> ${r.status}`)
     }
   }
-  return fails
+  return fails.sort()
 }
 
 // ---------------------------------------------------------------- main
