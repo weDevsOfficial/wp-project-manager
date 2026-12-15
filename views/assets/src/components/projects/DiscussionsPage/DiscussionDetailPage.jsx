@@ -421,11 +421,11 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
             )}
             <FileUploadArea files={editNewFiles} onFilesChange={setEditNewFiles} compact />
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" className="gap-1 h-11 px-5 text-sm" onClick={cancelEdit} disabled={savingDiscussion}>
+              <Button size="sm" variant="outline" className="gap-1 h-8 px-3 text-[13px]" onClick={cancelEdit} disabled={savingDiscussion}>
                 <X className="h-3.5 w-3.5" />
                 {__("Cancel", 'wedevs-project-manager')}
               </Button>
-              <Button size="sm" className="gap-1 h-11 px-5 text-sm" onClick={handleUpdate} busy={savingDiscussion} disabled={!editTitle.trim()}>
+              <Button size="sm" className="gap-1 h-8 px-3 text-[13px]" onClick={handleUpdate} busy={savingDiscussion} disabled={!editTitle.trim()}>
                 <Check className="h-3.5 w-3.5" />
                 {__("Save", 'wedevs-project-manager')}
               </Button>
@@ -598,7 +598,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-11 text-sm px-3"
+                          className="h-8 px-3 text-[13px]"
                           onClick={cancelEditComment}
                           disabled={savingEditComment}
                         >
@@ -607,7 +607,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
                         <Button
                           data-testid="pm-comment-save"
                           size="sm"
-                          className="h-11 text-sm gap-1 px-3"
+                          className="h-8 px-3 text-[13px] gap-1"
                           onClick={handleUpdateComment}
                           busy={savingEditComment}
                           disabled={!editCommentText.trim()}

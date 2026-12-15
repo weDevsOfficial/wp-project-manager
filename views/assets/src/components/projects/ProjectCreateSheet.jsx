@@ -421,7 +421,7 @@ export function ProjectCreateSheet() {
                           {__('No user found named', 'wedevs-project-manager')}{' '}
                           <span className="font-medium text-pm-text-primary">&quot;{searchQuery}&quot;</span>
                         </p>
-                        <Button className="h-11 px-5" type="button" size="sm" onClick={openCreateUserDialog}>
+                        <Button className="h-8 px-3 text-[13px]" type="button" size="sm" onClick={openCreateUserDialog}>
                           <UserPlus className="h-4 w-4 mr-1" />{__('Create User', 'wedevs-project-manager')}
                         </Button>
                       </div>

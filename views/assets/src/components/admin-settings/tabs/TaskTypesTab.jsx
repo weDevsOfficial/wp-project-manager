@@ -129,15 +129,15 @@ const TaskTypesTab = () => {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="flex-1">
                   <Label className="text-sm mb-1 block">{__('Name', 'wedevs-project-manager')}</Label>
-                  <Input data-testid="pm-task-type-form-title" value={newForm.title} onChange={(e) => setNewForm((f) => ({ ...f, title: e.target.value }))} placeholder={__('e.g. Bug, Feature, Story...', 'wedevs-project-manager')} />
+                  <Input data-testid="pm-task-type-form-title" className="h-8 text-sm" value={newForm.title} onChange={(e) => setNewForm((f) => ({ ...f, title: e.target.value }))} placeholder={__('e.g. Bug, Feature, Story...', 'wedevs-project-manager')} />
                 </div>
                 <div className="flex-1">
                   <Label className="text-sm mb-1 block">{__('Description', 'wedevs-project-manager')}<span className="text-pm-text-muted font-normal"> ({__('optional', 'wedevs-project-manager')})</span></Label>
-                  <Input value={newForm.description} onChange={(e) => setNewForm((f) => ({ ...f, description: e.target.value }))} placeholder={__('Short description...', 'wedevs-project-manager')} />
+                  <Input className="h-8 text-sm" value={newForm.description} onChange={(e) => setNewForm((f) => ({ ...f, description: e.target.value }))} placeholder={__('Short description...', 'wedevs-project-manager')} />
                 </div>
                 <div className="flex gap-2 pb-0.5">
-                  <Button className="h-11 px-5 text-sm" size="sm" variant="outline" disabled={newFormBusy} onClick={() => setShowNewForm(false)}>{__('Cancel', 'wedevs-project-manager')}</Button>
-                  <Button data-testid="pm-task-type-form-submit" className="h-11 px-5 text-sm" size="sm" busy={newFormBusy} onClick={submitNew}>{__('Create', 'wedevs-project-manager')}</Button>
+                  <Button className="h-8 px-3 text-[13px]" size="sm" variant="outline" disabled={newFormBusy} onClick={() => setShowNewForm(false)}>{__('Cancel', 'wedevs-project-manager')}</Button>
+                  <Button data-testid="pm-task-type-form-submit" className="h-8 px-3 text-[13px]" size="sm" busy={newFormBusy} onClick={submitNew}>{__('Create', 'wedevs-project-manager')}</Button>
                 </div>
               </div>
             </div>
@@ -165,8 +165,8 @@ const TaskTypesTab = () => {
                 <tr key={type.id} data-testid="pm-task-type-row"className={`group border-b border-pm-border/40 last:border-b-0 ${editingId === type.id ?'bg-pm-surface-muted':'hover:bg-muted/40'}`}>
                   {editingId === type.id ? (
                     <>
-                      <td className="px-5 py-3"><Input data-testid="pm-task-type-edit-title" value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))} className="h-11 text-sm" /></td>
-                      <td className="px-5 py-3"><Input value={editForm.description} onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))} className="h-11 text-sm" placeholder={__('optional', 'wedevs-project-manager')} /></td>
+                      <td className="px-5 py-3"><Input data-testid="pm-task-type-edit-title" value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))} className="h-8 text-sm" /></td>
+                      <td className="px-5 py-3"><Input value={editForm.description} onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))} className="h-8 text-sm" placeholder={__('optional', 'wedevs-project-manager')} /></td>
                       <td className="px-5 py-3 text-right">
                         <div className="flex justify-end gap-1">
                           <Button data-testid="pm-task-type-save" variant="ghost" size="icon" className="h-7 w-7 text-pm-status-done hover:bg-green-50" busy={editBusy} aria-label={__('Save', 'wedevs-project-manager')} title={__('Save', 'wedevs-project-manager')} onClick={() => submitEdit(type.id)}><Check className="w-4 h-4" /></Button>

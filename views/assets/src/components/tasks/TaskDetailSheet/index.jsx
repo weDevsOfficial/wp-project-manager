@@ -1083,7 +1083,7 @@ export default function TaskDetailSheet() {
                   <Button
                     data-testid="pm-task-sheet-description-edit"
                     size="sm"
-                    className="h-11 px-4 text-sm gap-1.5"
+                    className="h-8 px-3 text-[13px] gap-1.5"
                     onClick={() => { setDescription(currentTask.description?.html || currentTask.description?.content || ''); setEditingDesc(true) }}
                   >
                     {currentTask.description?.content ? (<>
@@ -1099,8 +1099,8 @@ export default function TaskDetailSheet() {
                 <div className="space-y-3">
                   <RichTextEditor data-testid="pm-task-sheet-description-editor" content={description} placeholder={__('Write a description...', 'wedevs-project-manager')} onChange={html => setDescription(html)} autofocus minHeight="100px" users={project?.assignees?.data ?? []} />
                   <div className="flex items-center gap-2">
-                    <Button data-testid="pm-task-sheet-description-save" size="sm" className="h-11 text-sm" onClick={handleDescSave} busy={savingDesc}>{__('Save', 'wedevs-project-manager')}</Button>
-                    <Button variant="ghost" size="sm" className="h-11 text-sm" onClick={handleDescCancel}>{__('Cancel', 'wedevs-project-manager')}</Button>
+                    <Button data-testid="pm-task-sheet-description-save" size="sm" className="h-8 px-3 text-[13px]" onClick={handleDescSave} busy={savingDesc}>{__('Save', 'wedevs-project-manager')}</Button>
+                    <Button variant="ghost" size="sm" className="h-8 px-3 text-[13px]" onClick={handleDescCancel}>{__('Cancel', 'wedevs-project-manager')}</Button>
                   </div>
                 </div>
               ) : (
@@ -1222,10 +1222,10 @@ export default function TaskDetailSheet() {
                               )}
                               <FileUploadArea files={editCommentNewFiles} onFilesChange={setEditCommentNewFiles} compact />
                               <div className="flex items-center gap-2">
-                                <Button data-testid="pm-comment-save" size="sm" className="h-11 text-[15px]" onClick={handleUpdateComment} disabled={!editCommentText.trim()} busy={savingEditComment}>
+                                <Button data-testid="pm-comment-save" size="sm" className="h-8 px-3 text-[13px]" onClick={handleUpdateComment} disabled={!editCommentText.trim()} busy={savingEditComment}>
                                   {__('Save', 'wedevs-project-manager')}
                                 </Button>
-                                <Button size="sm" variant="ghost" className="h-11 text-[15px]" onClick={cancelEditComment} disabled={savingEditComment}>{__('Cancel', 'wedevs-project-manager')}</Button>
+                                <Button size="sm" variant="ghost" className="h-8 px-3 text-[13px]" onClick={cancelEditComment} disabled={savingEditComment}>{__('Cancel', 'wedevs-project-manager')}</Button>
                                 <CommentLinkActions projectId={projectId} onInsert={(html) => setEditCommentText(prev => (prev || '') + html)} />
                               </div>
                             </div>

@@ -595,7 +595,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                   value={newTitle}
                   onChange={e => setNewTitle(e.target.value)}
                   placeholder={__('Task name...', 'wedevs-project-manager')}
-                  className="h-11 text-sm flex-1"
+                  className="h-8 text-sm flex-1"
                   onKeyDown={e => { if (e.key === 'Escape') resetForm() }}
                 />
                 <Button
@@ -603,7 +603,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                   type="button"
                   variant="ghost"
                   size="sm"
-                  className="h-11 text-sm px-1.5 text-pm-text-muted"
+                  className="h-8 px-1.5 text-[13px] text-pm-text-muted"
                   onClick={() => setExpandedForm(v => !v)}
                   title={__('More options', 'wedevs-project-manager')}
                 >
@@ -629,7 +629,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                     <DatePicker
                       value={newDueDate}
                       onChange={v => setNewDueDate(v)}
-                      className="h-11 text-sm w-40"
+                      className="h-8 text-sm w-40"
                     />
                   </div>
 
@@ -642,7 +642,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                       <select
                         value={selectedMilestone}
                         onChange={e => setSelectedMilestone(e.target.value)}
-                        className="h-11 text-sm text-foreground rounded-md border border-input bg-background px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-48"
+                        className="h-8 text-sm text-foreground rounded-md border border-input bg-background px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring w-48"
                       >
                         <option value="">{__('None', 'wedevs-project-manager')}</option>
                         {milestones.map(m => (
@@ -663,7 +663,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                           onFocus={() => setAssigneeOpen(true)}
                           onKeyDown={e => { if (e.key === 'Escape') setAssigneeOpen(false) }}
                           placeholder={__('Search users...', 'wedevs-project-manager')}
-                          className="h-11 text-sm"
+                          className="h-8 text-sm"
                         />
                         {/* In the page flow, not absolute: the list sits in a horizontal
                             scroller (overflow-x-auto), which clips anything that overflows it. */}
@@ -742,7 +742,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                   type="button"
                   variant="outline"
                   size="sm"
-                  className="h-11 text-sm"
+                  className="h-8 px-3 text-[13px]"
                   onClick={resetForm}
                 >
                   {__('Cancel', 'wedevs-project-manager')}
@@ -751,7 +751,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                   data-testid="pm-task-quick-add-submit"
                   type="submit"
                   size="sm"
-                  className="h-11 text-sm"
+                  className="h-8 px-3 text-[13px]"
                   disabled={!newTitle.trim()}
                   busy={creating}
                 >

@@ -475,8 +475,8 @@ export default function SingleTaskListPage() {
                         )}
                         <FileUploadArea files={editCommentNewFiles} onFilesChange={setEditCommentNewFiles} compact />
                         <div className="flex items-center gap-2">
-                          <Button size="sm" variant="outline" className="h-11 text-sm" onClick={cancelEditComment} disabled={savingEditComment}>{__('Cancel', 'wedevs-project-manager')}</Button>
-                          <Button data-testid="pm-comment-save" size="sm" className="h-11 text-sm" onClick={handleUpdateComment} disabled={!editCommentText.trim()} busy={savingEditComment}>
+                          <Button size="sm" variant="outline" className="h-8 px-3 text-[13px]" onClick={cancelEditComment} disabled={savingEditComment}>{__('Cancel', 'wedevs-project-manager')}</Button>
+                          <Button data-testid="pm-comment-save" size="sm" className="h-8 px-3 text-[13px]" onClick={handleUpdateComment} disabled={!editCommentText.trim()} busy={savingEditComment}>
                             {__('Save', 'wedevs-project-manager')}
                           </Button>
                         </div>

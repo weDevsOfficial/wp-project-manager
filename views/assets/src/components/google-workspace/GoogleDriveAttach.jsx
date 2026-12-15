@@ -104,7 +104,7 @@ export default function GoogleDriveAttach({ projectId, attachableType, attachabl
       </Button>
     ) : (
       <Button
-        variant="outline" size="sm" className="h-11"
+        variant="outline" size="sm" className="h-8 px-3 text-[13px]"
         disabled={!status.picker_ready}
         title={status.picker_ready ? '' : __('Admin must add the API key and App ID first.', 'wedevs-project-manager')}
         onClick={openPicker}

@@ -622,14 +622,14 @@ export default function KanbanBoardColumn({
                     <Button
                       size="sm"
                       variant="outline"
-                      className="h-11 text-sm px-3"
+                      className="h-8 px-3 text-[13px]"
                       onClick={resetCreateForm}
                     >
                       {__("Cancel", 'wedevs-project-manager')}
                     </Button>
                     <Button
                       size="sm"
-                      className="h-11 text-sm px-3"
+                      className="h-8 px-3 text-[13px]"
                       disabled={!newTaskTitle.trim()}
                       busy={creating}
                       onClick={handleCreateTask}
