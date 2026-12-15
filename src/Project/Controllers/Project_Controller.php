@@ -117,7 +117,8 @@ class Project_Controller extends RestController {
 		] );
 
 		if ( -1 === intval( $per_page ) ) {
-			$per_page = $projects['total'];
+			// An empty list paged by 15, the ORM paginator's default.
+			$per_page = $projects['total'] ?: 15;
 		}
 
 		$items = array_map( function ( Project $project ) {

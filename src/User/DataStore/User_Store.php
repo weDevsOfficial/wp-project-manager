@@ -13,7 +13,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class User_Store {
 
     /**
-     * Ids of the users among $ids that exist, in table order.
+     * Ids of the users among $ids that exist, by id (the table order the ORM read them in).
      *
      * @param int[] $ids User ids.
      *
@@ -30,7 +30,7 @@ class User_Store {
 
         $users = esc_sql( $wpdb->users );
 
-        return array_map( 'intval', (array) $wpdb->get_col( "SELECT ID FROM {$users} WHERE ID IN (" . implode( ',', $ids ) . ')' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, absint ids.
+        return array_map( 'intval', (array) $wpdb->get_col( "SELECT ID FROM {$users} WHERE ID IN (" . implode( ',', $ids ) . ') ORDER BY ID' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, absint ids.
     }
 
     /**
@@ -46,7 +46,7 @@ class User_Store {
 
         $users = esc_sql( $wpdb->users );
         $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$users}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
-        $ids   = $total ? $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$users} LIMIT %d OFFSET %d", $per_page, ( max( 1, (int) $page ) - 1 ) * $per_page ) ) : []; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+        $ids   = $total ? $wpdb->get_col( $wpdb->prepare( "SELECT ID FROM {$users} ORDER BY ID LIMIT %d OFFSET %d", $per_page, ( max( 1, (int) $page ) - 1 ) * $per_page ) ) : []; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
 
         return [ 'ids' => array_map( 'intval', (array) $ids ), 'total' => $total ];
     }
@@ -78,6 +78,6 @@ class User_Store {
             $scope    = $wpdb->prepare( ' AND umeta.meta_key = %s', wedevs_pm_user_meta_key() );
         }
 
-        return array_map( 'intval', (array) $wpdb->get_col( "SELECT {$users}.ID FROM {$users}{$join} WHERE ( {$match} ){$scope}" . ( $limit > 0 ? $wpdb->prepare( ' LIMIT %d', $limit ) : '' ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, conditions prepared.
+        return array_map( 'intval', (array) $wpdb->get_col( "SELECT {$users}.ID FROM {$users}{$join} WHERE ( {$match} ){$scope} ORDER BY {$users}.ID" . ( $limit > 0 ? $wpdb->prepare( ' LIMIT %d', $limit ) : '' ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, conditions prepared.
     }
 }
