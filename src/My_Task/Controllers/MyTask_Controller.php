@@ -701,8 +701,14 @@ class MyTask_Controller extends RestController {
 
         $page       = is_scalar( $page ) ? max( 1, (int) $page ) : 1;
         $per_page   = is_scalar( $per_page ) && (int) $per_page > 0 ? (int) $per_page : 15;
-        // Activities about private items stay out, as in the activities endpoint.
-        $activities = ( new Activity_Store() )->paginate( [ 'actor_id' => $id ], $per_page, $page, 'created_at DESC', \WeDevs\PM\Common\Privacy::where_activity_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_activities' ) ) );
+        $where      = [ 'actor_id' => $id ];
+
+        // Only projects the viewer may view, and no activities about private items, as in the activities endpoint.
+        if ( ! wedevs_pm_has_manage_capability() ) {
+            $where['project_id'] = array_keys( ( new User_Role_Store() )->role_ids( get_current_user_id() ) );
+        }
+
+        $activities = ( new Activity_Store() )->paginate( $where, $per_page, $page, 'created_at DESC', \WeDevs\PM\Common\Privacy::where_activity_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_activities' ) ) );
 
         return $this->collection_response( Activity_Controller::prepare_activities( $activities['items'] ), $activities['total'], $per_page, $page );
     }
