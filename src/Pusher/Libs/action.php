@@ -474,7 +474,7 @@ function wedevs_pm_pusher_after_new_message( $message, $params, $discussion_boar
 
     $event    = wedevs_pm_pusher_get_event( 'message_create' );
     $channels = [];
-    $creator  = $discussion_board->creator->display_name;
+    $creator  = (string) get_the_author_meta( 'display_name', (int) $discussion_board->created_by );
     $title    = $discussion_board->title;
 
     $users = wedevs_pm_pusher_normalize_user_ids( $params['notify_users'] ?? null );
@@ -522,7 +522,7 @@ function wedevs_pm_pusher_after_update_message( $mesage, $params, $discussion_bo
     $event    = wedevs_pm_pusher_get_event( 'message_update' );
     $channels = [];
 
-    $updater = $discussion_board->updater->display_name;
+    $updater = (string) get_the_author_meta( 'display_name', (int) $discussion_board->updated_by );
     $title   = $discussion_board->title;
 
     $users = wedevs_pm_pusher_normalize_user_ids( $params['notify_users'] ?? null );
