@@ -90,8 +90,22 @@ class Task {
 	 * @return void
 	 */
 	public static function get_taskscsv( WP_REST_Request $request ) {
-		$self = self::getInstance();
-		$tasks = self::get_results( $request->get_params() );
+		$self   = self::getInstance();
+		$params = $request->get_params();
+		$single = wedevs_pm_is_single_query( $params );
+
+		if ( $single && ! absint( $params['id'] ) ) {
+			return new \WP_Error( 'rest_invalid_param', __( 'Invalid task id.', 'wedevs-project-manager' ), [ 'status' => 400 ] );
+		}
+
+		$tasks = self::get_results( $params );
+
+		if ( $single && empty( $tasks['data'] ) ) {
+			return new \WP_Error( 'not_found', __( 'Task not found.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+		}
+
+		// A single id answers one task, not a list.
+		$rows = $single ? [ $tasks['data'] ] : $tasks['data'];
 
 		// Initialize WP_Filesystem
 		global $wp_filesystem;
@@ -116,7 +130,7 @@ class Task {
 		];
 
 		// Add data rows
-        foreach ( $tasks['data'] as $key => $result ) {
+        foreach ( $rows as $key => $result ) {
 	        $csv_data[] = [
 				$result['title'],
 				html_entity_decode( (string) $result['task_list']->title, ENT_QUOTES, 'UTF-8' ),
@@ -130,10 +144,10 @@ class Task {
 		// Note: php://temp is a memory stream, not a file system operation
 		$output = fopen('php://temp', 'r+'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		foreach ( $csv_data as $row ) {
-			fputcsv( $output, $row );
+			wedevs_pm_fputcsv( $output, $row );
 		}
 		rewind( $output );
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV content is already escaped by fputcsv
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV content is already escaped by wedevs_pm_fputcsv
 		echo stream_get_contents( $output );
 		fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 

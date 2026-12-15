@@ -1529,3 +1529,32 @@ function wedevs_pm_safe_unserialize( $value ) {
 
     return false === $unserialized && 'b:0;' !== $value ? $value : $unserialized;
 }
+
+/**
+ * fputcsv() for exports that contain user text (task, list and project titles).
+ * A cell starting with = + - @ or a tab/CR is run as a formula by Excel and
+ * Sheets, so it gets a leading apostrophe; numbers and '====' / '----'
+ * separator rows are left alone.
+ *
+ * @param resource $handle File handle.
+ * @param array    $cells  Row cells.
+ *
+ * @return int|false
+ */
+function wedevs_pm_fputcsv( $handle, array $cells ) {
+    $cells = array_map( function ( $cell ) {
+        if ( is_int( $cell ) || is_float( $cell ) || null === $cell ) {
+            return $cell;
+        }
+
+        $cell = (string) $cell;
+
+        if ( '' === $cell || is_numeric( $cell ) || preg_match( '/^([=\-])\1*$/', $cell ) ) {
+            return $cell;
+        }
+
+        return preg_match( "/^[=+\-@\t\r]/", $cell ) ? "'" . $cell : $cell;
+    }, $cells );
+
+    return fputcsv( $handle, $cells );
+}
