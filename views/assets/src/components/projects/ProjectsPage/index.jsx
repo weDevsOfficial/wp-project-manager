@@ -371,7 +371,7 @@ export default function ProjectsPage({ archived = false }) {
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium hover:bg-muted/60 hover:text-pm-accent transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium hover:bg-muted/60 hover:text-pm-accent"
                   onClick={(e) => { e.stopPropagation(); navigate(item.route) }}
                 >
                   <item.icon className="h-4 w-4 shrink-0" />
@@ -507,14 +507,14 @@ export default function ProjectsPage({ archived = false }) {
           <div
             key={project.id}
             data-testid="pm-project-card"
-            className="group relative flex flex-col rounded-xl border bg-card overflow-hidden hover:border-pm-border/80 transition-all duration-200"
+            className="group relative flex flex-col rounded-xl border bg-card overflow-hidden hover:border-pm-border/80"
           >
             <div className="flex flex-1 flex-col gap-3 p-5">
               {/* Header: title + actions */}
               <div className="flex items-start justify-between gap-2">
                 <h3
                   data-testid="pm-project-title"
-                  className="flex-1 min-w-0 text-[15px] font-semibold text-pm-text-primary line-clamp-2 leading-snug cursor-pointer hover:text-pm-accent transition-colors"
+                  className="flex-1 min-w-0 text-[15px] font-semibold text-pm-text-primary line-clamp-2 leading-snug cursor-pointer hover:text-pm-accent"
                   role="button"
                   tabIndex={0}
                   onClick={() => navigate(`/projects/${project.id}/task-lists`)}
@@ -533,7 +533,7 @@ export default function ProjectsPage({ archived = false }) {
                     variant="ghost"
                     size="icon"
                     className={cn(
-                      "h-7 w-7 transition-opacity",
+                      "h-7 w-7 ",
                       !project.favourite && "opacity-0 group-hover:opacity-100",
                       archived && "hidden",
                     )}
@@ -552,7 +552,7 @@ export default function ProjectsPage({ archived = false }) {
                       )}
                     />
                   </Button>
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="opacity-0 group-hover:opacity-100">
                     {renderProjectDropdown(project)}
                   </div>
                 </div>
@@ -673,7 +673,7 @@ export default function ProjectsPage({ archived = false }) {
                     <tr
                       key={project.id}
                       data-testid="pm-project-row"
-                      className="group border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors"
+                      className="group border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40"
                     >
                       <td className="px-5 py-3 max-w-[260px]">
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -683,7 +683,7 @@ export default function ProjectsPage({ archived = false }) {
                           />
                           <span
                             data-testid="pm-project-title"
-                            className="font-medium text-pm-text-primary truncate cursor-pointer hover:text-pm-accent transition-colors"
+                            className="font-medium text-pm-text-primary truncate cursor-pointer hover:text-pm-accent"
                             role="button"
                             tabIndex={0}
                             onClick={() =>
@@ -703,7 +703,7 @@ export default function ProjectsPage({ archived = false }) {
                             variant="ghost"
                             size="icon"
                             className={cn(
-                              "h-6 w-6 shrink-0 transition-opacity",
+                              "h-6 w-6 shrink-0 ",
                               !project.favourite &&
                                 "opacity-0 group-hover:opacity-100",
                               archived && "hidden",
@@ -862,7 +862,7 @@ export default function ProjectsPage({ archived = false }) {
                 type="button"
                 onClick={() => handleFilterChange(tab.key)}
                 className={cn(
-                  "relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200",
+                  "relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ",
                   isActive
                     ? "bg-background text-pm-accent shadow-sm"
                     : "text-pm-text-muted hover:text-pm-text-primary",
@@ -876,7 +876,7 @@ export default function ProjectsPage({ archived = false }) {
                 )}
                 {tab.label}
                 <span
-                  className="inline-flex items-center justify-center rounded-md px-1.5 min-w-[18px] h-[18px] text-[14px] font-medium tabular-nums transition-colors"
+                  className="inline-flex items-center justify-center rounded-md px-1.5 min-w-[18px] h-[18px] text-[14px] font-medium tabular-nums"
                   style={isActive ? { backgroundColor: tab.color + '15', color: tab.color } : { color: 'var(--pm-text-muted)' }}
                 >
                   {count}
@@ -941,7 +941,7 @@ export default function ProjectsPage({ archived = false }) {
               onClick={() => handleViewModeChange("grid")}
               aria-label={__("Grid view", 'wedevs-project-manager')}
               className={cn(
-                'inline-flex h-9 w-9 items-center justify-center rounded-md transition-all duration-200',
+                'inline-flex h-9 w-9 items-center justify-center rounded-md ',
                 viewMode === "grid" ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary',
               )}
             >
@@ -952,7 +952,7 @@ export default function ProjectsPage({ archived = false }) {
               onClick={() => handleViewModeChange("list")}
               aria-label={__("List view", 'wedevs-project-manager')}
               className={cn(
-                'inline-flex h-9 w-9 items-center justify-center rounded-md transition-all duration-200',
+                'inline-flex h-9 w-9 items-center justify-center rounded-md ',
                 viewMode === "list" ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary',
               )}
             >

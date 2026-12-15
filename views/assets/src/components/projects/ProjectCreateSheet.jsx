@@ -467,7 +467,7 @@ export function ProjectCreateSheet() {
                   </thead>
                   <tbody>
                     {selectedUsers.map((user) => (
-                      <tr key={user.id} className="group border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors">
+                      <tr key={user.id} className="group border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40">
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
                             <UserAvatar user={{ ...user, display_name: getUserName(user) }} size="md" />
@@ -495,7 +495,7 @@ export function ProjectCreateSheet() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:text-destructive hover:bg-destructive/10"
+                            className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:text-destructive hover:bg-destructive/10"
                             onClick={() => handleRemoveUser(user.id)}
                             aria-label={sprintf(/* translators: %s is the user's name. */ __('Remove %s', 'wedevs-project-manager'), getUserName(user))}
                           >

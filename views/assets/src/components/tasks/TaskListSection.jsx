@@ -350,14 +350,14 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
         <button
           type="button"
           onClick={handleToggle}
-          className="p-0.5 hover:bg-muted rounded transition-colors"
+          className="p-0.5 hover:bg-muted rounded"
           aria-expanded={expanded}
           aria-label={expanded
             ? __('Collapse section', 'wedevs-project-manager')
             : __('Expand section', 'wedevs-project-manager')}
         >
           <ChevronDown
-            className="h-5 w-5 text-pm-text-muted transition-transform duration-200"
+            className="h-5 w-5 text-pm-text-muted"
             style={{ transform: expanded ? 'rotate(0deg)' : 'rotate(-90deg)' }}
           />
         </button>
@@ -372,8 +372,8 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
               onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') setRenaming(false); }}
               className="text-sm font-medium text-pm-text-primary flex-1 bg-transparent border-b border-pm-accent outline-none px-0 py-0"
             />
-            <button type="button" data-testid="pm-tasklist-rename-save" onClick={handleRename} className="text-pm-accent hover:text-pm-accent/80 p-1 rounded hover:bg-muted transition-colors" title={__('Save', 'wedevs-project-manager')} aria-label={__('Save', 'wedevs-project-manager')}><Check className="h-4 w-4" /></button>
-            <button type="button" onClick={() => setRenaming(false)} className="text-pm-text-muted hover:text-pm-text p-1 rounded hover:bg-muted transition-colors" title={__('Cancel', 'wedevs-project-manager')} aria-label={__('Cancel', 'wedevs-project-manager')}><X className="h-4 w-4" /></button>
+            <button type="button"data-testid="pm-tasklist-rename-save"onClick={handleRename} className="text-pm-accent hover:text-pm-accent/80 p-1 rounded hover:bg-muted"title={__('Save','wedevs-project-manager')} aria-label={__('Save','wedevs-project-manager')}><Check className="h-4 w-4"/></button>
+            <button type="button"onClick={() => setRenaming(false)} className="text-pm-text-muted hover:text-pm-text p-1 rounded hover:bg-muted"title={__('Cancel','wedevs-project-manager')} aria-label={__('Cancel','wedevs-project-manager')}><X className="h-4 w-4"/></button>
           </div>
         ) : (
           <h3 data-testid="pm-tasklist-title" className="text-sm font-medium text-pm-text-primary flex-1 truncate" dangerouslySetInnerHTML={{ __html: sanitizeHtml(list.title) }} />
@@ -664,7 +664,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                                 <button
                                   key={user.id}
                                   type="button"
-                                  className={cn("w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors", isSelected ? "bg-pm-accent/5" : "hover:bg-muted/60")}
+                                  className={cn("w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left", isSelected ?"bg-pm-accent/5":"hover:bg-muted/60")}
                                   onClick={() => isSelected ? removeAssignee(user.id) : addAssignee(user)}
                                 >
                                   <UserAvatar user={user} size="md" className="shrink-0" />
@@ -755,10 +755,10 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
               <button
                 type="button"
                 onClick={() => setShowCompleted(v => !v)}
-                className="w-full flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium text-pm-text-muted hover:bg-muted/20 transition-colors bg-muted/10"
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium text-pm-text-muted hover:bg-muted/20 bg-muted/10"
               >
                 <ChevronDown
-                  className="h-4 w-4 transition-transform duration-200"
+                  className="h-4 w-4"
                   style={{ transform: showCompleted ? 'rotate(0deg)' : 'rotate(-90deg)' }}
                 />
                 <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-100 text-emerald-700 px-2.5 py-0.5 text-[12px] font-medium uppercase tracking-wide">

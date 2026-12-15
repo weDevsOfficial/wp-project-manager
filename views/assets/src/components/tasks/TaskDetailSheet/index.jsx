@@ -683,7 +683,7 @@ export default function TaskDetailSheet() {
         data-pm-dialog
         data-testid="pm-task-sheet"
         className={cn(
-          'flex flex-col gap-0 overflow-hidden p-0 border-pm-border transition-all duration-200',
+          'flex flex-col gap-0 overflow-hidden p-0 border-pm-border ',
           fullscreen ? 'w-[98vw] max-w-[98vw] h-[96vh]' : 'w-[95vw] max-w-6xl h-[88vh]',
         )}
         onPointerDownOutside={(e) => { if (isGooglePickerInteraction(e)) e.preventDefault() }}
@@ -723,14 +723,14 @@ export default function TaskDetailSheet() {
               <button
                 type="button"
                 onClick={() => setFullscreen(v => !v)}
-                className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary transition-colors"
+                className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary"
                 title={fullscreen ? __('Exit full screen', 'wedevs-project-manager') : __('Full screen', 'wedevs-project-manager')}
               >
                 {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               </button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button data-testid="pm-task-sheet-actions" aria-label={__('Task actions', 'wedevs-project-manager')} className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary transition-colors">
+                  <button data-testid="pm-task-sheet-actions"aria-label={__('Task actions','wedevs-project-manager')} className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary">
                     <MoreHorizontal className="h-4 w-4" />
                   </button>
                 </DropdownMenuTrigger>
@@ -764,7 +764,7 @@ export default function TaskDetailSheet() {
                         dispatch(closeTaskSheet())
                         navigate(`/projects/${pid}/task-lists`)
                       }}
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-pm-accent hover:text-pm-accent/80 transition-colors truncate min-w-0"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-pm-accent hover:text-pm-accent/80 truncate min-w-0"
                       title={currentTask.project?.data?.title || currentTask.project?.title}
                     >
                       <FolderKanban className="h-4 w-4 shrink-0" />
@@ -783,7 +783,7 @@ export default function TaskDetailSheet() {
                       className="text-lg font-semibold h-auto py-0.5 border-none shadow-none focus-visible:ring-1 flex-1"
                     />
                   ) : (
-                    <h2 className={cn('text-lg font-bold leading-snug break-words', canEditTask(currentTask) && 'cursor-pointer hover:text-pm-accent transition-colors', complete && 'line-through text-pm-text-muted')}
+                    <h2 className={cn('text-lg font-bold leading-snug break-words', canEditTask(currentTask) &&'cursor-pointer hover:text-pm-accent', complete &&'line-through text-pm-text-muted')}
                       title={currentTask.title}
                       {...(canEditTask(currentTask) ? {
                         role: 'button',
@@ -799,7 +799,7 @@ export default function TaskDetailSheet() {
 
               <h4 className="flex items-center gap-1.5 px-2 pt-2 text-[12px] font-medium uppercase tracking-wide text-muted-foreground/70"><Settings2 className="h-4 w-4" />{__('Attributes', 'wedevs-project-manager')}</h4>
               <div className="flex flex-col divide-y divide-pm-border/40 -mt-2">
-                <div className="group flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors cursor-pointer" onClick={handleToggleStatus}>
+                <div className="group flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 cursor-pointer"onClick={handleToggleStatus}>
                   <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
                     <Check className="h-4 w-4" /><span className="text-sm">{__('Status', 'wedevs-project-manager')}</span>
                   </div>
@@ -809,7 +809,7 @@ export default function TaskDetailSheet() {
                   </span>
                 </div>
 
-                <div data-testid="pm-task-sheet-dates" className={cn('flex min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors', editingDates ? 'items-start py-2' : 'items-center')}>
+                <div data-testid="pm-task-sheet-dates"className={cn('flex min-h-11 px-2 rounded-md hover:bg-muted/40', editingDates ?'items-start py-2':'items-center')}>
                   {/* While editing, the label lines up with the Start row instead of the middle of the block. */}
                   <div className={cn('flex items-center gap-2 text-pm-text-muted w-28 shrink-0', editingDates && 'h-7')}>
                     <CalendarRange className="h-4 w-4" /><span className="text-sm">{__('Dates', 'wedevs-project-manager')}</span>
@@ -889,7 +889,7 @@ export default function TaskDetailSheet() {
                   )}
                 </div>
 
-                <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors">
+                <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40">
                   <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
                     <Users className="h-4 w-4" /><span className="text-sm">{__('Assignees', 'wedevs-project-manager')}</span>
                   </div>
@@ -930,7 +930,7 @@ export default function TaskDetailSheet() {
                               onClick={() => setShowAssigneeSearch(true)}
                               title={__('Edit assignees', 'wedevs-project-manager')}
                               aria-label={sprintf(/* translators: %d is the number of users assigned to the task. */ _n('%d assignee, edit', '%d assignees, edit', assignees.length, 'wedevs-project-manager'), assignees.length)}
-                              className="inline-flex items-center gap-2 text-sm rounded-md hover:text-pm-accent transition-colors"
+                              className="inline-flex items-center gap-2 text-sm rounded-md hover:text-pm-accent"
                             >
                               {stack}
                             </button>
@@ -953,7 +953,7 @@ export default function TaskDetailSheet() {
                         <button
                           type="button"
                           onClick={() => { setShowAssigneeSearch(false); setAssigneeQuery('') }}
-                          className="absolute right-1 inset-y-0 flex items-center px-0.5 text-pm-text-muted hover:text-destructive transition-colors"
+                          className="absolute right-1 inset-y-0 flex items-center px-0.5 text-pm-text-muted hover:text-destructive"
                           title={__('Close', 'wedevs-project-manager')}
                         >
                           <X className="h-4 w-4" />
@@ -971,7 +971,7 @@ export default function TaskDetailSheet() {
                             const isAssigned = assignees.some(a => parseInt(a.id || a.assigned_to) === parseInt(u.id))
                             return (
                               <button key={u.id} type="button" data-testid="pm-task-sheet-member-option"
-                                className={cn("w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors", isAssigned ? "bg-pm-accent/5" : "hover:bg-muted/60")}
+                                className={cn("w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left", isAssigned ?"bg-pm-accent/5":"hover:bg-muted/60")}
                                 onClick={() => isAssigned ? handleRemoveAssignee(u.id) : handleAddAssignee(u)}
                               >
                                 <UserAvatar user={u} size="md" className="shrink-0" />
@@ -990,7 +990,7 @@ export default function TaskDetailSheet() {
                 </div>
 
                 {currentTask.creator?.data && (
-                  <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors">
+                  <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40">
                     <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
                       <User className="h-4 w-4" /><span className="text-sm">{__('Created by', 'wedevs-project-manager')}</span>
                     </div>
@@ -1000,7 +1000,7 @@ export default function TaskDetailSheet() {
                       <button
                         type="button"
                         onClick={() => { dispatch(closeTaskSheet()); navigate(`/my-tasks?user=${currentTask.creator.data.id}`); }}
-                        className="inline-flex items-center gap-1.5 text-sm text-pm-text-primary hover:text-pm-accent transition-colors"
+                        className="inline-flex items-center gap-1.5 text-sm text-pm-text-primary hover:text-pm-accent"
                       >
                         <UserAvatar user={currentTask.creator.data} size="sm" />
                         {currentTask.creator.data.display_name}
@@ -1015,7 +1015,7 @@ export default function TaskDetailSheet() {
                 )}
 
                 {currentTask.created_at && (
-                  <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors">
+                  <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40">
                     <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
                       <CalendarClock className="h-4 w-4" /><span className="text-sm">{__('Created', 'wedevs-project-manager')}</span>
                     </div>
@@ -1080,7 +1080,7 @@ export default function TaskDetailSheet() {
                 </div>
               ) : (
                 <div
-                  className={cn('rounded-lg p-3 min-h-[48px] transition-colors', currentTask.description?.html ? 'bg-muted/20' : 'bg-muted/10 border border-dashed border-border/60', canEditTask(currentTask) && !currentTask.description?.html && 'cursor-text hover:bg-muted/40')}
+                  className={cn('rounded-lg p-3 min-h-[48px]', currentTask.description?.html ?'bg-muted/20':'bg-muted/10 border border-dashed border-border/60', canEditTask(currentTask) && !currentTask.description?.html &&'cursor-text hover:bg-muted/40')}
                   {...(canEditTask(currentTask) && !currentTask.description?.html ? {
                     role: 'button',
                     tabIndex: 0,
@@ -1124,7 +1124,7 @@ export default function TaskDetailSheet() {
                     data-testid={`pm-task-sheet-tab-${t.key}`}
                     type="button"
                     onClick={() => { setDetailTab(t.key); if (t.key === 'activities' && !showActivities) handleLoadActivities() }}
-                    className={cn('relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200', detailTab === t.key ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary')}
+                    className={cn('relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium', detailTab === t.key ?'bg-background text-pm-accent shadow-sm':'text-pm-text-muted hover:text-pm-text-primary')}
                   >
                     {t.icon && <t.icon className="h-4 w-4" />}
                     {t.label}
@@ -1166,13 +1166,13 @@ export default function TaskDetailSheet() {
                             <button
                               type="button"
                               onClick={() => { if (comment.creator?.data?.id) { dispatch(closeTaskSheet()); navigate('/my-tasks'); } }}
-                              className="text-sm font-medium text-pm-text-primary hover:text-pm-accent transition-colors cursor-pointer"
+                              className="text-sm font-medium text-pm-text-primary hover:text-pm-accent cursor-pointer"
                             >
                               {comment.creator?.data?.display_name}
                             </button>
                             <span className="text-[13px] text-pm-text-muted">{formatPmDateTime(comment.created_at)}</span>
                             {!isEditing && (
-                              <span className="opacity-0 group-hover/comment:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1 ml-auto">
+                              <span className="opacity-0 group-hover/comment:opacity-100 focus-within:opacity-100 flex items-center gap-1 ml-auto">
                                 <CopyMarkdownButton html={comment.content} className="p-0.5" />
                                 {canEdit && (<>
                                 <button type="button" data-testid="pm-comment-edit" onClick={() => startEditComment(comment)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')}>
@@ -1310,7 +1310,7 @@ export default function TaskDetailSheet() {
                                   <button
                                     type="button"
                                     onClick={() => { dispatch(closeTaskSheet()); navigate('/my-tasks'); }}
-                                    className="border-0 bg-transparent p-0 align-baseline font-medium text-pm-text-primary hover:text-pm-accent transition-colors cursor-pointer mr-1"
+                                    className="border-0 bg-transparent p-0 align-baseline font-medium text-pm-text-primary hover:text-pm-accent cursor-pointer mr-1"
                                   >
                                     {actActor.display_name}
                                   </button>
@@ -1319,7 +1319,7 @@ export default function TaskDetailSheet() {
                                   <button
                                     type="button"
                                     onClick={handleActClick}
-                                    className="border-0 bg-transparent p-0 align-baseline text-left text-pm-text-muted hover:text-pm-accent transition-colors cursor-pointer"
+                                    className="border-0 bg-transparent p-0 align-baseline text-left text-pm-text-muted hover:text-pm-accent cursor-pointer"
                                   >
                                     {parseActivityMessage(act) || act.action}
                                   </button>

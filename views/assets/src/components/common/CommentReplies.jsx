@@ -168,7 +168,7 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
         <button
           type="button"
           data-testid="pm-reply-link"
-          className="font-medium text-pm-text-muted hover:text-pm-accent transition-colors"
+          className="font-medium text-pm-text-muted hover:text-pm-accent"
           onClick={() => openComposer(comment.creator?.data)}
         >
           {__('Reply', 'wedevs-project-manager')}
@@ -196,7 +196,7 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
                     <span className="text-sm font-medium text-pm-text-primary">{author?.display_name}</span>
                     <span className="text-[12px] text-pm-text-muted">{formatPmDateTime(reply.created_at)}</span>
                     {!isEditing && (
-                      <span className="opacity-0 group-hover/reply:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1 ml-auto">
+                      <span className="opacity-0 group-hover/reply:opacity-100 focus-within:opacity-100 flex items-center gap-1 ml-auto">
                         <CopyMarkdownButton html={reply.content} className="p-0.5" />
                         {canEdit && (<>
                           <button type="button" data-testid="pm-comment-reply-edit" onClick={() => startEdit(reply)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')} aria-label={__('Edit', 'wedevs-project-manager')}>
@@ -245,7 +245,7 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
                       <button
                         type="button"
                         data-testid="pm-reply-link"
-                        className="mt-1 text-[12px] font-medium text-pm-text-muted hover:text-pm-accent transition-colors"
+                        className="mt-1 text-[12px] font-medium text-pm-text-muted hover:text-pm-accent"
                         onClick={() => openComposer(author)}
                       >
                         {__('Reply', 'wedevs-project-manager')}

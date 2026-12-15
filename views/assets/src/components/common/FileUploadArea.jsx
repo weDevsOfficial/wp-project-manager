@@ -54,7 +54,7 @@ export default function FileUploadArea({ files = [], onFilesChange, compact = fa
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="inline-flex items-center gap-1 text-sm text-pm-accent hover:text-pm-accent/80 transition-colors"
+          className="inline-flex items-center gap-1 text-sm text-pm-accent hover:text-pm-accent/80"
         >
           <Paperclip className="h-3.5 w-3.5" />
           {files.length > 0 ? __('More', 'wedevs-project-manager') : __('Attach', 'wedevs-project-manager')}
@@ -68,7 +68,7 @@ export default function FileUploadArea({ files = [], onFilesChange, compact = fa
     <div className="space-y-2">
       {/* Drop zone */}
       <div
-        className="border-2 border-dashed border-border/60 rounded-lg p-4 text-center hover:border-pm-accent/40 transition-colors cursor-pointer"
+        className="border-2 border-dashed border-border/60 rounded-lg p-4 text-center hover:border-pm-accent/40 cursor-pointer"
         onClick={() => inputRef.current?.click()}
       >
         <Paperclip className="h-5 w-5 text-pm-text-muted/50 mx-auto mb-1.5" />

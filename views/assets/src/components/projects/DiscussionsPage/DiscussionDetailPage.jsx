@@ -534,7 +534,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
                       {formatPmDateTime(c.created_at)}
                     </span>
                     {editingCommentId !== c.id && (
-                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity ml-auto">
+                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 ml-auto">
                         <CopyMarkdownButton html={c.content || ""} className="p-1.5" />
                         {canEditComment(c) && (<>
                         <button
@@ -631,7 +631,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
 
         {/* Composer */}
         <div className="space-y-2 pt-1">
-          <div className="relative rounded-xl border border-pm-border bg-card overflow-hidden focus-within:border-pm-accent/60 transition-colors">
+          <div className="relative rounded-xl border border-pm-border bg-card overflow-hidden focus-within:border-pm-accent/60">
             <RichTextEditor
               data-testid="pm-comment-composer"
               content={newComment}

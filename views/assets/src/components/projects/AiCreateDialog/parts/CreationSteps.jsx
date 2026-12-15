@@ -33,7 +33,7 @@ export default function CreationSteps({ title, items = [] }) {
             <div
               key={i}
               className={cn(
-                'pm-step-pop flex items-center gap-2.5 rounded-lg px-2 py-1.5 transition-all duration-500 ease-out',
+                'flex items-center gap-2.5 rounded-lg px-2 py-1.5 ',
                 active && 'bg-pm-accent/5',
                 done && 'scale-[0.94] opacity-40 blur-[0.5px]',
               )}
@@ -59,7 +59,7 @@ export default function CreationSteps({ title, items = [] }) {
 }
 
 function Node({ status }) {
-  const base = 'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-all duration-500';
+  const base = 'flex h-5 w-5 shrink-0 items-center justify-center rounded-full border ';
   if (status === 'done') {
     return (
       <span className={cn(base, 'border-emerald-500 bg-emerald-500 text-white')}>

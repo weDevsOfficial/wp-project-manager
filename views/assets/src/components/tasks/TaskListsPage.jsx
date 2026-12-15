@@ -447,7 +447,7 @@ export default function TaskListsPage() {
               onDragOver={(e) => handleListDragOver(e, idx)}
               onDrop={(e) => handleListDrop(e, idx)}
               onDragEnd={handleListDragEnd}
-              className={dragOverIdx === idx ? "ring-2 ring-pm-accent/40 rounded-lg transition-shadow" : ""}
+              className={dragOverIdx === idx ?"ring-2 ring-pm-accent/40 rounded-lg":""}
             >
               <TaskListSection list={list} projectId={projectId} showLabels={showLabels} isInbox={inboxListId && parseInt(list.id, 10) === inboxListId} />
             </div>

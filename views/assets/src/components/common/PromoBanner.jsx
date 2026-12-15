@@ -131,7 +131,7 @@ export function PromoBanner({ placement = 'projects' }) {
         type="button"
         onClick={handleDismiss}
         aria-label={__('Dismiss', 'wedevs-project-manager')}
-        className="absolute top-2 right-2 z-20 p-1.5 rounded text-pm-text-muted hover:text-pm-text-primary bg-white/80 hover:bg-pm-hover backdrop-blur-sm transition-colors"
+        className="absolute top-2 right-2 z-20 p-1.5 rounded text-pm-text-muted hover:text-pm-text-primary bg-white/80 hover:bg-pm-hover backdrop-blur-sm"
       >
         <X className="h-3.5 w-3.5" />
       </button>
@@ -178,7 +178,7 @@ export function PromoBanner({ placement = 'projects' }) {
             href={action}
             target="_blank"
             rel="noopener noreferrer"
-            className="pm-promo-cta inline-flex items-center justify-center gap-2 self-start sm:self-auto shrink-0 px-5 py-2.5 rounded-md font-semibold text-[13px] tracking-[0.01em] whitespace-nowrap no-underline transition-all"
+            className="pm-promo-cta inline-flex items-center justify-center gap-2 self-start sm:self-auto shrink-0 px-5 py-2.5 rounded-md font-semibold text-[13px] tracking-[0.01em] whitespace-nowrap no-underline"
             style={{
               background: '#6F56A3',
               color: '#fff',

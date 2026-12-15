@@ -159,7 +159,7 @@ const TaskTypesTab = () => {
             </thead>
             <tbody>
               {taskTypes.map((type) => (
-                <tr key={type.id} data-testid="pm-task-type-row" className={`group border-b border-pm-border/40 last:border-b-0 transition-colors ${editingId === type.id ? 'bg-pm-surface-muted' : 'hover:bg-muted/40'}`}>
+                <tr key={type.id} data-testid="pm-task-type-row"className={`group border-b border-pm-border/40 last:border-b-0 ${editingId === type.id ?'bg-pm-surface-muted':'hover:bg-muted/40'}`}>
                   {editingId === type.id ? (
                     <>
                       <td className="px-5 py-3"><Input data-testid="pm-task-type-edit-title" value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))} className="h-11 text-sm" /></td>
@@ -177,8 +177,8 @@ const TaskTypesTab = () => {
                       <td className="px-5 py-3 text-pm-text-muted">{type.description}</td>
                       <td className="px-5 py-3 text-right">
                         <div className="flex justify-end gap-1">
-                          <Button data-testid="pm-task-type-edit" variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted" aria-label={__('Edit', 'wedevs-project-manager')} title={__('Edit', 'wedevs-project-manager')} onClick={() => startEdit(type)}><Pencil className="w-4 h-4" /></Button>
-                          <Button data-testid="pm-task-type-delete" variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:text-destructive hover:bg-destructive/10" disabled={deletingId === type.id} aria-label={__('Delete', 'wedevs-project-manager')} title={__('Delete', 'wedevs-project-manager')} onClick={() => handleDelete(type.id)}><Trash2 className="w-4 h-4" /></Button>
+                          <Button data-testid="pm-task-type-edit"variant="ghost"size="icon"className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__('Edit','wedevs-project-manager')} title={__('Edit','wedevs-project-manager')} onClick={() => startEdit(type)}><Pencil className="w-4 h-4"/></Button>
+                          <Button data-testid="pm-task-type-delete"variant="ghost"size="icon"className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:text-destructive hover:bg-destructive/10"disabled={deletingId === type.id} aria-label={__('Delete','wedevs-project-manager')} title={__('Delete','wedevs-project-manager')} onClick={() => handleDelete(type.id)}><Trash2 className="w-4 h-4"/></Button>
                         </div>
                       </td>
                     </>

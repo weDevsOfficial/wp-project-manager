@@ -441,7 +441,7 @@ export default function ProjectOverview() {
                 type="button"
                 aria-label={__("Add member", 'wedevs-project-manager')}
                 title={__("Add member", 'wedevs-project-manager')}
-                className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-dashed border-pm-border text-pm-text-muted hover:text-pm-accent hover:border-pm-accent transition-colors"
+                className="inline-flex items-center justify-center h-7 w-7 rounded-md border border-dashed border-pm-border text-pm-text-muted hover:text-pm-accent hover:border-pm-accent"
               >
                 <Plus className="h-4 w-4" />
               </button>
@@ -550,7 +550,7 @@ export default function ProjectOverview() {
           <button
             key={s.label}
             type="button"
-            className="flex-1 min-w-[120px] rounded-xl border bg-card px-3 py-3 flex items-center gap-3 hover:border-border/80 transition-all"
+            className="flex-1 min-w-[120px] rounded-xl border bg-card px-3 py-3 flex items-center gap-3 hover:border-border/80"
             onClick={() =>
               s.route && navigate(`/projects/${projectId}/${s.route}`)
             }
@@ -654,7 +654,7 @@ export default function ProjectOverview() {
                     const ext = f.file_extension ? String(f.file_extension).toUpperCase() : (f.type === "image" ? __("Image", 'wedevs-project-manager') : __("File", 'wedevs-project-manager'));
                     const creator = f.creator?.data;
                     return (
-                      <tr key={f.id} className="border-b border-border/40 last:border-0 hover:bg-muted/40 transition-colors">
+                      <tr key={f.id} className="border-b border-border/40 last:border-0 hover:bg-muted/40">
                         <td className="py-2.5 px-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <FileText className="h-4 w-4 text-pm-text-muted shrink-0" />
@@ -719,7 +719,7 @@ export default function ProjectOverview() {
                 {milestones.map((m, i) => {
                   const done = m.status === 1 || m.status === "1" || m.status === "complete";
                   return (
-                    <tr key={m.id} className="border-b border-border/40 last:border-0 hover:bg-muted/40 transition-colors">
+                    <tr key={m.id} className="border-b border-border/40 last:border-0 hover:bg-muted/40">
                       <td className="py-2.5 px-2 text-[13px] text-pm-text-muted tabular-nums">{i + 1}</td>
                       <td className="py-2.5 px-2 text-pm-text-primary truncate max-w-[220px]">{m.title}</td>
                       <td className="py-2.5 px-2 text-[13px] text-pm-text-muted tabular-nums whitespace-nowrap">
@@ -766,7 +766,7 @@ export default function ProjectOverview() {
             {assignees.map((user) => (
               <div
                 key={user.id}
-                className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-muted/30 transition-colors group"
+                className="flex items-center gap-3 p-2.5 rounded-lg hover:bg-muted/30 group"
               >
                 <UserAvatar user={user} size="lg" />
                 <div className="flex-1 min-w-0">
@@ -803,7 +803,7 @@ export default function ProjectOverview() {
                 {canManageMembers && (
                   <button
                     type="button"
-                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10 shrink-0"
+                    className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10 shrink-0"
                     onClick={() => handleRemoveMember(user.id)}
                     aria-label={sprintf(/* translators: %s is the member's name. */ __("Remove %s", 'wedevs-project-manager'), user.display_name)}
                     title={sprintf(/* translators: %s is the member's name. */ __("Remove %s", 'wedevs-project-manager'), user.display_name)}

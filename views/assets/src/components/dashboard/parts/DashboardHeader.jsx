@@ -83,7 +83,7 @@ export default function DashboardHeader({ user, onTaskCreated, range, onRangeCha
                 disabled={loading}
                 aria-pressed={range === r.v}
                 className={cn(
-                  'px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40',
+                  'px-2.5 py-1 rounded-md text-[12px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40',
                   range === r.v ? 'bg-card text-pm-text-primary shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary',
                 )}
               >

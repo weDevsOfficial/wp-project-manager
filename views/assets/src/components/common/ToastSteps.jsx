@@ -35,7 +35,7 @@ export default function ToastSteps({ title, icon, steps = [], onDismiss }) {
             type="button"
             onClick={onDismiss}
             aria-label={__('Close', 'wedevs-project-manager')}
-            className="shrink-0 -mr-1 -mt-0.5 p-1 rounded text-pm-text-muted/70 hover:text-pm-text-primary hover:bg-muted transition-colors"
+            className="shrink-0 -mr-1 -mt-0.5 p-1 rounded text-pm-text-muted/70 hover:text-pm-text-primary hover:bg-muted"
           >
             <X className="h-3.5 w-3.5" />
           </button>

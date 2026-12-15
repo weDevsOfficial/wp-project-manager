@@ -122,7 +122,7 @@ function TrelloImportCard() {
   return (
     <Card>
       <CardHeader
-        className="cursor-pointer hover:bg-muted/50 transition-colors"
+        className="cursor-pointer hover:bg-muted/50"
         onClick={() => setOpen((o) => !o)}
       >
         <div className="flex items-center justify-between">

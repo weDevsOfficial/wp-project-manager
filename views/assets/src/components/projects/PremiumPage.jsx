@@ -165,7 +165,7 @@ export default function PremiumPage() {
             href={UPGRADE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-2 mt-5 px-6 py-2.5 rounded-lg font-semibold text-sm no-underline transition-colors"
+            className="inline-flex items-center gap-2 mt-5 px-6 py-2.5 rounded-lg font-semibold text-sm no-underline"
             style={{ background: "#ff9000", color: "#fff" }}
             onMouseEnter={(e) => (e.currentTarget.style.background = "#d07805")}
             onMouseLeave={(e) => (e.currentTarget.style.background = "#ff9000")}
@@ -181,7 +181,7 @@ export default function PremiumPage() {
         {FEATURES.map((f) => (
           <div
             key={f.title}
-            className="rounded-lg border bg-card p-5 hover:shadow-lg transition-shadow group"
+            className="rounded-lg border bg-card p-5 hover:shadow-lg group"
           >
             <div
               className="inline-flex items-center justify-center h-11 w-11 rounded-lg mb-3"
@@ -222,10 +222,10 @@ export default function PremiumPage() {
           {MODULES.map((m) => (
             <div
               key={m.title}
-              className="rounded-lg border bg-card p-4 hover:shadow-md transition-shadow group"
+              className="rounded-lg border bg-card p-4 hover:shadow-md group"
             >
               <div className="flex items-start gap-3">
-                <div className="p-2 rounded-lg bg-muted/50 shrink-0 group-hover:scale-110 transition-transform">
+                <div className="p-2 rounded-lg bg-muted/50 shrink-0 group-hover:scale-110">
                   <m.icon className="h-5 w-5 text-pm-accent" />
                 </div>
                 <div className="min-w-0">
@@ -270,7 +270,7 @@ export default function PremiumPage() {
             {MORE_FEATURES.map((f) => (
               <div
                 key={f.text}
-                className="flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-muted/30 transition-colors"
+                className="flex items-center gap-2.5 py-1.5 px-2 rounded hover:bg-muted/30"
               >
                 <span className="flex items-center justify-center h-5 w-5 rounded-full bg-emerald-50 shrink-0">
                   <Check className="h-3.5 w-3.5 text-emerald-500" strokeWidth={3} />
@@ -302,7 +302,7 @@ export default function PremiumPage() {
               href={UPGRADE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 bg-white text-purple-600 font-semibold text-sm px-5 py-2.5 rounded-lg hover:bg-white/90 transition-colors no-underline"
+              className="inline-flex items-center gap-2 bg-white text-purple-600 font-semibold text-sm px-5 py-2.5 rounded-lg hover:bg-white/90 no-underline"
             >
               {__("Get Started Now", 'wedevs-project-manager')} <ArrowRight className="h-5 w-5" />
             </a>

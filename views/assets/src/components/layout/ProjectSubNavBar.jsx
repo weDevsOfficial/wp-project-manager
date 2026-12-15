@@ -98,7 +98,7 @@ export function ProjectSubNavBar() {
               onClick={() => navigate(item.path(activeProjectId))}
               aria-current={isActive ? 'page' : undefined}
               className={cn(
-                'group/tab flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium whitespace-nowrap transition-all duration-200 shrink-0',
+                'group/tab flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-medium whitespace-nowrap shrink-0',
                 isActive
                   ? 'bg-background text-pm-accent shadow-sm'
                   : 'text-pm-text-muted hover:text-pm-text-primary',
@@ -110,7 +110,7 @@ export function ProjectSubNavBar() {
               )} />
               {item.label}
               {item.proPreview && (
-                <span className="max-w-0 overflow-hidden whitespace-nowrap group-hover/tab:max-w-fit group-hover/tab:ml-1 transition-all">
+                <span className="max-w-0 overflow-hidden whitespace-nowrap group-hover/tab:max-w-fit group-hover/tab:ml-1">
                   <ProBadge />
                 </span>
               )}

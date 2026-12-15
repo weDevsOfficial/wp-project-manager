@@ -398,7 +398,7 @@ export default function KanbanBoard() {
         <div className="flex items-center gap-2">
           {/* Search is scoped to this project by the route it posts to. */}
           <div className={cn(
-            "flex items-center gap-1.5 h-11 rounded-md border border-input bg-background px-2.5 w-[200px] sm:w-[260px] focus-within:border-pm-accent focus-within:ring-1 focus-within:ring-pm-accent/40 transition-colors",
+            "flex items-center gap-1.5 h-11 rounded-md border border-input bg-background px-2.5 w-[200px] sm:w-[260px] focus-within:border-pm-accent focus-within:ring-1 focus-within:ring-pm-accent/40 ",
             boardBg && "bg-pm-surface/90 backdrop-blur",
           )}>
             <Search className="h-4 w-4 text-pm-text-muted shrink-0" />
@@ -418,7 +418,7 @@ export default function KanbanBoard() {
                 onClick={clearSearch}
                 title={__("Clear search and filters", 'wedevs-project-manager')}
                 aria-label={__("Clear search and filters", 'wedevs-project-manager')}
-                className="shrink-0 rounded p-0.5 text-pm-text-muted hover:text-pm-text-primary transition-colors"
+                className="shrink-0 rounded p-0.5 text-pm-text-muted hover:text-pm-text-primary"
               >
                 <X className="h-3.5 w-3.5" />
               </button>

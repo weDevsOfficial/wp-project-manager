@@ -208,7 +208,6 @@ const MentionList = forwardRef(({ items, command, clientRect, editorElement }, r
             background: i === selectedIndex ? 'hsl(var(--accent))' : 'transparent',
             color: i === selectedIndex ? 'hsl(var(--accent-foreground))' : 'hsl(var(--popover-foreground))',
             outline: 'none',
-            transition: 'background 0.1s',
           }}
           onMouseEnter={(e) => {
             if (i !== selectedIndex) {

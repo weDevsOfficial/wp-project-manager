@@ -187,7 +187,7 @@ export default function FilesPage() {
       type="button"
       onClick={() => toggleSort(sortKey)}
       className={cn(
-        "flex items-center gap-1 text-left transition-colors hover:text-pm-text-primary",
+        "flex items-center gap-1 text-left hover:text-pm-text-primary",
         sort.key === sortKey ? "text-pm-text-primary" : "text-muted-foreground/70",
         className,
       )}
@@ -224,19 +224,19 @@ export default function FilesPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <Button size="sm" variant="outline" className="h-11 text-sm group/btn" onClick={proAction}>
               <FolderPlus className="h-4 w-4 mr-1" />{__("Create a folder", 'wedevs-project-manager')}
-              <span className="opacity-0 group-hover/btn:opacity-100 transition-opacity ml-1"><ProBadge /></span>
+              <span className="opacity-0 group-hover/btn:opacity-100 ml-1"><ProBadge /></span>
             </Button>
             <Button size="sm" variant="outline" className="h-11 text-sm group/btn" onClick={proAction}>
               <Upload className="h-4 w-4 mr-1" />{__("Upload a file", 'wedevs-project-manager')}
-              <span className="opacity-0 group-hover/btn:opacity-100 transition-opacity ml-1"><ProBadge /></span>
+              <span className="opacity-0 group-hover/btn:opacity-100 ml-1"><ProBadge /></span>
             </Button>
             <Button size="sm" variant="outline" className="h-11 text-sm group/btn" onClick={proAction}>
               <FilePlus className="h-4 w-4 mr-1" />{__("Create a doc", 'wedevs-project-manager')}
-              <span className="opacity-0 group-hover/btn:opacity-100 transition-opacity ml-1"><ProBadge /></span>
+              <span className="opacity-0 group-hover/btn:opacity-100 ml-1"><ProBadge /></span>
             </Button>
             <Button size="sm" variant="outline" className="h-11 text-sm group/btn" onClick={proAction}>
               <Link2 className="h-4 w-4 mr-1" />{__("Link to Docs", 'wedevs-project-manager')}
-              <span className="opacity-0 group-hover/btn:opacity-100 transition-opacity ml-1"><ProBadge /></span>
+              <span className="opacity-0 group-hover/btn:opacity-100 ml-1"><ProBadge /></span>
             </Button>
           </div>
         )}
@@ -252,7 +252,7 @@ export default function FilesPage() {
                 key={t.key}
                 onClick={() => setTab(t.key)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-all",
+                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium ",
                   tab === t.key
                     ? "bg-background text-pm-accent shadow-sm"
                     : "text-pm-text-muted hover:text-pm-text-primary",
@@ -323,15 +323,15 @@ export default function FilesPage() {
                       type="button"
                       onClick={() => setSelectedId(r.id)}
                       className={cn(
-                        "group shrink-0 w-48 rounded-xl border bg-card p-2 text-left transition-all hover:border-pm-accent/50",
+                        "group shrink-0 w-48 rounded-xl border bg-card p-2 text-left hover:border-pm-accent/50",
                         active ? "border-pm-accent bg-pm-accent-light/30 shadow-sm" : "border-pm-border",
                       )}
                     >
-                      <div className={cn("h-24 rounded-lg flex items-center justify-center overflow-hidden mb-2 transition-colors", r.thumbUrl ? "bg-muted/40" : cn("bg-muted/40", r.iconHover.bg))}>
+                      <div className={cn("h-24 rounded-lg flex items-center justify-center overflow-hidden mb-2", r.thumbUrl ?"bg-muted/40": cn("bg-muted/40", r.iconHover.bg))}>
                         {r.thumbUrl ? (
                           <img src={r.thumbUrl} alt={r.fileName} className="w-full h-full object-cover" />
                         ) : (
-                          <Icon className={cn("h-12 w-12 text-pm-text-muted transition-colors", r.iconHover.text)} />
+                          <Icon className={cn("h-12 w-12 text-pm-text-muted", r.iconHover.text)} />
                         )}
                       </div>
                       <p className="text-sm font-medium text-pm-text-primary truncate px-1 pb-0.5">{r.fileName}</p>
@@ -368,7 +368,7 @@ export default function FilesPage() {
                           key={r.id}
                           onClick={() => setSelectedId(r.id)}
                           className={cn(
-                            "grid gap-3 items-center px-4 py-3 cursor-pointer transition-colors group",
+                            "grid gap-3 items-center px-4 py-3 cursor-pointer group",
                             active ? "bg-pm-accent-light/40" : "hover:bg-muted/40",
                             FILES_GRID,
                           )}
@@ -432,13 +432,13 @@ export default function FilesPage() {
                           {/* Action */}
                           <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                             {r.url && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted" aria-label={__("Download", 'wedevs-project-manager')} title={__("Download", 'wedevs-project-manager')} onClick={() => downloadRow(r)}>
+                              <Button variant="ghost"size="icon"className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__("Download",'wedevs-project-manager')} title={__("Download",'wedevs-project-manager')} onClick={() => downloadRow(r)}>
                                 <Download className="h-4 w-4" />
                               </Button>
                             )}
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button aria-label={__('File actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted">
+                                <Button aria-label={__('File actions','wedevs-project-manager')} variant="ghost"size="icon"className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 text-pm-text-muted hover:bg-muted">
                                   <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>

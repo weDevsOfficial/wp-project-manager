@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import { useState } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
-import { PageTransition } from '@components/common/PageTransition'
+import { PageOutlet } from '@components/common/PageOutlet'
 import { usePermissions } from '@hooks/usePermissions'
 import { cn } from '@lib/utils'
 import { UserAvatar } from '@components/common/UserAvatar'
@@ -74,7 +74,7 @@ export function FrontendLayout() {
                       type="button"
                       onClick={() => navigate(item.path)}
                       className={cn(
-                        'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium transition-colors',
+                        'flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm font-medium ',
                         active
                           ? 'bg-pm-accent/10 text-pm-accent'
                           : 'text-pm-text-muted hover:text-pm-text-primary hover:bg-muted/50'
@@ -97,7 +97,7 @@ export function FrontendLayout() {
               </div>
               <a
                 href={typeof PM_Vars !== 'undefined' ? (PM_Vars.logout_url || '/wp-login.php?action=logout') : '/wp-login.php?action=logout'}
-                className="p-1.5 rounded-md text-pm-text-muted hover:text-pm-text-primary hover:bg-muted/50 transition-colors"
+                className="p-1.5 rounded-md text-pm-text-muted hover:text-pm-text-primary hover:bg-muted/50"
                 title={__('Logout', 'wedevs-project-manager')}
               >
                 <LogOut className="h-5 w-5" />
@@ -128,7 +128,7 @@ export function FrontendLayout() {
                     type="button"
                     onClick={() => { navigate(item.path); setMobileMenuOpen(false) }}
                     className={cn(
-                      'w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium transition-colors text-left',
+                      'w-full flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium text-left',
                       active ? 'bg-pm-accent/10 text-pm-accent' : 'text-pm-text-muted hover:bg-muted/50'
                     )}
                   >
@@ -146,7 +146,7 @@ export function FrontendLayout() {
       <div className="flex min-h-[calc(100vh-56px)]">
         {!hideSidebar && <AppSidebar />}
         <main className="flex-1 min-w-0 overflow-auto m-2 rounded-xl border border-pm-border bg-pm-surface shadow-sm">
-          <PageTransition />
+          <PageOutlet />
         </main>
       </div>
     </div>

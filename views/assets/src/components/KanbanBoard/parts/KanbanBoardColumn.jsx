@@ -304,7 +304,7 @@ export default function KanbanBoardColumn({
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <button aria-label={__('Column actions', 'wedevs-project-manager')}
-                      className="p-1 rounded-lg hover:bg-muted border-none outline-none shadow-none bg-transparent transition-colors"
+                      className="p-1 rounded-lg hover:bg-muted border-none outline-none shadow-none bg-transparent"
                       style={{ color: "var(--pm-text-muted)" }}
                     >
                       <MoreVertical className="h-4 w-4" />
@@ -384,7 +384,7 @@ export default function KanbanBoardColumn({
         {canCreate && (
           <div className="mt-2 px-2 pb-2.5 pt-2.5 border-t border-pm-border/60">
             {addingTask ? (
-              <div className="rounded-lg bg-pm-surface border border-pm-border shadow-sm p-3 space-y-2.5 transition-colors focus-within:border-pm-accent/50">
+              <div className="rounded-lg bg-pm-surface border border-pm-border shadow-sm p-3 space-y-2.5 focus-within:border-pm-accent/50">
                 <textarea
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
@@ -405,7 +405,7 @@ export default function KanbanBoardColumn({
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
-                        className={`inline-flex items-center gap-1.5 h-8 text-xs font-medium px-3 rounded-md border transition-colors ${
+                        className={`inline-flex items-center gap-1.5 h-8 text-xs font-medium px-3 rounded-md border ${
                           selectedList
                             ? "border-pm-accent/20 bg-pm-accent/5 text-pm-accent hover:bg-pm-accent/10"
                             : "border-pm-border bg-pm-surface-muted text-pm-text hover:bg-pm-hover"
@@ -449,7 +449,7 @@ export default function KanbanBoardColumn({
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
-                        className={`inline-flex items-center gap-1.5 h-8 text-xs font-medium px-3 rounded-md border transition-colors ${
+                        className={`inline-flex items-center gap-1.5 h-8 text-xs font-medium px-3 rounded-md border ${
                           selectedAssigneeObjs.length > 0
                             ? "border-pm-accent/20 bg-pm-accent/5 text-pm-accent hover:bg-pm-accent/10"
                             : "border-pm-border bg-pm-surface-muted text-pm-text hover:bg-pm-hover"
@@ -493,7 +493,7 @@ export default function KanbanBoardColumn({
                             return (
                               <button
                                 key={uid}
-                                className={`w-full flex items-center gap-2 text-left px-2 py-1.5 text-sm rounded-md transition-colors ${
+                                className={`w-full flex items-center gap-2 text-left px-2 py-1.5 text-sm rounded-md ${
                                   checked ? "bg-pm-accent/5" : "hover:bg-pm-surface-muted"
                                 }`}
                                 onClick={() => toggleAssignee(uid)}
@@ -514,7 +514,7 @@ export default function KanbanBoardColumn({
                   </Popover>
 
                   <div
-                    className={`inline-flex items-center gap-1 h-8 text-xs font-medium rounded-md border transition-colors ${
+                    className={`inline-flex items-center gap-1 h-8 text-xs font-medium rounded-md border ${
                       newTaskDueDate
                         ? "border-pm-accent/20 bg-pm-accent/5 text-pm-accent"
                         : "border-pm-border bg-pm-surface-muted text-pm-text hover:bg-pm-hover"
@@ -582,7 +582,7 @@ export default function KanbanBoardColumn({
                   <Popover>
                     <PopoverTrigger asChild>
                       <button
-                        className="inline-flex items-center gap-1.5 h-8 text-xs font-medium px-3 rounded-md border border-pm-border bg-pm-surface-muted text-pm-text hover:bg-pm-hover transition-colors"
+                        className="inline-flex items-center gap-1.5 h-8 text-xs font-medium px-3 rounded-md border border-pm-border bg-pm-surface-muted text-pm-text hover:bg-pm-hover"
                         aria-label={__("Priority", 'wedevs-project-manager')}
                         title={__("Set priority", 'wedevs-project-manager')}
                       >
@@ -595,7 +595,7 @@ export default function KanbanBoardColumn({
                       {Object.entries(PRIORITY_LABELS()).map(([value, label]) => (
                         <button
                           key={value}
-                          className={`w-full flex items-center gap-2 text-left px-2 py-1.5 text-sm rounded-md transition-colors ${
+                          className={`w-full flex items-center gap-2 text-left px-2 py-1.5 text-sm rounded-md ${
                             value === newTaskPriority ? "bg-pm-accent/5" : "hover:bg-pm-surface-muted"
                           }`}
                           onClick={() => setNewTaskPriority(value)}
@@ -634,7 +634,7 @@ export default function KanbanBoardColumn({
               </div>
             ) : (
               <button
-                className="w-full flex items-center gap-2 px-2 py-2 rounded-md text-[13px] font-medium text-pm-text-muted hover:text-pm-text hover:bg-pm-surface transition-colors"
+                className="w-full flex items-center gap-2 px-2 py-2 rounded-md text-[13px] font-medium text-pm-text-muted hover:text-pm-text hover:bg-pm-surface"
                 onClick={() => setAddingTask(true)}
               >
                 <span className="flex h-5 w-5 items-center justify-center rounded-full border border-current shrink-0">

@@ -91,7 +91,7 @@ export default function GoogleDriveAttach({ projectId, attachableType, attachabl
   const action = status.connected && canEdit ? (
     variant === 'compact' ? (
       <Button
-        variant="ghost" size="sm" className={`h-11 px-1.5 gap-1 text-pm-text-muted transition-opacity ${addRevealClass}`}
+        variant="ghost"size="sm"className={`h-11 px-1.5 gap-1 text-pm-text-muted ${addRevealClass}`}
         disabled={!status.picker_ready}
         title={status.picker_ready ? __('Add from Drive', 'wedevs-project-manager') : __('Admin must add the API key and App ID first.', 'wedevs-project-manager')}
         onClick={openPicker}

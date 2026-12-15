@@ -126,7 +126,7 @@ export default function ImportTasksDialog({ open, onOpenChange, milestone, proje
                 type="button"
                 onClick={() => setTab(t.key)}
                 className={cn(
-                  "shrink-0 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-all",
+                  "shrink-0 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium ",
                   tab === t.key
                     ? "bg-background text-pm-accent shadow-sm"
                     : "text-pm-text-muted hover:text-pm-text-primary",

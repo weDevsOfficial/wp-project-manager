@@ -182,7 +182,7 @@ const SettingsPage = () => {
                       data-testid={`pm-settings-tab-${tab.key}`}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        'group/tab w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-left transition-colors',
+                        'group/tab w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-left ',
                         isActive
                           ? 'bg-pm-accent-light text-pm-accent'
                           : 'text-pm-text-muted hover:text-pm-text-primary hover:bg-muted',
@@ -214,7 +214,7 @@ const SettingsPage = () => {
                 key={tab.key}
                 type="button"
                 className={cn(
-                  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors',
+                  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap shrink-0 ',
                   isActive ? 'bg-pm-accent-light text-pm-accent' : 'text-pm-text-muted hover:text-pm-text-primary',
                 )}
                 onClick={() => setActiveTab(tab.key)}

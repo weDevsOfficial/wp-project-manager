@@ -383,10 +383,10 @@ export default function SingleTaskListPage() {
                 <button
                   type="button"
                   onClick={() => setShowCompleted(v => !v)}
-                  className="w-full flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium text-pm-text-muted hover:bg-muted/20 transition-colors bg-muted/10"
+                  className="w-full flex items-center gap-2 px-4 py-2.5 text-[13px] font-medium text-pm-text-muted hover:bg-muted/20 bg-muted/10"
                 >
                   <ChevronDown
-                    className="h-4 w-4 transition-transform duration-200"
+                    className="h-4 w-4"
                     style={{ transform: showCompleted ? 'rotate(0deg)' : 'rotate(-90deg)' }}
                   />
                   <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-100 text-emerald-700 px-2.5 py-0.5 text-[12px] font-medium uppercase tracking-wide">
@@ -442,7 +442,7 @@ export default function SingleTaskListPage() {
                       <span className="text-sm font-medium text-pm-text-primary">{comment.creator?.data?.display_name}</span>
                       <span className="text-[13px] text-pm-text-muted">{formatPmDateTime(comment.created_at)}</span>
                       {!isEditing && (
-                        <span className="opacity-0 group-hover/comment:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1 ml-auto">
+                        <span className="opacity-0 group-hover/comment:opacity-100 focus-within:opacity-100 flex items-center gap-1 ml-auto">
                           <CopyMarkdownButton html={comment.content} className="p-0.5" />
                           {isOwn && (<>
                           <button type="button" data-testid="pm-comment-edit" onClick={() => startEditComment(comment)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')} aria-label={__('Edit', 'wedevs-project-manager')}>

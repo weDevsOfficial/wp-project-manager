@@ -299,7 +299,7 @@ export default function CategoriesPage() {
             <div
               key={cat.id}
               data-testid="pm-category-row"
-              className="grid grid-cols-12 gap-4 items-center px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors group"
+              className="grid grid-cols-12 gap-4 items-center px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 group"
             >
               <div className="col-span-1">
                 <Checkbox
@@ -325,7 +325,7 @@ export default function CategoriesPage() {
                     <Button data-testid="pm-category-actions" aria-label={__('Category actions', 'wedevs-project-manager')}
                       variant="ghost"
                       size="icon"
-                      className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted"
+                      className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 text-pm-text-muted hover:bg-muted"
                     >
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>

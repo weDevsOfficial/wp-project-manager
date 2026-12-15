@@ -342,7 +342,7 @@ export function AppSidebar() {
         key={item.key}
         to={item.route}
         className={cn(
-          'w-full flex items-center min-w-0 rounded-lg transition-colors text-left mb-1 group/nav',
+          'w-full flex items-center min-w-0 rounded-lg text-left mb-1 group/nav',
           collapsed ? 'flex-col justify-center px-0 py-2 gap-0.5' : 'gap-3 px-3 py-2.5',
           isActive
             ? 'bg-pm-accent-light text-pm-accent font-medium'
@@ -352,7 +352,7 @@ export function AppSidebar() {
       >
         <Icon className={cn('shrink-0', collapsed ? 'w-[18px] h-[18px]' : 'w-5 h-5', !collapsed && item.key === 'google-workspace' && 'self-start mt-[3px]', isActive ? 'text-pm-accent' : 'text-pm-text-muted')} />
         {!collapsed && <TruncText className="text-[15px]">{item.label}</TruncText>}
-        {!collapsed && item.pro && <span className="shrink-0 opacity-0 group-hover/nav:opacity-100 transition-opacity"><ProBadge /></span>}
+        {!collapsed && item.pro && <span className="shrink-0 opacity-0 group-hover/nav:opacity-100"><ProBadge /></span>}
       </Link>
     )
   }
@@ -368,7 +368,7 @@ export function AppSidebar() {
         {/* Project row */}
         <button
           className={cn(
-            'w-full flex items-center min-w-0 rounded-lg transition-colors text-left mb-0.5',
+            'w-full flex items-center min-w-0 rounded-lg text-left mb-0.5',
             collapsed ? 'flex-col justify-center px-0 py-2 gap-0.5' : 'gap-2 pl-2.5 pr-2 py-2',
             isActive
               ? 'bg-pm-accent-light text-pm-accent font-medium'
@@ -386,7 +386,7 @@ export function AppSidebar() {
         >
           {!collapsed && (
             <ChevronDown
-              className="h-3.5 w-3.5 shrink-0 text-pm-text-muted/50 transition-transform duration-200"
+              className="h-3.5 w-3.5 shrink-0 text-pm-text-muted/50"
               style={{ transform: isExpanded ? 'rotate(0deg)' : 'rotate(-90deg)' }}
             />
           )}
@@ -418,7 +418,7 @@ export function AppSidebar() {
                   key={sub.key}
                   to={sub.path(project.id)}
                   className={cn(
-                    'relative w-full flex items-center min-w-0 gap-2.5 rounded-lg pl-6 pr-2.5 py-2 text-left transition-colors group/sub',
+                    'relative w-full flex items-center min-w-0 gap-2.5 rounded-lg pl-6 pr-2.5 py-2 text-left group/sub',
                     // Tree rail (vertical) + elbow (horizontal) connectors; last item ends in an L
                     "before:content-[''] before:absolute before:left-1 before:top-0 before:h-full before:w-px before:bg-pm-border",
                     "after:content-[''] after:absolute after:left-1 after:top-1/2 after:h-px after:w-3 after:bg-pm-border",
@@ -430,7 +430,7 @@ export function AppSidebar() {
                 >
                   <SubIcon className={cn('h-4 w-4 shrink-0', subActive ? 'text-pm-accent' : 'text-pm-text-muted/70')} />
                   <TruncText className="text-[14px]">{sub.label}</TruncText>
-                  {sub.proPreview && <span className="shrink-0 opacity-0 group-hover/sub:opacity-100 transition-opacity"><ProBadge /></span>}
+                  {sub.proPreview && <span className="shrink-0 opacity-0 group-hover/sub:opacity-100"><ProBadge /></span>}
                 </Link>
               )
             })}
@@ -447,7 +447,7 @@ export function AppSidebar() {
   return (
     <aside
       className={cn(
-        'shrink-0 bg-transparent flex flex-col transition-all duration-200',
+        'shrink-0 bg-transparent flex flex-col ',
         sidebarMode === 'wordpress' && 'overflow-hidden',
       )}
       style={{ width: sidebarWidth, minWidth: sidebarWidth, maxWidth: sidebarWidth }}
@@ -462,7 +462,7 @@ export function AppSidebar() {
         <div className={cn('flex items-center', collapsed ? 'justify-center' : 'justify-between')}>
           {!collapsed && (
             <button
-              className="flex items-center gap-1.5 text-sm text-pm-text-muted hover:text-pm-accent transition-colors"
+              className="flex items-center gap-1.5 text-sm text-pm-text-muted hover:text-pm-accent"
               onClick={goBack}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -471,7 +471,7 @@ export function AppSidebar() {
           )}
           <div className="flex items-center gap-0.5">
             <button
-              className="p-1 rounded hover:bg-pm-hover text-pm-text-muted hover:text-pm-text transition-colors"
+              className="p-1 rounded hover:bg-pm-hover text-pm-text-muted hover:text-pm-text"
               aria-label={collapsed ? __('Expand sidebar', 'wedevs-project-manager') : __('Collapse sidebar', 'wedevs-project-manager')}
               title={collapsed ? __('Expand sidebar', 'wedevs-project-manager') : __('Collapse sidebar', 'wedevs-project-manager')}
               onClick={toggleCollapse}
@@ -511,7 +511,7 @@ export function AppSidebar() {
                   <p className="text-[11px] font-semibold text-pm-text-muted/60 uppercase tracking-[0.08em]">
                     {__('Favourites', 'wedevs-project-manager')}
                   </p>
-                  <ChevronDown className="h-3.5 w-3.5 text-pm-text-muted/40 transition-transform duration-200" style={{ transform: showFavourites ? 'rotate(0deg)' : 'rotate(-90deg)' }} />
+                  <ChevronDown className="h-3.5 w-3.5 text-pm-text-muted/40"style={{ transform: showFavourites ?'rotate(0deg)':'rotate(-90deg)'}} />
                 </button>
               ) : (
                 <div className="border-t border-pm-border my-2 mx-1" />
@@ -531,7 +531,7 @@ export function AppSidebar() {
                   <p className="text-[11px] font-semibold text-pm-text-muted/60 uppercase tracking-[0.08em]">
                     {__('Recent', 'wedevs-project-manager')}
                   </p>
-                  <ChevronDown className="h-3.5 w-3.5 text-pm-text-muted/40 transition-transform duration-200" style={{ transform: showRecent ? 'rotate(0deg)' : 'rotate(-90deg)' }} />
+                  <ChevronDown className="h-3.5 w-3.5 text-pm-text-muted/40"style={{ transform: showRecent ?'rotate(0deg)':'rotate(-90deg)'}} />
                 </button>
               ) : (
                 <div className="border-t border-pm-border my-2 mx-1" />
@@ -565,7 +565,7 @@ export function AppSidebar() {
             {renderNavItem({ key: 'modules', label: __('Modules', 'wedevs-project-manager'), icon: Layers, route: '/modules', pro: !isPro })}
             {!isPro && collapsed && (
               <button
-                className="w-full flex justify-center py-2 text-pm-accent hover:bg-pm-accent/5 rounded-md transition-colors"
+                className="w-full flex justify-center py-2 text-pm-accent hover:bg-pm-accent/5 rounded-md"
                 aria-label={__('Upgrade to Pro', 'wedevs-project-manager')}
                 title={__('Upgrade to Pro', 'wedevs-project-manager')}
                 onClick={() => navigate('/premium')}
@@ -613,7 +613,7 @@ export function AppSidebar() {
             </p>
             <button
               onClick={() => navigate('/premium')}
-              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-pm-text-primary px-3 py-2 text-[12px] font-medium text-white transition-colors hover:bg-pm-text"
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-pm-text-primary px-3 py-2 text-[12px] font-medium text-white hover:bg-pm-text"
             >
               <Sparkles className="h-3.5 w-3.5" />
               {__('Upgrade Pro', 'wedevs-project-manager')}
@@ -627,7 +627,7 @@ export function AppSidebar() {
         <div className={cn('border-t border-pm-border py-3', collapsed ? 'px-2' : 'px-4')}>
           {collapsed ? (
             <button
-              className="w-full flex justify-center p-1 rounded hover:bg-pm-hover text-pm-text-muted hover:text-pm-accent transition-colors"
+              className="w-full flex justify-center p-1 rounded hover:bg-pm-hover text-pm-text-muted hover:text-pm-accent"
               aria-label={__('Back to WP Admin', 'wedevs-project-manager')}
               title={__('Back to WP Admin', 'wedevs-project-manager')}
               onClick={goBack}

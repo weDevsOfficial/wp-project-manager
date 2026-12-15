@@ -100,13 +100,13 @@ export default function ReportsPage() {
           return (
             <div
               key={r.id}
-              className="group relative rounded-xl border bg-card overflow-hidden hover:border-border/80 transition-colors"
+              className="group relative rounded-xl border bg-card overflow-hidden hover:border-border/80"
             >
               <div className="p-5 text-center space-y-3">
                 {/* Icon */}
                 <div className="inline-flex">
                   <div
-                    className={`p-3 rounded-lg ${bg} group-hover:scale-110 transition-transform`}
+                    className={`p-3 rounded-lg ${bg} group-hover:scale-110`}
                   >
                     <r.icon className={`h-6 w-6 ${fg}`} />
                   </div>
@@ -145,7 +145,7 @@ export default function ReportsPage() {
               {/* Hover overlay for free users */}
               {!isPro && (
                 <div
-                  className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer rounded-lg"
+                  className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer rounded-lg"
                   onClick={() => setOpen(true)}
                 >
                   <div className="flex items-center gap-2 bg-pm-surface rounded-md px-4 py-2 shadow-lg">

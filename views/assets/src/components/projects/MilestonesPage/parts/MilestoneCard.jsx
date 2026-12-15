@@ -164,7 +164,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
   return (
     <>
     <ConfirmDialog />
-    <Card data-testid="pm-milestone-card" className="overflow-hidden rounded-xl hover:shadow-sm transition-shadow">
+    <Card data-testid="pm-milestone-card"className="overflow-hidden rounded-xl hover:shadow-sm">
       <CardContent className="p-4">
         <div className="flex items-start gap-3">
           <button
@@ -176,7 +176,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
           >
             <CheckCircle
               className={cn(
-                "h-4 w-4 transition-colors",
+                "h-4 w-4 ",
                 isComplete
                   ? "text-emerald-500"
                   : "text-pm-text-muted/30 hover:text-emerald-400",
@@ -342,14 +342,14 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                       : null;
                 const progressPct = taskComplete ? 100 : 0;
                 return (
-                  <div key={task.id} className={cn("group grid items-center gap-2 px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors", TASK_GRID, taskComplete && "opacity-60")}>
+                  <div key={task.id} className={cn("group grid items-center gap-2 px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40", TASK_GRID, taskComplete &&"opacity-60")}>
                     {/* Task */}
                     <div className="flex items-center gap-2 min-w-0">
                       <TaskCheckbox complete={taskComplete} taskTitle={task.title} onClick={() => handleToggleTaskStatus(task)} />
                       <button
                         type="button"
                         onClick={() => handleOpenTask(task)}
-                        className={cn("min-w-0 text-left text-sm truncate hover:text-pm-accent transition-colors", taskComplete ? "line-through text-pm-text-muted" : "text-pm-text-primary")}
+                        className={cn("min-w-0 text-left text-sm truncate hover:text-pm-accent", taskComplete ?"line-through text-pm-text-muted":"text-pm-text-primary")}
                       >
                         {task.title}
                       </button>
@@ -399,10 +399,10 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                       <span className="text-[11px] font-medium text-pm-text-muted tabular-nums w-8 text-right">{progressPct}%</span>
                     </div>
                     {/* Actions — unlink */}
-                    <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity justify-self-end">
+                    <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 justify-self-end">
                       <button
                         type="button"
-                        className="h-6 w-6 rounded flex items-center justify-center text-pm-text-muted hover:text-destructive hover:bg-destructive/10 transition-all"
+                        className="h-6 w-6 rounded flex items-center justify-center text-pm-text-muted hover:text-destructive hover:bg-destructive/10"
                         onClick={() => handleUnlinkTask(task)}
                         aria-label={__("Unlink from milestone", 'wedevs-project-manager')}
                         title={__("Unlink from milestone", 'wedevs-project-manager')}
@@ -433,7 +433,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                     onClick={setTasksExpanded}
                     className="flex items-center gap-1 mb-2 w-full text-left"
                   >
-                    <ChevronDown className={cn("h-4 w-4 text-pm-text-muted/70 transition-transform", !tasksExpanded && "-rotate-90")} />
+                    <ChevronDown className={cn("h-4 w-4 text-pm-text-muted/70", !tasksExpanded &&"-rotate-90")} />
                     <h5 className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground/70 flex items-center gap-1">
                       <ListChecks className="h-4 w-4" />
                       {__("Tasks", 'wedevs-project-manager')}
@@ -486,14 +486,14 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                       <button
                         key={disc.id}
                         type="button"
-                        className="group w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/40 transition-colors"
+                        className="group w-full flex items-center gap-3 px-4 py-3 text-left hover:bg-muted/40"
                         onClick={() => navigate(`/projects/${projectId}/discussions/${disc.id}`)}
                       >
                         <span className="flex h-9 w-9 items-center justify-center rounded-md bg-blue-50 text-blue-500 shrink-0">
                           <MessageSquare className="h-4 w-4" />
                         </span>
                         <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-pm-text-primary truncate group-hover:text-pm-accent transition-colors">
+                          <p className="text-sm font-medium text-pm-text-primary truncate group-hover:text-pm-accent">
                             {disc.title}
                           </p>
                           <div className="flex items-center gap-3 mt-0.5 text-[12px] text-pm-text-muted">

@@ -403,13 +403,13 @@ export default function DiscussionsPage() {
                   <div
                     key={d.id}
                     data-testid="pm-discussion-row"
-                    className={`rounded-xl border transition-all cursor-pointer group ${active ? 'border-pm-accent bg-pm-accent-light/40 shadow-sm' : 'border-pm-border bg-card hover:border-pm-accent/40 hover:bg-muted/30'}`}
+                    className={`rounded-xl border cursor-pointer group ${active ?'border-pm-accent bg-pm-accent-light/40 shadow-sm':'border-pm-border bg-card hover:border-pm-accent/40 hover:bg-muted/30'}`}
                     onClick={() => navigate(`/projects/${projectId}/discussions/${d.id}`)}
                   >
                     <div className="p-5">
                       <div className="flex items-start gap-2">
                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                          <h3 data-testid="pm-discussion-title" className={`min-w-0 truncate text-[15px] font-semibold transition-colors ${active ? 'text-pm-accent' : 'text-pm-text-primary group-hover:text-pm-accent'}`}>
+                          <h3 data-testid="pm-discussion-title"className={`min-w-0 truncate text-[15px] font-semibold ${active ?'text-pm-accent':'text-pm-text-primary group-hover:text-pm-accent'}`}>
                             {d.title}
                           </h3>
                           {isPrivate && <Lock className="h-3.5 w-3.5 text-pm-text-muted shrink-0" />}
@@ -418,7 +418,7 @@ export default function DiscussionsPage() {
                           <div className="shrink-0 -mr-1.5 -mt-1" onClick={(e) => e.stopPropagation()}>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button data-testid="pm-discussion-row-actions" variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted" aria-label={__('Discussion actions', 'wedevs-project-manager')}>
+                                <Button data-testid="pm-discussion-row-actions"variant="ghost"size="icon"className="h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__('Discussion actions','wedevs-project-manager')}>
                                   <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -514,8 +514,8 @@ export default function DiscussionsPage() {
           title={__("Drag to resize", 'wedevs-project-manager')}
           className="group relative w-4 shrink-0 cursor-col-resize flex items-stretch justify-center select-none max-md:hidden"
         >
-          <div className="w-px bg-pm-border group-hover:bg-pm-accent group-active:bg-pm-accent transition-colors" />
-          <div className="absolute top-1/2 -translate-y-1/2 h-8 w-1 rounded-full bg-pm-border/0 group-hover:bg-pm-accent transition-colors" />
+          <div className="w-px bg-pm-border group-hover:bg-pm-accent group-active:bg-pm-accent"/>
+          <div className="absolute top-1/2 -translate-y-1/2 h-8 w-1 rounded-full bg-pm-border/0 group-hover:bg-pm-accent"/>
         </div>
 
         {/* RIGHT — conversation panel */}

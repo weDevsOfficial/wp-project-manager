@@ -25,8 +25,8 @@ export default function TaskStatusCircle({ complete, hovered, size = 'sm', group
 
   if (groupHover) {
     return (
-      <span className={cn('flex items-center justify-center rounded-full border-[1.5px] border-dashed border-pm-text-muted transition-all group-hover/status:border-solid group-hover/status:border-pm-accent group-hover/status:text-pm-accent', box, className)}>
-        <Check className={cn(icon, 'opacity-0 transition-opacity group-hover/status:opacity-100')} strokeWidth={3} />
+      <span className={cn('flex items-center justify-center rounded-full border-[1.5px] border-dashed border-pm-text-muted group-hover/status:border-solid group-hover/status:border-pm-accent group-hover/status:text-pm-accent', box, className)}>
+        <Check className={cn(icon,'opacity-0 group-hover/status:opacity-100')} strokeWidth={3} />
       </span>
     )
   }

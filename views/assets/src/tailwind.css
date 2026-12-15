@@ -451,7 +451,6 @@ body:not(.wp-admin) #wedevs-project-manager {
     border-radius: 9999px;
     border: 2px solid transparent !important;
     background-color: hsl(var(--input));
-    transition: background-color 0.2s ease;
   }
 
   button[role="switch"][data-state="checked"] {
@@ -466,7 +465,6 @@ body:not(.wp-admin) #wedevs-project-manager {
     border-radius: 9999px;
     background-color: white !important;
     box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1) !important;
-    transition: transform 0.2s ease !important;
     transform: translateX(0) !important;
   }
 
@@ -488,7 +486,6 @@ body:not(.wp-admin) #wedevs-project-manager {
 .pm-sidebar-scroll {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  transition: scrollbar-color 0.3s ease;
 }
 
 .pm-sidebar-scroll:hover {
@@ -506,7 +503,6 @@ body:not(.wp-admin) #wedevs-project-manager {
 .pm-sidebar-scroll::-webkit-scrollbar-thumb {
   background: transparent;
   border-radius: 9999px;
-  transition: background 0.3s ease;
 }
 
 .pm-sidebar-scroll:hover::-webkit-scrollbar-thumb {
@@ -582,12 +578,10 @@ body.pm-fullscreen-settings:not(.pm-mode-wordpress) #wpcontent {
 body.pm-fullscreen-settings.pm-mode-wordpress #adminmenuwrap,
 body.pm-fullscreen-settings.pm-mode-wordpress #adminmenuback {
   display: block !important;
-  transition: all 0.2s ease;
 }
 
 body.pm-fullscreen-settings.pm-mode-wordpress #wpcontent {
   margin-left: 160px !important;
-  transition: margin-left 0.2s ease;
 }
 
 body.pm-fullscreen-settings.pm-mode-wordpress.folded #wpcontent {
@@ -617,7 +611,6 @@ body.pm-fullscreen-settings #wedevs-pm {
   bottom: 0 !important;
   z-index: 100 !important;
   background: var(--pm-surface-muted);
-  transition: left 0.2s ease;
   overflow: hidden !important;
 }
 
@@ -765,11 +758,11 @@ ol[data-sonner-toaster],
   z-index: 99999 !important;
 }
 
-/* ── Full-body countdown fill on custom toasts (see ToastCard.jsx) ──
-   The .pm-toast-fill layer drains left → right over the toast's duration.
-   Pause it on toaster hover to match Sonner pausing its dismiss timer. ── */
-[data-sonner-toaster]:hover .pm-toast-fill {
-  animation-play-state: paused !important;
+/* Toasts appear and leave without motion (Sonner's own CSS slides and fades them). */
+[data-sonner-toast],
+[data-sonner-toast] * {
+  transition: none !important;
+  animation: none !important;
 }
 
 /* Sonner's toaster is an <ol>; WP admin's list styling leaks a "1." marker
@@ -806,52 +799,7 @@ ol[data-sonner-toaster],
 .pm-toast button:focus-visible {
   box-shadow: 0 0 0 2px hsl(var(--ring));
 }
-@keyframes pm-toast-progress {
-  from { transform: scaleX(1); }
-  to   { transform: scaleX(0); }
-}
-
-/* ── Page transitions — on navigation the page fades and its top-level
-   sections cascade in, so components arrive smoothly instead of snapping. ── */
-.pm-page-transition {
-  animation: pm-fade-in 200ms ease both;
-}
-/* Stagger the page root's direct sections (root = `<div class="p-6 space-y-6">`). */
-.pm-page-transition > * > * {
-  animation: pm-page-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.pm-page-transition > * > *:nth-child(1) { animation-delay: 30ms; }
-.pm-page-transition > * > *:nth-child(2) { animation-delay: 75ms; }
-.pm-page-transition > * > *:nth-child(3) { animation-delay: 120ms; }
-.pm-page-transition > * > *:nth-child(4) { animation-delay: 165ms; }
-.pm-page-transition > * > *:nth-child(5) { animation-delay: 210ms; }
-.pm-page-transition > * > *:nth-child(n+6) { animation-delay: 240ms; }
-@keyframes pm-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@keyframes pm-page-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* Process step pops in from below when it becomes active. No fill-forwards so
-   the row's own transitions still drive the shrink/blur when it completes. */
-.pm-step-pop { animation: pm-step-pop 320ms cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes pm-step-pop {
-  from { opacity: 0; transform: translateY(10px) scale(0.96); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pm-step-pop { animation: none; }
-}
-
 /* ── Download progress popup ── */
-.pm-download-in { animation: pm-download-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes pm-download-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
 /* A sliver that sweeps the track while the download size is unknown.
    Driven by transform, not margin-left: margin animates layout on every
    frame, and this one loops forever. translateX is a percentage of the
@@ -865,37 +813,6 @@ ol[data-sonner-toaster],
   from { transform: translateX(-100%); }
   to   { transform: translateX(250%); }
 }
-@media (prefers-reduced-motion: reduce) {
-  .pm-download-in, .pm-download-indeterminate { animation: none; }
-}
-/* Overlays (task sheet, dialogs, popovers, toasts) portal out of the page and
-   must never inherit page motion — guard in case one ever renders inline. */
-.pm-page-transition [role="dialog"],
-.pm-page-transition [data-radix-popper-content-wrapper],
-.pm-page-transition [data-sonner-toaster] { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .pm-page-transition,
-  .pm-page-transition > * > * { animation: none; }
-}
-
-/* Radix overlays (dialog, sheet, dropdown, select, popover, tooltip) animate
-   through tailwindcss-animate's enter/exit keyframes, which carry no motion
-   query of their own, so the OS setting was honoured everywhere except the
-   overlays. Matching the class substring catches every variant form
-   (`data-[state=open]:animate-in` and friends). Radix unmounts synchronously
-   when the computed animation-name is none, so exits stay correct.
-   `animate-spin`/`animate-pulse` deliberately keep running: a loading
-   indicator is essential feedback, not decorative motion. */
-@media (prefers-reduced-motion: reduce) {
-  /* The repeated [class] is a specificity bump, not a typo: the config sets
-     `important: true`, so Tailwind's own rule already carries !important and
-     its compiled variant selector (.data-\[state\=open\]\:animate-in[data-state="open"])
-     scores 0,2,0. A plain [class*=...] is 0,1,0 and loses, leaving the
-     override silently dead. */
-  [class*="animate-in"][class][class],
-  [class*="animate-out"][class][class] { animation: none !important; }
-}
-
 /* ── Logged-in/admin-bar mode — bump PM portals above
      WP admin bar (z-index 99999) and optional WP sidebar ── */
 body.pm-mode-wordpress [data-state].fixed,
@@ -1052,7 +969,6 @@ body.admin-bar [data-sonner-toaster] {
   letter-spacing: normal !important;
   cursor: pointer !important;
   vertical-align: middle !important;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s !important;
 }
 /* Restore border for the outline (Cancel) button */
 [role="alertdialog"] button.border {

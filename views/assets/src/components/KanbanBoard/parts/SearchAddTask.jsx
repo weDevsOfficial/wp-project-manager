@@ -62,7 +62,7 @@ export default function SearchAddTask({
     <>
       <button
         onClick={() => setOpen(true)}
-        className="p-1 rounded-lg hover:bg-black/10 border-none outline-none shadow-none bg-transparent transition-colors"
+        className="p-1 rounded-lg hover:bg-black/10 border-none outline-none shadow-none bg-transparent"
         style={iconStyle}
         title={__("Search & add existing task", 'wedevs-project-manager')}
         aria-label={__("Search & add existing task", 'wedevs-project-manager')}
@@ -111,7 +111,7 @@ export default function SearchAddTask({
                 {results.map((t) => (
                   <li key={t.id}>
                     <button
-                      className="w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-pm-surface-muted border border-transparent hover:border-pm-border transition-colors"
+                      className="w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-pm-surface-muted border border-transparent hover:border-pm-border"
                       onClick={() => handleAdd(t.id)}
                     >
                       <div className="font-medium text-pm-text-primary truncate">

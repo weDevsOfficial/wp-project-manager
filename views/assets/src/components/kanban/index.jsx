@@ -75,12 +75,12 @@ export const KanbanBoard = ({ id, children, className }) => {
     attributes,
     listeners,
     setNodeRef: setSortableRef,
-    transition,
     transform,
     isDragging,
   } = useSortable({
     id,
     data: { type: "column" },
+    transition: null,
   });
   const { isOver, setNodeRef: setDroppableRef } = useDroppable({ id });
   const { activeColumnId } = useContext(KanbanContext);
@@ -89,7 +89,6 @@ export const KanbanBoard = ({ id, children, className }) => {
   const isColumnOver = activeColumnId && isOver && activeColumnId !== id;
 
   const style = {
-    transition,
     transform: CSS.Transform.toString(transform),
   };
 
@@ -103,7 +102,7 @@ export const KanbanBoard = ({ id, children, className }) => {
       {...attributes}
       {...listeners}
       className={cn(
-        "flex size-full min-h-40 flex-col overflow-hidden rounded-xl border border-pm-border/50 bg-pm-surface-muted/70 text-sm transition-all duration-200 cursor-grab active:cursor-grabbing",
+        "flex size-full min-h-40 flex-col overflow-hidden rounded-xl border border-pm-border/50 bg-pm-surface-muted/70 text-sm cursor-grab active:cursor-grabbing",
         // Card dragged over this column
         isOver && !activeColumnId && "ring-2 ring-pm-accent/50 border-pm-accent/30 bg-pm-accent/5",
         // Column dragged over this column — distinct highlight
@@ -129,17 +128,16 @@ export const KanbanCard = ({
     attributes,
     listeners,
     setNodeRef,
-    transition,
     transform,
     isDragging,
   } = useSortable({
     id,
     data: { type: "card" },
+    transition: null,
   });
   const { activeCardId } = useContext(KanbanContext);
 
   const style = {
-    transition,
     transform: CSS.Transform.toString(transform),
   };
 

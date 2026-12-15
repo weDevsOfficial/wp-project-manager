@@ -102,14 +102,14 @@ export default function CalendarPage() {
                 <button
                   onClick={handlePrevMonth}
                   aria-label={__("Previous month", 'wedevs-project-manager')}
-                  className="h-7 w-7 rounded hover:bg-muted transition-colors flex items-center justify-center"
+                  className="h-7 w-7 rounded hover:bg-muted flex items-center justify-center"
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </button>
                 <button
                   onClick={handleNextMonth}
                   aria-label={__("Next month", 'wedevs-project-manager')}
-                  className="h-7 w-7 rounded hover:bg-muted transition-colors flex items-center justify-center"
+                  className="h-7 w-7 rounded hover:bg-muted flex items-center justify-center"
                 >
                   <ChevronRight className="h-4 w-4" />
                 </button>
@@ -151,7 +151,7 @@ export default function CalendarPage() {
                 return (
                   <div
                     key={i}
-                    className={`relative rounded-lg p-2 min-h-[60px] transition-colors ${
+                    className={`relative rounded-lg p-2 min-h-[60px] ${
                       isToday
                         ? "bg-pm-accent/10 border border-pm-accent/30"
                         : isValid
@@ -176,7 +176,7 @@ export default function CalendarPage() {
                               <button
                                 key={task.id}
                                 onClick={() => handleTaskClick(task)}
-                                className={`h-1.5 rounded-full w-full block origin-center hover:scale-y-[1.333] hover:opacity-100 opacity-80 transition-[transform,opacity,box-shadow] duration-150 ${task.color} hover:shadow-sm cursor-pointer`}
+                                className={`h-1.5 rounded-full w-full block origin-center hover:scale-y-[1.333] hover:opacity-100 opacity-80 ${task.color} hover:shadow-sm cursor-pointer`}
                                 title={task.title}
                               />
                             ))}
@@ -194,7 +194,7 @@ export default function CalendarPage() {
         {/* Pro overlay */}
         {!isPro && (
           <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center cursor-pointer rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+            className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center cursor-pointer rounded-lg opacity-0 group-hover:opacity-100"
             onClick={() => setOpen(true)}
           >
             <div className="bg-pm-surface rounded-2xl px-8 py-6 shadow-xl text-center">

@@ -96,7 +96,7 @@ export default function TeamStatusCard({ team, range = 7, scope }) {
                 aria-label={canManage ? sprintf( /* translators: %s is a person's name. */ __( 'Open %s\'s tasks', 'wedevs-project-manager' ), m.name ) : undefined}
                 className={cn(
                   'flex items-center gap-3 rounded-lg px-2 py-1.5',
-                  canManage && 'cursor-pointer transition-colors hover:bg-pm-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40',
+                  canManage && 'cursor-pointer hover:bg-pm-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40',
                 )}
               >
                 <UserAvatar

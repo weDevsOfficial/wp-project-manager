@@ -151,7 +151,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
       className={cn(
         'group grid items-center gap-2 px-4 py-3.5 border-b border-pm-border/40 last:border-b-0',
         TASK_GRID,
-        'hover:bg-muted/40 transition-colors',
+        'hover:bg-muted/40 ',
         isComplete && 'opacity-60',
         isDragOver && 'border-t-2 border-t-pm-accent',
       )}
@@ -164,7 +164,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
       {/* Col 1 — Task name + inline meta */}
       <div className="flex items-center gap-2 min-w-0">
         {isDraggable && (
-          <GripVertical className="h-4 w-4 text-pm-text-muted/30 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab shrink-0" />
+          <GripVertical className="h-4 w-4 text-pm-text-muted/30 opacity-0 group-hover:opacity-100 cursor-grab shrink-0"/>
         )}
         <button
           type="button"
@@ -185,7 +185,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
           type="button"
           data-testid="pm-task-title"
           className={cn(
-            'min-w-0 text-left text-sm text-pm-text-primary truncate hover:text-pm-accent transition-colors',
+            'min-w-0 text-left text-sm text-pm-text-primary truncate hover:text-pm-accent ',
             isComplete && 'line-through text-pm-text-muted',
           )}
           onClick={handleOpen}
@@ -311,7 +311,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
       </div>
 
       {/* Col 9 — Actions */}
-      <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity justify-self-end">
+      <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 justify-self-end">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button data-testid="pm-task-actions" aria-label={__('Task actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-6 w-6">

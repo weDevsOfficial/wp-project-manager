@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { PageTransition } from '@components/common/PageTransition'
+import { PageOutlet } from '@components/common/PageOutlet'
 import { AppSidebar } from './AppSidebar'
 import { TopBar } from './TopBar'
 import { ProjectSubNavBar } from './ProjectSubNavBar'
@@ -20,7 +20,7 @@ export function AppLayout() {
         <TopBar />
         {!hideSubNav && <ProjectSubNavBar />}
         <main className="flex-1 overflow-y-auto">
-          <PageTransition />
+          <PageOutlet />
         </main>
       </div>
     </div>

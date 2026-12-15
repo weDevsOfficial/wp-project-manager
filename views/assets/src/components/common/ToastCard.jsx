@@ -25,7 +25,6 @@ export default function ToastCard({
   user,
   action,
   cancel,
-  duration = 4000,
   progress = null, // 0–100 for a determinate bar (downloads); null = none
   indeterminate = false, // sweeping bar while the total size is unknown
   onDismiss,
@@ -35,8 +34,6 @@ export default function ToastCard({
   const Icon = conf.Icon
   const isLoading = type === 'loading'
   const hasProgress = progress != null && Number.isFinite(progress)
-  // Time-based drain only when there's no explicit progress bar.
-  const showFill = !isLoading && Number.isFinite(duration) && !hasProgress
 
   const handle = (fn) => (e) => {
     fn?.(e)
@@ -45,17 +42,6 @@ export default function ToastCard({
 
   return (
     <div className="pm-toast relative overflow-hidden w-[356px] max-w-[calc(100vw-2rem)] rounded-lg border bg-card shadow-lg">
-      {showFill && (
-        <div
-          className="pm-toast-fill absolute inset-0 origin-left"
-          style={{
-            background: conf.color,
-            opacity: 0.16,
-            animation: `pm-toast-progress ${duration}ms linear forwards`,
-          }}
-        />
-      )}
-
       <div className="relative z-10 flex items-start gap-2.5 px-4 py-3">
         <span className="shrink-0 mt-px relative">
           {user ? (
@@ -89,7 +75,7 @@ export default function ToastCard({
                 <button
                   type="button"
                   onClick={handle(action.onClick)}
-                  className="h-7 px-2.5 rounded-md bg-pm-accent text-white text-[13px] font-medium hover:bg-pm-accent/90 transition-colors"
+                  className="h-7 px-2.5 rounded-md bg-pm-accent text-white text-[13px] font-medium hover:bg-pm-accent/90"
                 >
                   {action.label}
                 </button>
@@ -98,7 +84,7 @@ export default function ToastCard({
                 <button
                   type="button"
                   onClick={handle(cancel.onClick)}
-                  className="h-7 px-2.5 rounded-md text-[13px] font-medium text-pm-text-muted hover:bg-muted transition-colors"
+                  className="h-7 px-2.5 rounded-md text-[13px] font-medium text-pm-text-muted hover:bg-muted"
                 >
                   {cancel.label}
                 </button>
@@ -112,7 +98,7 @@ export default function ToastCard({
             type="button"
             onClick={onDismiss}
             aria-label={__('Close', 'wedevs-project-manager')}
-            className="shrink-0 -mr-1 -mt-0.5 p-1 rounded text-pm-text-muted/70 hover:text-pm-text-primary hover:bg-muted transition-colors"
+            className="shrink-0 -mr-1 -mt-0.5 p-1 rounded text-pm-text-muted/70 hover:text-pm-text-primary hover:bg-muted"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -128,7 +114,7 @@ export default function ToastCard({
             />
           ) : (
             <div
-              className="h-full transition-[width] duration-200 ease-out"
+              className="h-full"
               style={{ width: `${Math.max(0, Math.min(100, progress))}%`, background: conf.color }}
             />
           )}

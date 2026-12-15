@@ -547,7 +547,7 @@ export default function MyTasksPage() {
                 if (tab.pro && !isPro) { if (canSeeUpgrade) setProModalOpen(true); return; }
                 setActiveTab(tab.key);
               }}
-              className={`relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
+              className={`relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ${
                 isActive
                   ? "bg-background text-pm-accent shadow-sm"
                   : "text-pm-text-muted hover:text-pm-text-primary"
@@ -950,7 +950,7 @@ export default function MyTasksPage() {
                         </tr></thead>
                         <tbody>
                           {allProj.map((p, i) => (
-                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors">
+                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40">
                               <td className="px-4 py-2 font-medium max-w-[200px] truncate" title={p.project?.title || ""}>{p.project?.title || "—"}</td>
                               <td className="px-4 py-2 text-pm-text-muted">{p.assigned_tasks || 0}</td>
                               <td className="px-4 py-2 text-pm-text-muted">{p.completed_tasks || 0}</td>
@@ -974,7 +974,7 @@ export default function MyTasksPage() {
                         </tr></thead>
                         <tbody>
                           {taskTypes.map((t, i) => (
-                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors">
+                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40">
                               <td className="px-4 py-2 font-medium">{t.type || "—"}</td>
                               <td className="px-4 py-2 text-pm-text-muted">{t.assigned || 0}</td>
                               <td className="px-4 py-2 text-pm-text-muted">{t.est_hours || "0:00"}</td>
@@ -999,7 +999,7 @@ export default function MyTasksPage() {
                         </tr></thead>
                         <tbody>
                           {subtasksAll.map((st, i) => (
-                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors">
+                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40">
                               <td className="px-4 py-2 text-pm-text-muted">{st.completed_at_display || "N/A"}</td>
                               <td className="px-4 py-2 max-w-[180px] truncate" title={st.parent_task_title || ""}>{st.parent_task_title || "—"}</td>
                               <td className="px-4 py-2 font-medium max-w-[180px] truncate" title={st.title}>{st.title}</td>
@@ -1249,7 +1249,7 @@ export default function MyTasksPage() {
                 return (
                   <div
                     key={act.id || i}
-                    className="flex items-start gap-3 py-2.5 px-4 hover:bg-pm-hover/50 rounded-lg transition-colors"
+                    className="flex items-start gap-3 py-2.5 px-4 hover:bg-pm-hover/50 rounded-lg"
                   >
                     <div className={cn('h-7 w-7 rounded-md flex items-center justify-center shrink-0 -mt-1', tone)}>
                       <Icon className="h-3.5 w-3.5" />
@@ -1264,7 +1264,7 @@ export default function MyTasksPage() {
                         <button
                           type="button"
                           onClick={() => navigate('/my-tasks')}
-                          className="font-medium text-pm-text-primary hover:text-pm-accent transition-colors cursor-pointer align-baseline"
+                          className="font-medium text-pm-text-primary hover:text-pm-accent cursor-pointer align-baseline"
                         >
                           {actor.display_name || 'Unknown'}
                         </button>{' '}
@@ -1272,7 +1272,7 @@ export default function MyTasksPage() {
                           <button
                             type="button"
                             onClick={handleResourceClick}
-                            className="text-pm-text-muted hover:text-pm-accent transition-colors cursor-pointer text-left align-baseline"
+                            className="text-pm-text-muted hover:text-pm-accent cursor-pointer text-left align-baseline"
                           >
                             {parseActivityMessage(act)}
                           </button>

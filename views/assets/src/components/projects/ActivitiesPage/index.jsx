@@ -160,7 +160,7 @@ export default function ActivitiesPage() {
                         const badgeColor = ACTION_SOFT_MAP[item.type] || 'bg-muted text-pm-text-muted';
                         const badgeLabel = ACTION_LABELS[item.type] || item.type;
                         return (
-                          <div key={i} className="flex items-start gap-3 py-3 px-4 hover:bg-pm-hover/50 rounded-lg transition-colors opacity-70">
+                          <div key={i} className="flex items-start gap-3 py-3 px-4 hover:bg-pm-hover/50 rounded-lg opacity-70">
                             <Avatar className="h-8 w-8 shrink-0 mt-0.5">
                               <AvatarFallback className="text-[13px] font-medium bg-pm-accent-light text-pm-accent">
                                 {item.actor.split(' ').map(n => n[0]).join('')}
@@ -189,7 +189,7 @@ export default function ActivitiesPage() {
           </div>
 
           <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center cursor-pointer rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+            className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center cursor-pointer rounded-lg opacity-0 group-hover:opacity-100"
             onClick={() => setOpen(true)}
           >
             <div className="bg-pm-surface rounded-2xl px-8 py-6 shadow-xl text-center">

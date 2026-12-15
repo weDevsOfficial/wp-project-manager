@@ -118,7 +118,6 @@ function FeatureSlider() {
               borderRadius: '10px',
               border: 'none',
               cursor: 'pointer',
-              transition: 'all 0.3s',
               background: i === active ? 'var(--pm-accent)' : 'var(--pm-border)',
             }}
           />
@@ -142,7 +141,7 @@ function ProUpgradeModal() {
           type="button"
           onClick={() => setOpen(false)}
           aria-label={__('Close', 'wedevs-project-manager')}
-          className="absolute top-5 right-5 z-10 p-2.5 rounded-full bg-black/5 hover:bg-black/10 text-pm-text-muted hover:text-pm-text transition-all"
+          className="absolute top-5 right-5 z-10 p-2.5 rounded-full bg-black/5 hover:bg-black/10 text-pm-text-muted hover:text-pm-text"
         >
           <X className="h-5 w-5" />
         </button>
