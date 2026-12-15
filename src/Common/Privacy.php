@@ -186,12 +186,14 @@ class Privacy {
             return $hidden;
         }
 
-        $parent = 'task' === $type ? 'parent_id' : 'parent';
-        $level  = $hidden;
+        $children = 'task' === $type
+            ? 'SELECT id FROM ' . esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' ) . ' WHERE parent_id IN '
+            : 'SELECT id FROM ' . esc_sql( wedevs_pm_tb_prefix() . 'pm_files' ) . ' WHERE parent IN ';
+        $level    = $hidden;
 
         // shortcut: follows 10 levels of sub-tasks and nested folders; raise the bound if deeper trees appear.
         for ( $depth = 0; $level && $depth < 10; $depth++ ) {
-            $level  = array_values( array_diff( array_map( 'absint', $wpdb->get_col( "SELECT id FROM {$table} WHERE {$parent} IN (" . self::in( $level ) . ')' ) ), $own, $hidden ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery -- table and column from code, list of ints.
+            $level  = array_values( array_diff( array_map( 'absint', $wpdb->get_col( $children . '(' . self::in( $level ) . ')' ) ), $own, $hidden ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- tables escaped, list of ints.
             $hidden = array_merge( $hidden, $level );
         }
 
