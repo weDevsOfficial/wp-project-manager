@@ -18,7 +18,7 @@
 - **Namespace** declared on the first non-comment line.
 - **Use statements** grouped (vendor, then internal), one per line.
 - **Sanitization first**: sanitize at controller entry, not in models.
-- **SQL lives in stores** (`src/<Module>/DataStore/*_Store.php`, extending `Core\Abstracts\Base_Store`), always through `$wpdb->prepare()`. No new Eloquent queries, no SQL in controllers.
+- **SQL lives in stores** (`src/<Module>/DataStore/*_Store.php`, extending `Core\Abstracts\Base_Store`), always through `$wpdb->prepare()`. No ORM, no SQL in controllers.
 - **WordPress text domain:** literal `'wedevs-project-manager'` (string). Never a variable. Never concatenated.
 - **Hooks:** `do_action()` / `apply_filters()` named `wedevs_pm_<event>` (e.g., `wedevs_pm_after_create_task`). Never rename an existing hook.
 - **PHP 7.4 to 8.4:** no dynamic properties (declare every property), no PHP 8-only syntax.

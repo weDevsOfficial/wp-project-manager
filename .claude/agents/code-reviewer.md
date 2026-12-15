@@ -28,7 +28,7 @@ You are a strict, idiomatic code reviewer for the **WP Project Manager** plugin.
 
 ## Backend (PHP)
 
-Target architecture: `.claude/rules/php-backend.md`. The move off Fractal and Eloquent is mid-way; flag NEW use of either.
+Architecture: `.claude/rules/php-backend.md`. Eloquent and Fractal are removed; flag any ORM, query builder or transformer library brought back.
 
 ### Routes (in each controller's `register_routes()`)
 - Every route passes at least one permission class to `route()` or has a real `*_permissions_check`. Empty list = 401; `__return_true` = BLOCK.
@@ -55,7 +55,7 @@ Target architecture: `.claude/rules/php-backend.md`. The move off Fractal and El
 ### Data layer (`src/*/DataStore/*.php`, `src/*/Models/*.php`)
 - SQL only in stores (`Base_Store`), always `$wpdb->prepare()`; `orderby`/columns allow-listed; table names escaped.
 - Models extend `Base_Model` with `TABLE` and `FIELDS`. New columns added to `FIELDS`.
-- No new Eloquent model or query, no new Fractal transformer.
+- No ORM model or query, no transformer class (Eloquent and Fractal are gone; do not add them or a replacement back).
 - `wedevs_pm_safe_unserialize()`, never `unserialize()`.
 
 ### Contract and compatibility

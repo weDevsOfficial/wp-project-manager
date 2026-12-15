@@ -22,7 +22,7 @@ Fire actions in handlers AFTER the mutation succeeds and BEFORE the response is 
 
 ### Filter names
 
-Response filters keep their old names (`wedevs_pm_milestone_transform`, `wedevs_pm_*_transformer_default_includes`) so add-ons still work after a module leaves Fractal. REST wiring: `wedevs_pm_rest_controllers`, `wedevs_pm_rest_namespaces`, Pro `wedevs_pm_pro_rest_controllers`.
+Response filters keep their old names (`wedevs_pm_milestone_transform`, `wedevs_pm_*_transformer_default_includes`) so add-ons still work now that Fractal is gone. REST wiring: `wedevs_pm_rest_controllers`, `wedevs_pm_rest_namespaces`, Pro `wedevs_pm_pro_rest_controllers`.
 
 Prefer dedicated, well-named filters over a single mega-filter.
 
@@ -50,7 +50,7 @@ Prefer dedicated, well-named filters over a single mega-filter.
 
 ## Database
 
-- Tables prefixed by `wp_pm_*` (after `$wpdb->prefix`). Read and write them through the module's store (`Base_Store`), not new Eloquent code.
+- Tables prefixed by `wp_pm_*` (after `$wpdb->prefix`). Read and write them through the module's store (`Base_Store`); there is no ORM.
 - `wp_pm_meta` is a generic meta table used by multiple resources.
 - Multisite: Pro plugin handles per-blog activation (`wp_initialize_site` hook). Free plugin assumes single site; migrations should still be idempotent.
 

@@ -144,7 +144,7 @@ Pro builds on Free's backend classes, so they are a contract too:
 
 - Pro controllers extend `WeDevs\PM_Pro\REST\RestController`, which extends Free's `WeDevs\PM\REST\RestController` on the `pm-pro/v2` namespace (same `route()`, fail-closed permissions, `url_param()`, `item_response()` / `collection_response()`, `legacy_permission_error()`). Pro's `REST\Manager` adds `pm-pro/v2` to `wedevs_pm_rest_namespaces`; modules add controllers through `wedevs_pm_pro_rest_controllers`.
 - Pro meta capabilities live in Pro `core/Caps.php` on the same `map_meta_cap` pattern. Pro routes also use Free permission classes (`Manager_Anywhere`, `Access_Project`, …).
-- Pro reads and writes shared tables through Free's stores (`Meta_Store`, `Board_Store`, `Boardable_Store`, `Assignee_Store`, `Comment_Store`, `File_Store`, `Role_Store`, `Settings_Store`, `Task_Type_Store`, …). Pro module models are still Eloquent with Fractal transformers; the same "no new ORM or transformer code" rule applies.
+- Pro reads and writes shared tables through Free's stores (`Meta_Store`, `Board_Store`, `Boardable_Store`, `Assignee_Store`, `Comment_Store`, `File_Store`, `Role_Store`, `Settings_Store`, `Task_Type_Store`, …). Pro module models extend Free's `Base_Model` and their stores `Base_Store`; Pro has no ORM or transformer code either, and none may come back.
 - Pro boots only when Free has `WeDevs\PM\REST\RestController` and `WeDevs\PM\Core\Caps` (`bootstrap/start.php`); otherwise it shows an admin notice naming `PM_PRO_MIN_FREE` (`cpm-pro.php`). Renaming or removing a Free base class, store method or hook Pro calls is a breaking change.
 
 ## Anti-patterns

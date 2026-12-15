@@ -38,7 +38,7 @@ Given an issue number or description, deliver a complete fix with tests, lint, a
    - Follow `.claude/rules/` (code-style, php-backend, react-frontend, api-conventions).
    - Touch only what the issue requires. No drive-by refactors.
    - Schema change: follow `/add-migration` (`db/Create_Table.php` + a `core/Upgrades/` class).
-   - New backend code uses stores and `prepare_*()`; no new Fractal or Eloquent code.
+   - New backend code uses stores and `prepare_*()`; no ORM or transformer code.
    - Response bodies stay byte-identical unless the issue asks for a change.
 
 7. **Verify.**

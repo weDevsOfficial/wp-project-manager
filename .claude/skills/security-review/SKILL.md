@@ -52,7 +52,7 @@ PHP backend, React frontend, and the bridge between them. Stack-specific threat 
 ### SQL injection
 - SQL belongs in stores (`Base_Store` subclasses). `$wpdb->query` / `get_var` / `get_results` / `get_row`: MUST use `$wpdb->prepare` with placeholders for any variable.
 - `orderby`, `order` and column names only from an allow-list (`Base_Store::query()` checks `FIELDS`). Table names from `wedevs_pm_tb_prefix()` / `$wpdb->prefix` + a literal, `esc_sql`-ed.
-- Remaining Eloquent code (Project, User, Pro modules): flag `whereRaw` / `orderByRaw` with input, and array ids reaching bindings. Flag any NEW Eloquent query.
+- There is no ORM left (Eloquent removed). Flag any ORM or query builder code coming back.
 - Migration ALTER statements may be raw: verify the schema string is a literal, not interpolated user data.
 
 ### XSS
@@ -86,11 +86,11 @@ PHP backend, React frontend, and the bridge between them. Stack-specific threat 
   - Anything that lets callers bypass `useApi.js`'s nonce/is_admin injection
 
 ### Mass assignment / overposting
-- A model's `FIELDS` (or Eloquent `$fillable`) must not include privileged fields (capability flags, internal status) that a request can set. `created_by`/`updated_by` are stamped by `Base_Store`, not taken from input.
+- A model's `FIELDS` must not include privileged fields (capability flags, internal status) that a request can set. `created_by`/`updated_by` are stamped by `Base_Store`, not taken from input.
 - `$store->update( $id, $request->get_params() )` is a smell: pass an explicit field list.
 
 ### Output of error details
-- Don't return stack traces / SQL or ORM error messages to clients. Wrap in `WP_Error` with a generic message; log details server-side.
+- Don't return stack traces / SQL or `$wpdb->last_error` messages to clients. Wrap in `WP_Error` with a generic message; log details server-side.
 
 ### Object injection / callables
 - `unserialize()` / `maybe_unserialize()` on stored or request data: use `wedevs_pm_safe_unserialize()` (`allowed_classes => false`).

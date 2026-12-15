@@ -1,6 +1,6 @@
 ---
 name: "db-migration"
-description: "Add a database schema change for WP Project Manager. Updates db/Create_Table.php, adds a core/Upgrades class for existing sites, the model FIELDS (or Eloquent fillable/casts where a module is not on stores yet), and the prepare_* response. TRIGGER when the user says 'add a column', 'new table', 'schema change', 'migration', 'alter wp_pm_*', invokes /db-migration, or describes a feature that requires a DB change."
+description: "Add a database schema change for WP Project Manager. Updates db/Create_Table.php, adds a core/Upgrades class for existing sites, the model FIELDS, and the prepare_* response. TRIGGER when the user says 'add a column', 'new table', 'schema change', 'migration', 'alter wp_pm_*', invokes /db-migration, or describes a feature that requires a DB change."
 ---
 
 # DB Migration
@@ -60,10 +60,9 @@ There is no `db/migrations/` folder any more. Schema lives in:
 
 5. **Update the model:**
    - Store-based modules (`Base_Model` in `src/<Module>/Models/`): add the column to `FIELDS`. Writes drop columns that are not listed.
-   - Modules still on Eloquent (Project, User, Pro modules): `$fillable`, `$casts`, `$dates`.
    - Store queries that order or filter by it: `Base_Store::query()` allow-lists `orderby` from `FIELDS`.
 
-6. **Update the response** in the module's `prepare_*()` method (or its transformer while the module still has one):
+6. **Update the response** in the module's `prepare_*()` method:
    ```php
    'priority' => (string) $task->priority,
    ```
@@ -104,7 +103,7 @@ There is no `db/migrations/` folder any more. Schema lives in:
 - ❌ `DROP COLUMN` without explicit user approval.
 - ❌ Forgetting to update `Create_Table.php` (fresh installs will lack the column).
 - ❌ Changing only `Create_Table.php` for a column (existing sites never get it).
-- ❌ Adding a column without updating the model's `FIELDS` / `$fillable` (writes silently drop the value).
+- ❌ Adding a column without updating the model's `FIELDS` (writes silently drop the value).
 
 ## Verification
 

@@ -76,7 +76,7 @@ cat .distignore
 ```
 
 Verify dev-only paths are excluded:
-- `node_modules/`, `vendor/` (dev deps), `tests/`, `phpcs-xml/`, `composer-scripts/`
+- `node_modules/`, `vendor/` (dev deps), `tests/`, `phpcs-xml/`
 - `.github/`, `.claude/`, `CLAUDE.md`, `CLAUDE.local.md.example`
 - `.editorconfig`, `.eslintrc*`, `.env*`
 - `package.json`, `pnpm-lock.yaml`, `composer.json` (or whitelisted as needed)

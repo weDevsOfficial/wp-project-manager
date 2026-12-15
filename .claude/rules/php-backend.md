@@ -1,8 +1,8 @@
 # PHP Backend Rules
 
-The backend is mid-migration to the FlyHR-style architecture (branch `refactor/backend-architecture-security`, ADR `docs/adr/0001-flyhr-style-backend.md`). The custom route table, Fractal and Eloquent are on their way out. New code follows the target pattern below; old code is moved module by module.
+The backend follows the FlyHR-style architecture (ADR `docs/adr/0001-flyhr-style-backend.md`, done on branch `refactor/backend-architecture-security`). The custom route table, Fractal (`league/fractal`), Eloquent (`tareq1988/wp-eloquent`, Illuminate), Carbon and the vendor patch script are removed from Free and Pro. Every module follows the pattern below. Never add an ORM or a transformer library back.
 
-**Response bodies must stay byte-identical.** The React apps, Pro and the mobile app (through the AppBridge plugin) read them. A module change is done only when `tests/contract/run.mjs compare` shows no diff.
+**Response bodies must stay byte-identical.** The React apps, Pro and the mobile app (through the AppBridge plugin) read them. A change is done only when `tests/contract/run.mjs compare` shows no diff.
 
 ## Routes (controllers register their own)
 
@@ -47,13 +47,13 @@ The backend is mid-migration to the FlyHR-style architecture (branch `refactor/b
 - It looks up hidden ids once per request (`hidden_ids()`, `hidden_projects()`, `hidden_comment_ids()`); list queries add `Privacy::where_visible()` / `where_comment_visible()` / `where_activity_visible()`.
 - The per-request caches are flushed on `wedevs_pm_created/updated/deleted`, settings saves, `profile_update` and `set_user_role` (`REST\Manager::flush_caches()`). A new write path that changes visibility must go through a store or fire one of these hooks.
 
-## Data layer (target: stores, no ORM)
+## Data layer (stores, no ORM)
 
 - `core/Contracts/Data_Store.php`: `create`, `read`, `update`, `delete`, `query`, `count`.
 - `core/Abstracts/Base_Model.php`: a row as plain data. Constants `TABLE` (no prefix), `FIELDS` (writable columns), `TIMESTAMPS`. Columns read as properties (`$model->title`), plus `get_id()`, `get_prop()`, `set_prop()`, `to_array()`.
 - `core/Abstracts/Base_Store.php`: prepared `$wpdb` CRUD for one table. Writes stamp `created_by`/`updated_by` and timestamps, fire `wedevs_pm_created`, `wedevs_pm_updated`, `wedevs_pm_deleting`, `wedevs_pm_deleted` with the model, and write the activity log (`Activity_Log::entry`). `query()` allow-lists `orderby` against `id`, `created_at`, `updated_at` and `FIELDS`. `$scope` fixes a column for every row (e.g. `[ 'type' => 'milestone' ]` on `pm_boards`). Helpers: `create_item`, `update_item`, `in_project`, `paginate`, `find_first`, `find_or_create`, `update_where`, `delete_where`, `insert_rows`, `meta_values`.
 - Stores live per module in `src/<Module>/DataStore/` (`Category_Store`, `Comment_Store`, `File_Store`, `Milestone_Store`, `Discussion_Board_Store`, `Activity_Store`, `Kanboard_Store`, `Role_Store`, `Settings_Store`, `Task_Type_Store`, `Import_Store`, …) and shared ones in `src/Common/DataStore/` (`Meta_Store`, `Board_Store`, `Boardable_Store`, `Assignee_Store`). Pro uses Free's stores.
-- **Still on Eloquent:** `Project`, `User`, `User_Role`, the Google Workspace models, and all Pro module models. Task and Task_List are being moved to stores now. Do not add new Eloquent models or queries; when you touch one of these modules, prefer adding a store method.
+- Every Free and Pro module is on stores, `Project`, `User` and the Google Workspace models included. Pro module models extend Free's `Base_Model`, their stores `Base_Store`. Never add an ORM (Eloquent or another) back; a new query is a store method.
 - New table access = a `Base_Model` subclass + a `Base_Store` subclass. All SQL lives in the store.
 
 ## Controllers and responses
@@ -66,8 +66,8 @@ The backend is mid-migration to the FlyHR-style architecture (branch `refactor/b
   - `self::pagination()` builds the pagination meta on its own.
 - `?with=` includes still work: `self::requested_includes()` for top-level names, `self::includes( $filter, $defaults, $available, $scope )` for a nested resource (it keeps the old `*_transformer_default_includes` filter names).
 - Nested users (creator, updater, assignees) come from `src/User/Helper/User_Response.php` (`item()`, `collection()`), cached per request.
-- `self::fractal( $resource, $scope )` serializes a still-ORM include inside a store-based response. It is a bridge, not a pattern for new code.
-- **Do not add** new Fractal transformers, `Transformer_Manager::get_response()` calls or Eloquent queries. Some transformers remain (`src/Project/Transformers`, `src/Task/Transformers`, `src/Task_List/Transformers`, `src/User/Transformers`, `src/Calendar/Transformers`, `src/My_Task/Transformers`) until their modules move.
+- There are no transformers and no `Transformer_Manager`: every body comes from a `prepare_*()` method. Never add a transformer library back.
+- Dates are native `DateTimeImmutable` (no Carbon). `wedevs_pm_make_carbon_date()` keeps its old name and returns a `DateTimeImmutable`; format output with `wedevs_pm_format_date()`.
 - Keep every existing `do_action` / `apply_filters` name and argument (`wedevs_pm_after_new_milestone`, `wedevs_pm_milestone_transform`, …); add-ons hook into them.
 
 ## Validators and sanitizers
@@ -78,6 +78,7 @@ The backend is mid-migration to the FlyHR-style architecture (branch `refactor/b
 ## Schema changes
 
 - There is no `db/migrations/` folder any more. Fresh-install tables are in `db/Create_Table.php` (`CREATE TABLE IF NOT EXISTS`).
+- Pro creates its tables on `$wpdb` with `dbDelta()` (Pro `db/Create_Table.php`, module installers); there is no schema builder.
 - See `.claude/commands/add-migration.md` for the full steps (new table, new column, `db_version`).
 
 ## Sanitization and security

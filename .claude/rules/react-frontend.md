@@ -36,7 +36,7 @@
 - **Errors:** every failure throws an `Error` with `.status` (HTTP status, `0` with no response) and `.code` (`'timeout'`, `'aborted'`, `'network_error'`, `'invalid_json'`, the body's `code`, or `'http_error'`). Use `.status` to tell 403/404 from a failed request.
 - Endpoints are checked: `?`, `#`, `&`, `..` and encoded dots in the endpoint throw. Pass query values as `params`, not in the path.
 - Raw `fetch` is allowed only for non-PM endpoints (WordPress core such as `/wp/v2/media`, the promo feed, file downloads in `lib/download.js`).
-- Fractal-style includes via `?with=relation1,relation2`. Never `?include=`.
+- Includes via `?with=relation1,relation2`. Never `?include=`.
 
 ## Data-type gotchas
 

@@ -5,7 +5,7 @@ description: "Add a database schema change: Create_Table.php for fresh installs,
 # /add-migration: Add a DB schema change
 
 ## Goal
-Evolve a `wp_pm_*` table. There is no `db/migrations/` folder any more (`Migrater` still globs it and finds nothing). Schema lives in two places:
+Evolve a `wp_pm_*` table. There is no `db/migrations/` folder and no `Migrater` any more. Schema lives in two places:
 - `db/Create_Table.php`: the full schema for fresh installs (`CREATE TABLE IF NOT EXISTS`). It runs on install and again when `pm_db_version` is below `config/app.php` `db_version` (`Upgrade::create_tables()`).
 - `core/Upgrades/Upgrade_X_Y.php`: versioned changes for existing sites, listed in `Upgrade::$updates`. Never edit a shipped upgrade class.
 
@@ -36,9 +36,9 @@ Evolve a `wp_pm_*` table. There is no `db/migrations/` folder any more (`Migrate
    - Always check existence first; upgrades may re-run.
    - Schema additions are forward-only; never `DROP COLUMN` without explicit user approval.
 
-3. **Update the model.** Store-based modules: add the column to the `Base_Model` subclass's `FIELDS` (`src/<Module>/Models/`), otherwise writes drop it. Modules still on Eloquent (Project, User, Pro modules): `$fillable` / `$casts`.
+3. **Update the model.** Store-based modules: add the column to the `Base_Model` subclass's `FIELDS` (`src/<Module>/Models/`), otherwise writes drop it.
 
-4. **Update the response.** Add the field in the module's `prepare_*()` method (or, while the module still has one, its transformer). Adding a key changes the contract: say so in the PR and re-record the contract snapshots.
+4. **Update the response.** Add the field in the module's `prepare_*()` method. Adding a key changes the contract: say so in the PR and re-record the contract snapshots.
 
 5. **Run.**
    - Fresh site: activate the plugin and check the column.
@@ -50,7 +50,7 @@ Evolve a `wp_pm_*` table. There is no `db/migrations/` folder any more (`Migrate
 - [ ] Existing rows have the default value
 - [ ] Re-running the upgrade is a no-op
 - [ ] `db/Create_Table.php` includes the change
-- [ ] `FIELDS` (or `$fillable`) updated
+- [ ] `FIELDS` updated
 - [ ] `prepare_*()` exposes the field; contract snapshots re-recorded on purpose
 
 ## Anti-patterns

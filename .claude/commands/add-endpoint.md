@@ -5,7 +5,7 @@ description: "Add a new REST endpoint: controller route, permission class, args 
 # /add-endpoint: Scaffold a new REST endpoint
 
 ## Goal
-Create a new endpoint end-to-end, matching the target architecture (see `.claude/rules/php-backend.md`): controller `register_routes()` → permission class on a `core/Caps.php` capability → args or validator + sanitizer → store method → `prepare_*()` response. No route file, no Fractal transformer, no Eloquent.
+Create a new endpoint end-to-end, matching the architecture (see `.claude/rules/php-backend.md`): controller `register_routes()` → permission class on a `core/Caps.php` capability → args or validator + sanitizer → store method → `prepare_*()` response. No route file, no transformer, no ORM.
 
 ## Inputs
 - $ARGUMENTS: free-form spec, e.g. `POST projects/{project_id}/tasks/bulk-update: bulk update task priorities`
@@ -32,7 +32,6 @@ Create a new endpoint end-to-end, matching the target architecture (see `.claude
 4. **Validator / sanitizer** (if you used `route()` for POST/PUT): `src/<Module>/Validators/<Name>.php`, `src/<Module>/Sanitizers/<Name>.php`, following the existing ones in the module.
 
 5. **Store method.** All SQL goes in the module's store (`src/<Module>/DataStore/<Module>_Store.php`, extending `Core\Abstracts\Base_Store`). Use `create_item()`, `update_item()`, `query()`, `paginate()`, `in_project()` before writing new SQL; new SQL uses `$wpdb->prepare()`, allow-listed columns and `absint`-ed id lists. Writes through the store fire `wedevs_pm_created/updated/deleting/deleted` and log activity.
-   - Module still on Eloquent (Project, User, Pro modules)? Add a store method rather than a new Eloquent query.
 
 6. **Handler.**
    - Read route ids with `$this->url_param( $request, 'project_id' )`; scope every object to that project (`$store->in_project( $id, $project_id )`).
@@ -56,7 +55,7 @@ Create a new endpoint end-to-end, matching the target architecture (see `.claude
 - [ ] Route registered in a controller; permission class (or `*_permissions_check`) present; no `__return_true`
 - [ ] Permission resolves through a `core/Caps.php` capability and binds the object to the route's project
 - [ ] POST/PUT: typed args or validator + sanitizer
-- [ ] SQL only in a store, prepared; no new Eloquent query, no new transformer
+- [ ] SQL only in a store, prepared; no ORM query, no transformer
 - [ ] Response built with `prepare_*()` + `item_response()` / `collection_response()`
 - [ ] Action hook fired on mutation (`wedevs_pm_...`)
 - [ ] Frontend uses `useApi` / `useProApi`, `?with=` not `?include=`, busy button

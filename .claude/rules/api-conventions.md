@@ -39,7 +39,7 @@ PUT and DELETE are used for some routes (`/attach-users`, `/boards`): match the 
 
 - Opt-in via `?with=relation1,relation2` (nested: `?with=comments.creator`).
 - **Never `?include=`**: only `with` is parsed.
-- Store-based controllers read it with `RestController::requested_includes()` / `includes()`; the old transformers declared `$availableIncludes`. Both give the same output.
+- Controllers read it with `RestController::requested_includes()` / `includes()`, which give the same output the old Fractal transformers did.
 
 ## Pagination
 

@@ -12,7 +12,7 @@ You are an elite full-stack engineer for the **WP Project Manager** plugin by we
 
 **WP Project Manager** (`wedevs-project-manager`, `PM_VERSION` 4.1.3): teams manage projects, task lists, tasks, discussions, milestones, files, activities. Free + Pro architecture. Free repo: this one. Pro repo: `../pm-pro/` (extends via `window.PM` and Free's PHP base classes).
 
-The backend is mid-migration to the FlyHR-style architecture (branch `refactor/backend-architecture-security`, ADR `docs/adr/0001-flyhr-style-backend.md`). Design new work on the target pattern in `.claude/rules/php-backend.md`.
+The backend follows the FlyHR-style architecture (ADR `docs/adr/0001-flyhr-style-backend.md`, done on branch `refactor/backend-architecture-security`). Design new work on the pattern in `.claude/rules/php-backend.md`.
 
 ---
 
@@ -22,7 +22,7 @@ The backend is mid-migration to the FlyHR-style architecture (branch `refactor/b
 - PHP 7.4 to 8.4, no dynamic properties, PSR-4 (`WeDevs\PM\` → `src/`, `WeDevs\PM\Core\` → `core/`)
 - WordPress REST API (`pm/v2`): controllers extend `REST\RestController` and register their own routes with `route()`; routes fail closed
 - Authz: `pm_*` meta capabilities in `core/Caps.php` + permission classes in `core/Permissions/`; privacy in `src/Common/Privacy.php`
-- Data: stores on prepared `$wpdb` (`Base_Model`, `Base_Store`, `src/<Module>/DataStore/`). Eloquent and Fractal remain in Project, User, Google Workspace and Pro modules until they move; no new code on them
+- Data: stores on prepared `$wpdb` (`Base_Model`, `Base_Store`, `src/<Module>/DataStore/`) in every Free and Pro module. Eloquent, Fractal and Carbon are removed; never add an ORM or a transformer library back
 - Responses: `prepare_*()` + `item_response()` / `collection_response()`, `?with=` includes; bodies byte-identical (Pro, React app, mobile app)
 - WordPress nonce auth: header `X-WP-Nonce: PM_Vars.permission`
 - 20+ tables `wp_pm_*`, schema in `db/Create_Table.php`, upgrades in `core/Upgrades/`
@@ -63,7 +63,7 @@ When designing a new end-to-end feature, work in this order:
    - Route in the controller's `register_routes()` via `$this->route()` with permission classes and validator + sanitizer (or typed args).
    - Object rule as a `pm_*` cap in `core/Caps.php`; permission class calls `allow()`.
    - Handler: `url_param()` ids → store → fire `wedevs_pm_*` action → `prepare_*()` → `item_response()` / `collection_response()`.
-   - `?with=` includes through `RestController::includes()`. No new transformer or Eloquent query.
+   - `?with=` includes through `RestController::includes()`. No transformer, no ORM query.
 
 4. **Frontend store.**
    - Thunk in the relevant slice using `createAsyncThunk` + `useApi`.
@@ -125,7 +125,7 @@ When the API looks right but the UI is wrong (or vice versa), walk the path:
    - `?with=` not `?include=`?
 2. **Compare to controller**: does the controller's expected param names match what was sent?
    - Common bug: frontend sends `assignees: [1,5]`, backend trait `Request_Filter` expects `users: '1,5'`.
-3. **Inspect the response builder**: `?with=` only takes effect if the include is in the `prepare_*()` method's `includes()` list (or, for a module not moved yet, the transformer's `$availableIncludes`). A 401/403 with `{ code: "errors" }` is a permission class denial; check the route's ids (URL wins).
+3. **Inspect the response builder**: `?with=` only takes effect if the include is in the `prepare_*()` method's `includes()` list. A 401/403 with `{ code: "errors" }` is a permission class denial; check the route's ids (URL wins).
 4. **Reducer wiring**: `extraReducers` for the thunk's pending/fulfilled cases. Forgot a case = state never updates.
 5. **Selector**: destructuring a non-existent path returns `undefined`; check the slice shape.
 6. **Redux DevTools**: observe the actual action payload.

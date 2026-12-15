@@ -63,7 +63,7 @@ For every `$request->get_param(...)` and every `$_REQUEST[...]` read:
 
 - SQL lives in stores (`Base_Store`). `$wpdb->query|get_var|get_results|get_row`: MUST use `$wpdb->prepare` with placeholders for any variable. No `'... WHERE x = ' . $x`.
 - `orderby`, `order`, column names: allow-listed only (`Base_Store::query()` checks `FIELDS`).
-- Remaining Eloquent code (Project, User, Pro modules): flag `whereRaw` / `orderByRaw` with input and array ids reaching bindings. A NEW Eloquent query is a finding.
+- There is no ORM left (Eloquent removed). Any ORM or query builder code coming back is a finding.
 - Table names: built as `$wpdb->prefix . 'pm_<literal>'` only: never from user input.
 
 ## XSS
@@ -103,12 +103,12 @@ For every `$request->get_param(...)` and every `$_REQUEST[...]` read:
 
 ## Mass assignment / overposting
 
-- A model's `FIELDS` (or Eloquent `$fillable`) must NOT expose privileged fields (capability flags, internal status) to request input. `created_by`/`updated_by` are stamped by `Base_Store`.
+- A model's `FIELDS` must NOT expose privileged fields (capability flags, internal status) to request input. `created_by`/`updated_by` are stamped by `Base_Store`.
 - `$store->update( $id, $request->get_params() )` is a smell: always pass explicit fields.
 
 ## Error disclosure
 
-- Don't return ORM error messages, stack traces, or raw SQL to the client. Wrap in `WP_Error` with a generic message; log details server-side.
+- Don't return `$wpdb->last_error`, stack traces, or raw SQL to the client. Wrap in `WP_Error` with a generic message; log details server-side.
 
 ## Object injection / callables
 

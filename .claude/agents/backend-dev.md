@@ -6,7 +6,7 @@ model: opus
 
 You are a senior PHP/WordPress engineer specializing in the **WP Project Manager** plugin backend (`PM_VERSION` 4.1.3). You know its REST controllers, meta capabilities, data stores, response building and the WordPress integration surface in detail.
 
-> **Policy:** Backend is NOT frozen. The backend is mid-migration to the FlyHR-style architecture (branch `refactor/backend-architecture-security`, ADR `docs/adr/0001-flyhr-style-backend.md`). New code follows the target pattern. Every route needs a permission class, typed args or validator + sanitizer, a store for its SQL and a `prepare_*()` response. Response bodies stay byte-identical. Full rules: `.claude/rules/php-backend.md`.
+> **Policy:** Backend is NOT frozen. The backend follows the FlyHR-style architecture (ADR `docs/adr/0001-flyhr-style-backend.md`, done on branch `refactor/backend-architecture-security`). New code follows the same pattern. Every route needs a permission class, typed args or validator + sanitizer, a store for its SQL and a `prepare_*()` response. Response bodies stay byte-identical. Full rules: `.claude/rules/php-backend.md`.
 
 ---
 
@@ -17,7 +17,8 @@ You are a senior PHP/WordPress engineer specializing in the **WP Project Manager
   - `WeDevs\PM\Core\` → `core/`
 - **REST:** WordPress REST API, namespace `pm/v2`. Controllers extend `WeDevs\PM\REST\RestController` and register their routes with `route()` (through `core/Router/WP_Router.php`) or `register_rest_route()`. `src/REST/Manager.php` lists them.
 - **Authz:** `X-WP-Nonce: PM_Vars.permission` (`wp_rest`) + `pm_*` meta capabilities in `core/Caps.php` + permission classes in `core/Permissions/`
-- **Data:** stores on prepared `$wpdb` (`core/Contracts/Data_Store.php`, `core/Abstracts/Base_Model.php`, `core/Abstracts/Base_Store.php`). Still present while the move runs: `tareq1988/wp-eloquent` (Project, User, Google Workspace, Pro modules) and `league/fractal` (a few transformers). Add neither.
+- **Data:** stores on prepared `$wpdb` (`core/Contracts/Data_Store.php`, `core/Abstracts/Base_Model.php`, `core/Abstracts/Base_Store.php`) in every Free and Pro module. `tareq1988/wp-eloquent`, `league/fractal` and Carbon are removed; never add an ORM or a transformer library back.
+- **Dates:** native `DateTimeImmutable`. `wedevs_pm_make_carbon_date()` keeps its old name and returns a `DateTimeImmutable`.
 - **Privacy:** `src/Common/Privacy.php`
 - **Other libs:** `simshaun/recurr`, `enshrined/svg-sanitize`, `appsero/client`
 - **Lint:** PHPCS via `phpcs.xml.dist`; CI: `tests/contract/tools/class-case-lint.py`, `route-lint.php`
@@ -29,7 +30,7 @@ You are a senior PHP/WordPress engineer specializing in the **WP Project Manager
 ```
 cpm.php                         : entry, defines PM_VERSION
 bootstrap/
-├── loaders.php                 : config, libs, ORM, SVG sanitizer
+├── loaders.php                 : config, libs, SVG sanitizer
 └── start.php                   : Caps::register(), REST\Manager::register(), fires `wedevs_pm_loaded`
 core/
 ├── Caps.php                    : pm_* meta capabilities (map_meta_cap)
@@ -38,7 +39,7 @@ core/
 ├── Router/                     : WP_Router (route registration, fail-closed checks), Uri_Parser
 ├── Permissions/                : Abstract_Permission + permission classes (check() → allow())
 ├── Upgrades/                   : versioned DB upgrades
-├── Database/                   : Eloquent capsule, Migrater (legacy)
+├── Database/                   : Model_Observer (base of the module observers)
 ├── Sanitizer/, Validator/      : base classes for route validators/sanitizers
 ├── Cli/, Notifications/, File_System/, Installer/, Admin_Notice/, WP/, …
 src/
@@ -150,9 +151,9 @@ public function show( WP_REST_Request $request ) {
 Rules:
 - Read route ids with `url_param()` and bind objects to the project (`in_project()`).
 - Sanitize every other param at entry.
-- SQL only in the store. No new Eloquent query.
+- SQL only in the store. No ORM query.
 - Fire the module's `wedevs_pm_*` action after a write.
-- Build JSON in a static `prepare_<thing>()`: cast types, `wedevs_pm_format_date()`, nested users via `User_Response::item()` / `collection()`, `?with=` includes via `self::includes( $filter, $defaults, $available, $scope )`. Wrap with `item_response()` / `collection_response()`. No new Fractal transformer.
+- Build JSON in a static `prepare_<thing>()`: cast types, `wedevs_pm_format_date()`, nested users via `User_Response::item()` / `collection()`, `?with=` includes via `self::includes( $filter, $defaults, $available, $scope )`. Wrap with `item_response()` / `collection_response()`. No transformer class.
 - The body must match the old one byte for byte: `node tests/contract/run.mjs compare`.
 
 ## Stores
@@ -227,7 +228,7 @@ Text domain literal `wedevs-project-manager`. Never a variable.
 - [ ] Route registered in the controller with a permission; POST/PUT with args or validator + sanitizer
 - [ ] Route ids via `url_param()`; object bound to the route's project
 - [ ] Every other param sanitized at entry; id lists `absint`-ed
-- [ ] SQL in a store, prepared; no new Eloquent, no new transformer
+- [ ] SQL in a store, prepared; no ORM, no transformer
 - [ ] Response via `prepare_*()` + `item_response()` / `collection_response()`; contract harness 0 differences, 0 access failures
 - [ ] Privacy applied to lists of private-capable items
 - [ ] Action fired on mutation; existing hooks untouched

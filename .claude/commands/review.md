@@ -35,7 +35,7 @@ Audit the current diff (staged + unstaged, or a specified PR) for compliance wit
   - Keeps existing action/filter names and arguments; fires `wedevs_pm_*` after a write
 - Data layer:
   - SQL only in a store (`Base_Store` subclass), through `$wpdb->prepare()`; `orderby`/columns allow-listed
-  - No new Eloquent query or model, no new Fractal transformer
+  - No ORM query or model, no transformer class (Eloquent and Fractal are removed)
   - New columns in the model's `FIELDS`
   - `wedevs_pm_safe_unserialize()`, never `unserialize()`
 - Response bodies unchanged unless intended: `node tests/contract/run.mjs compare` (0 differences, 0 access failures)
