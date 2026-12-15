@@ -499,6 +499,10 @@ export default function TaskDetailSheet() {
     }
   }, [projectId, currentTask, currentAssigneeIds, saveAssignees, projectMembers, toast, __])
 
+  // Comment writes add activity rows server-side; the feed loader is defined
+  // further down, so the handlers reach it through this ref.
+  const reloadActivities = useRef(() => {})
+
   const handleSubmitComment = useCallback(async () => {
     if (submittingComment || !currentTask || !projectId || !newComment.trim()) return
     setSubmittingComment(true)
@@ -522,6 +526,7 @@ export default function TaskDetailSheet() {
       setCommentFiles([])
       setCommentNotifyUsers([])
       toast.success(__('Comment added', 'wedevs-project-manager'))
+      reloadActivities.current()
     } catch (err) {
       // Show the server's reason (for example the file size limit).
       toast.error(__('Failed to add comment', 'wedevs-project-manager'), typeof err === 'string' ? err : err?.message)
@@ -567,6 +572,7 @@ export default function TaskDetailSheet() {
       }
       cancelEditComment()
       toast.success(__('Comment updated', 'wedevs-project-manager'))
+      reloadActivities.current()
     } catch (err) {
       // Show the server's reason (for example the file size limit).
       toast.error(__('Failed to update comment', 'wedevs-project-manager'), typeof err === 'string' ? err : err?.message)
@@ -588,6 +594,7 @@ export default function TaskDetailSheet() {
     try {
       await dispatch(deleteTaskComment({ projectId, commentId, taskId: currentTask?.id })).unwrap()
       toast.success(__('Comment deleted', 'wedevs-project-manager'))
+      reloadActivities.current()
     } catch {
       toast.error(__('Failed to delete comment', 'wedevs-project-manager'))
     } finally {
@@ -597,6 +604,7 @@ export default function TaskDetailSheet() {
 
   const handleRepliesChange = useCallback((commentId, replies) => {
     dispatch(setCommentReplies({ commentId, replies }))
+    reloadActivities.current()
   }, [dispatch])
 
   const handleLoadActivities = useCallback(async () => {
@@ -612,6 +620,7 @@ export default function TaskDetailSheet() {
     } catch { setActivities([]); setActivityTotal(0) }
     setLoadingActivities(false)
   }, [api, projectId, currentTask])
+  reloadActivities.current = handleLoadActivities
 
   // A task edit writes a new activity server-side, so refresh the feed when a
   // save completes. `saving` going true then false is the edge every mutation

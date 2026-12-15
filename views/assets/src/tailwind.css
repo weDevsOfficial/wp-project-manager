@@ -799,6 +799,12 @@ ol[data-sonner-toaster],
 [data-sonner-toast] button:focus-visible {
   box-shadow: 0 0 0 2px hsl(var(--ring));
 }
+/* Sonner's icon slot is 16px; a user avatar (useToast opts.user) needs its own size. */
+[data-sonner-toast] [data-icon]:has(.pm-toast-avatar) {
+  width: 28px;
+  height: 28px;
+  margin-inline-end: 10px;
+}
 /* ── Logged-in/admin-bar mode — bump PM portals above
      WP admin bar (z-index 99999) and optional WP sidebar ── */
 body.pm-mode-wordpress [data-state].fixed,

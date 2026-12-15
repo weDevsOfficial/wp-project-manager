@@ -11,7 +11,7 @@ const options = (description, opts) => {
   const { user, ...rest } = opts || {}
 
   return user
-    ? { description, icon: createElement(UserAvatar, { user, size: 'sm' }), ...rest }
+    ? { description, icon: createElement(UserAvatar, { user, size: 'sm', className: 'pm-toast-avatar' }), ...rest }
     : { description, ...rest }
 }
 

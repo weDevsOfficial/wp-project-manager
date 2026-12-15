@@ -207,7 +207,7 @@ export default function AttributePicker({
                 aria-label={create.placeholder}
                 aria-required="true"
                 aria-invalid={error ? 'true' : undefined}
-                className={cn('h-7 text-sm', error && 'border-red-500 focus-visible:border-red-500')}
+                className={cn('h-8 text-sm', error && 'border-red-500 focus-visible:border-red-500')}
                 autoFocus
                 disabled={busy}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitCreate() } }}
@@ -215,10 +215,10 @@ export default function AttributePicker({
               {error && <p className="text-[12px] text-red-500" role="alert">{error}</p>}
               {create.extra}
               <div className="flex gap-1">
-                <Button size="sm" className="h-11 text-[14px]" onClick={submitCreate} busy={busy}>
+                <Button size="sm" className="h-8 px-3 text-[13px]" onClick={submitCreate} busy={busy}>
                   {__('Add', 'wedevs-project-manager')}
                 </Button>
-                <Button size="sm" variant="outline" className="h-11 text-[14px]" onClick={resetCreate} disabled={busy}>
+                <Button size="sm" variant="outline" className="h-8 px-3 text-[13px]" onClick={resetCreate} disabled={busy}>
                   {__('Cancel', 'wedevs-project-manager')}
                 </Button>
               </div>
