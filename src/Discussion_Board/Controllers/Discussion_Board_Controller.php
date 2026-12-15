@@ -4,6 +4,7 @@ namespace WeDevs\PM\Discussion_Board\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
@@ -69,7 +70,7 @@ class Discussion_Board_Controller extends RestController {
         $extra .= self::privacy_sql();
 
         $boards   = $this->store->paginate( [ 'project_id' => $project_id ], $per_page, $page, '`created_at` DESC', $extra );
-        $response = $this->collection_response( array_map( [ __CLASS__, 'prepare_discussion_board' ], $boards['items'] ), $boards['total'], $per_page, $page );
+        $response = $this->collection_response( self::prepare_discussion_boards( $boards['items'] ), $boards['total'], $per_page, $page );
 
         return apply_filters( 'wedevs_pm_get_messages', $response, $request );
     }
@@ -352,6 +353,76 @@ class Discussion_Board_Controller extends RestController {
     }
 
     /**
+     * Discussions as prepare_discussion_board() answers them, their users,
+     * meta, counts, files and milestones read for all of them at once.
+     *
+     * @param Discussion_Board[] $boards Discussions.
+     * @param string             $scope  Include path of each discussion.
+     *
+     * @return array[]
+     */
+    public static function prepare_discussion_boards( array $boards, $scope = '' ) {
+        return Prefetch::run( function () use ( $boards, $scope ) {
+            $ids        = [];
+            $users      = [];
+            $files      = [];
+            $milestones = [];
+
+            foreach ( $boards as $board ) {
+                $ids[] = $board->get_id();
+                array_push( $users, $board->created_by, $board->updated_by );
+            }
+
+            foreach ( [ 'discussion.users', 'discussion.meta', 'discussion.comments', 'discussion.files', 'discussion.milestone' ] as $group ) {
+                Prefetch::want( $group, $ids );
+            }
+
+            foreach ( $ids as $id ) {
+                $users      = array_merge( $users, Prefetch::get( 'discussion.users', $id, function ( $ids ) {
+                    return ( new Discussion_Board_Store() )->user_ids_of( $ids );
+                }, [] ) );
+                $files      = array_merge( $files, self::files_of( $id ) );
+                $milestone  = self::milestone_of( $id );
+                $milestones = $milestone ? array_merge( $milestones, [ $milestone->get_id() ] ) : $milestones;
+            }
+
+            File_Controller::want_files( $files );
+            Milestone_Controller::want_milestones( $milestones );
+            User_Response::prime( $users );
+
+            return array_map( function ( Discussion_Board $board ) use ( $scope ) {
+                return self::prepare_discussion_board( $board, $scope );
+            }, $boards );
+        } );
+    }
+
+    /**
+     * A discussion's files, newest first (File_Store::attached_to()).
+     *
+     * @param int $board_id Discussion id.
+     *
+     * @return \WeDevs\PM\File\Models\File[]
+     */
+    private static function files_of( $board_id ) {
+        return Prefetch::get( 'discussion.files', $board_id, function ( $ids ) {
+            return ( new File_Store() )->attached_to_many( 'discussion_board', $ids, '`created_at` DESC' );
+        }, [] );
+    }
+
+    /**
+     * A discussion's milestone (Milestone_Store::for_item()).
+     *
+     * @param int $board_id Discussion id.
+     *
+     * @return Milestone|null
+     */
+    private static function milestone_of( $board_id ) {
+        return Prefetch::get( 'discussion.milestone', $board_id, function ( $ids ) {
+            return ( new Milestone_Store() )->for_items( 'discussion_board', $ids );
+        } );
+    }
+
+    /**
      * A discussion as the screens read it, also nested in milestones.
      *
      * @param Discussion_Board $board Discussion.
@@ -361,7 +432,9 @@ class Discussion_Board_Controller extends RestController {
      */
     public static function prepare_discussion_board( Discussion_Board $board, $scope = '' ) {
         $id       = $board->get_id();
-        $user_ids = ( new Discussion_Board_Store() )->user_ids( $id );
+        $user_ids = Prefetch::get( 'discussion.users', $id, function ( $ids ) {
+            return ( new Discussion_Board_Store() )->user_ids_of( $ids );
+        }, [] );
 
         $data = [
             'id'          => $id,
@@ -369,10 +442,14 @@ class Discussion_Board_Controller extends RestController {
             'description' => wedevs_pm_get_content( $board->description ),
             'order'       => $board->order,
             'created_at'  => wedevs_pm_format_date( $board->created_at ),
-            'meta'        => array_merge( ( new Discussion_Board_Store() )->meta_values( 'discussion_board', $id ), [
-                'total_comments' => ( new Comment_Store() )->count( [ 'where' => [ 'commentable_type' => 'discussion_board', 'commentable_id' => $id ] ] ),
+            'meta'        => array_merge( Prefetch::get( 'discussion.meta', $id, function ( $ids ) {
+                return ( new Discussion_Board_Store() )->meta_values_of( 'discussion_board', $ids );
+            }, [] ), [
+                'total_comments' => (int) Prefetch::get( 'discussion.comments', $id, function ( $ids ) {
+                    return ( new Comment_Store() )->count_on( 'discussion_board', $ids );
+                }, 0 ),
                 'total_users'    => count( $user_ids ),
-                'total_files'    => ( new File_Store() )->count( [ 'where' => [ 'fileable_type' => 'discussion_board', 'fileable_id' => $id ] ] ),
+                'total_files'    => count( self::files_of( $id ) ),
             ] ),
         ];
 
@@ -391,7 +468,7 @@ class Discussion_Board_Controller extends RestController {
                     break;
 
                 case 'milestone':
-                    $milestone = ( new Milestone_Store() )->for_item( 'discussion_board', $id );
+                    $milestone = self::milestone_of( $id );
 
                     if ( $milestone ) {
                         $data['milestone'] = [ 'data' => Milestone_Controller::prepare_milestone( $milestone, $scope . 'milestone.' ) ];
@@ -399,7 +476,7 @@ class Discussion_Board_Controller extends RestController {
                     break;
 
                 case 'files':
-                    $data['files'] = [ 'data' => array_map( [ File_Controller::class, 'prepare_file' ], ( new File_Store() )->attached_to( 'discussion_board', $id, '`created_at` DESC' ) ) ];
+                    $data['files'] = [ 'data' => array_map( [ File_Controller::class, 'prepare_file' ], self::files_of( $id ) ) ];
                     break;
 
                 case 'comments':

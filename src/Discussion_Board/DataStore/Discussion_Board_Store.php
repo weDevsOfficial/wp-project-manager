@@ -25,6 +25,33 @@ class Discussion_Board_Store extends Base_Store {
     protected $scope = [ 'type' => 'discussion_board' ];
 
     /**
+     * user_ids() of many discussions in one query.
+     *
+     * @param int[] $board_ids Discussion ids.
+     *
+     * @return array Discussion id => user ids; discussions without users are left out.
+     */
+    public function user_ids_of( array $board_ids ) {
+        global $wpdb;
+
+        $board_ids = array_values( array_unique( array_filter( array_map( 'absint', $board_ids ) ) ) );
+        $ids       = [];
+
+        if ( ! $board_ids ) {
+            return [];
+        }
+
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $rows       = $wpdb->get_results( "SELECT b.board_id, b.boardable_id FROM {$boardables} b INNER JOIN {$wpdb->users} u ON u.ID = b.boardable_id WHERE b.board_id IN (" . implode( ',', $board_ids ) . ") AND b.board_type = 'discussion_board' AND b.boardable_type = 'user' ORDER BY b.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+
+        foreach ( (array) $rows as $row ) {
+            $ids[ (int) $row->board_id ][] = (int) $row->boardable_id;
+        }
+
+        return $ids;
+    }
+
+    /**
      * Ids of the users linked to a discussion that still exist.
      *
      * @param int $board_id Discussion id.

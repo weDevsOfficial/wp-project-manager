@@ -4,6 +4,7 @@ namespace WeDevs\PM\Comment\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Common\Traits\Last_Activity;
 use WeDevs\PM\Common\Traits\Request_Filter;
@@ -80,9 +81,7 @@ class Comment_Controller extends RestController {
             return $comment->get_id();
         }, $comments['items'] ) );
 
-        $items = array_map( function ( $comment ) use ( $replies ) {
-            return self::prepare_comment( $comment, '', $replies[ $comment->get_id() ] );
-        }, $comments['items'] );
+        $items = self::prepare_comments( $comments['items'], '', $replies );
 
         return $this->collection_response( $items, $comments['total'], $per_page, $page );
     }
@@ -417,9 +416,7 @@ class Comment_Controller extends RestController {
         }, $comments['items'] ) ) : [];
 
         $thread = [
-            'data' => array_map( function ( $comment ) use ( $scope, $replies, $with_replies ) {
-                return self::prepare_comment( $comment, $scope, $with_replies ? $replies[ $comment->get_id() ] : null );
-            }, $comments['items'] ),
+            'data' => self::prepare_comments( $comments['items'], $scope, $with_replies ? $replies : null ),
         ];
 
         if ( $per_page > 0 ) {
@@ -427,6 +424,61 @@ class Comment_Controller extends RestController {
         }
 
         return $thread;
+    }
+
+    /**
+     * Comments as prepare_comment() answers them, their files (and their
+     * replies' files) and users read for all of them at once.
+     *
+     * @param Comment[]  $comments Comments.
+     * @param string     $scope    Include path of each comment.
+     * @param array|null $replies  Comment id => replies, or null to page them on request.
+     *
+     * @return array[]
+     */
+    public static function prepare_comments( array $comments, $scope = '', $replies = null ) {
+        return Prefetch::run( function () use ( $comments, $scope, $replies ) {
+            $all = $comments;
+
+            foreach ( (array) $replies as $list ) {
+                $all = array_merge( $all, $list );
+            }
+
+            $ids   = [];
+            $users = [];
+            $files = [];
+
+            foreach ( $all as $comment ) {
+                $ids[] = $comment->get_id();
+                array_push( $users, $comment->created_by, $comment->updated_by );
+            }
+
+            Prefetch::want( 'comment.files', $ids );
+
+            foreach ( $ids as $id ) {
+                $files = array_merge( $files, self::files_of( $id ) );
+            }
+
+            File_Controller::want_files( $files );
+            User_Response::prime( $users );
+
+            return array_map( function ( $comment ) use ( $scope, $replies ) {
+                return self::prepare_comment( $comment, $scope, null === $replies ? null : $replies[ $comment->get_id() ] );
+            }, $comments );
+        } );
+    }
+
+    /**
+     * A comment's files (File_Store::attached_to()).
+     *
+     * @param int $comment_id Comment id.
+     *
+     * @return \WeDevs\PM\File\Models\File[]
+     */
+    private static function files_of( $comment_id ) {
+        return Prefetch::get( 'comment.files', $comment_id, function ( $ids ) {
+            return ( new File_Store() )->attached_to_many( 'comment', $ids );
+        }, [] );
     }
 
     /**
@@ -471,7 +523,7 @@ class Comment_Controller extends RestController {
         foreach ( $includes as $include ) {
             switch ( $include ) {
                 case 'files':
-                    $files         = null === $files ? ( new File_Store() )->attached_to( 'comment', $id ) : $files;
+                    $files         = null === $files ? self::files_of( $id ) : $files;
                     $data['files'] = [ 'data' => array_map( [ File_Controller::class, 'prepare_file' ], $files ) ];
                     break;
 

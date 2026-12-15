@@ -11,6 +11,7 @@ use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\REST\RestController;
 use WeDevs\PM\User\Helper\User_Response;
+use WeDevs\PM\Common\Prefetch;
 
 class File_Controller extends RestController {
 
@@ -56,7 +57,7 @@ class File_Controller extends RestController {
         // Newest first, as the Files screen lists them, so page 1 holds the latest uploads.
         $files       = $this->store->paginate( [ 'project_id' => $project_id ], $per_page, $page, 'id DESC', $extra );
 
-        $response = $this->collection_response( array_map( [ __CLASS__, 'prepare_file' ], $files['items'] ), $files['total'], $per_page, $page );
+        $response = $this->collection_response( self::prepare_files( $files['items'] ), $files['total'], $per_page, $page );
 
         return apply_filters( 'wedevs_pm_after_get_files', $response, $files['items'], null, $request->get_params() );
     }
@@ -209,9 +210,57 @@ class File_Controller extends RestController {
         $files = ( new File_Store() )->paginate( [ 'fileable_type' => $fileable_type, 'fileable_id' => $fileable_id ], $per_page, $page );
 
         return [
-            'data' => array_map( [ __CLASS__, 'prepare_file' ], $files['items'] ),
+            'data' => self::prepare_files( $files['items'] ),
             'meta' => [ 'pagination' => self::pagination( $files['total'], count( $files['items'] ), $per_page, $page ) ],
         ];
+    }
+
+    /**
+     * Files as prepare_file() answers them, their attachments, meta,
+     * comments and users read for all of them at once.
+     *
+     * @param File[] $files File rows.
+     *
+     * @return array[]
+     */
+    public static function prepare_files( array $files ) {
+        return Prefetch::run( function () use ( $files ) {
+            self::want_files( $files );
+
+            return array_map( [ __CLASS__, 'prepare_file' ], $files );
+        } );
+    }
+
+    /**
+     * Queue files for the batched reads of prepare_file() (inside a Prefetch::run()),
+     * and load their attachments and users now.
+     *
+     * @param File[] $files File rows.
+     *
+     * @return void
+     */
+    public static function want_files( array $files ) {
+        $attachments = [];
+        $comments    = [];
+        $users       = [];
+
+        foreach ( $files as $file ) {
+            $attachments[] = (int) $file->attachment_id;
+            $users[]       = $file->created_by;
+            $users[]       = $file->updated_by;
+
+            if ( 'comment' === $file->fileable_type ) {
+                $comments[] = $file->fileable_id;
+            }
+        }
+
+        // Attachment posts and their meta in two queries, not two per file.
+        _prime_post_caches( array_filter( $attachments ), false, true );
+        Prefetch::want( 'file.meta', array_map( function ( File $file ) {
+            return $file->get_id();
+        }, $files ) );
+        Prefetch::want( 'file.comment', $comments );
+        User_Response::prime( $users );
     }
 
     /**
@@ -233,8 +282,12 @@ class File_Controller extends RestController {
             'directory'     => $file->directory,
             'attachment_id' => $file->attachment_id,
             'attached_at'   => wedevs_pm_format_date( $file->created_at ),
-            'fileable'      => 'comment' === $file->fileable_type ? $store->comment_row( $file->fileable_id ) : null,
-            'meta'          => $store->meta_values( 'file', $file->get_id() ),
+            'fileable'      => 'comment' === $file->fileable_type ? Prefetch::get( 'file.comment', $file->fileable_id, function ( $ids ) use ( $store ) {
+                return $store->comment_rows( $ids );
+            } ) : null,
+            'meta'          => Prefetch::get( 'file.meta', $file->get_id(), function ( $ids ) use ( $store ) {
+                return $store->meta_values_of( 'file', $ids );
+            }, [] ),
         ], is_array( $attachment ) ? $attachment : [] );
 
         $includes = self::includes( 'wedevs_pm_file_transformer_default_includes', [ 'creator', 'updater' ], [] );

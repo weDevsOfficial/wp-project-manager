@@ -631,15 +631,17 @@ class Users_Controller extends RestController {
         $visible = self::visible_project_ids( array_map( function ( $pair ) {
             return $pair[0]->get_id();
         }, $projects ) );
-        $data    = [];
+        $items   = [];
+        $tasks   = [];
 
         foreach ( $projects as $pair ) {
             if ( in_array( $pair[0]->get_id(), $visible, true ) ) {
-                $data[] = Project_Controller::prepare_project( $pair[0], $scope, [ 'tasks' ], $pair[1] );
+                $items[] = $pair[0];
+                $tasks[] = $pair[1];
             }
         }
 
-        return $data;
+        return Project_Controller::prepare_projects( $items, $scope, [ 'tasks' ], $tasks );
     }
 
     /**

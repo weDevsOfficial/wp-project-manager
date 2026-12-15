@@ -115,6 +115,119 @@ class Milestone_Store extends Base_Store {
     }
 
     /**
+     * achieve_date() of many milestones in one query.
+     *
+     * @param int[] $milestone_ids Milestone ids.
+     *
+     * @return array Milestone id => date; milestones without one are left out.
+     */
+    public function achieve_dates( array $milestone_ids ) {
+        global $wpdb;
+
+        $milestone_ids = array_values( array_unique( array_filter( array_map( 'absint', $milestone_ids ) ) ) );
+        $dates         = [];
+
+        if ( ! $milestone_ids ) {
+            return [];
+        }
+
+        $meta = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+
+        foreach ( (array) $wpdb->get_results( "SELECT entity_id, meta_value FROM {$meta} WHERE entity_id IN (" . implode( ',', $milestone_ids ) . ") AND entity_type = 'milestone' AND meta_key = 'achieve_date' ORDER BY id" ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, absint ids.
+            if ( ! array_key_exists( (int) $row->entity_id, $dates ) ) {
+                $dates[ (int) $row->entity_id ] = wedevs_pm_safe_unserialize( $row->meta_value );
+            }
+        }
+
+        return $dates;
+    }
+
+    /**
+     * linked_ids() of many milestones in one query.
+     *
+     * @param int[]  $milestone_ids Milestone ids.
+     * @param string $type          task, task_list or discussion_board.
+     *
+     * @return array Milestone id => item ids; milestones without items are left out.
+     */
+    public function linked_ids_of( array $milestone_ids, $type ) {
+        global $wpdb;
+
+        $milestone_ids = array_values( array_unique( array_filter( array_map( 'absint', $milestone_ids ) ) ) );
+        $ids           = [];
+
+        if ( ! $milestone_ids ) {
+            return [];
+        }
+
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $join       = 'task' === $type
+            ? esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' ) . ' i ON i.id = b.boardable_id'
+            : $wpdb->prepare( esc_sql( Milestone::table() ) . ' i ON i.id = b.boardable_id AND i.type = %s', $type ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table escaped.
+        $rows       = $wpdb->get_results( $wpdb->prepare(
+            "SELECT b.board_id, b.boardable_id FROM {$boardables} b INNER JOIN {$join} WHERE b.board_id IN (" . implode( ',', $milestone_ids ) . ") AND b.board_type = 'milestone' AND b.boardable_type = %s ORDER BY b.id", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, join prepared, absint ids.
+            $type
+        ) );
+
+        foreach ( (array) $rows as $row ) {
+            $ids[ (int) $row->board_id ][] = (int) $row->boardable_id;
+        }
+
+        return $ids;
+    }
+
+    /**
+     * task_count() of many milestones: one query for their lists' tasks, one
+     * for the tasks linked to them directly.
+     *
+     * @param int[] $milestone_ids Milestone ids.
+     *
+     * @return array Milestone id => { total, completed }.
+     */
+    public function task_counts( array $milestone_ids ) {
+        global $wpdb;
+
+        $milestone_ids = array_values( array_unique( array_filter( array_map( 'absint', $milestone_ids ) ) ) );
+        $lists         = $this->linked_ids_of( $milestone_ids, 'task_list' );
+        $tasks         = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $boardables    = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $counts        = [];
+        $by_board      = function ( $board_ids, $board_type ) use ( $wpdb, $tasks, $boardables ) {
+            $found = [];
+
+            if ( ! $board_ids ) {
+                return $found;
+            }
+
+            $rows = $wpdb->get_results( $wpdb->prepare( "SELECT b.board_id, COUNT(*) AS total, SUM( CASE WHEN t.status = 1 THEN 1 ELSE 0 END ) AS completed FROM {$boardables} b INNER JOIN {$tasks} t ON t.id = b.boardable_id WHERE b.board_id IN (" . implode( ',', array_map( 'absint', $board_ids ) ) . ") AND b.board_type = %s AND b.boardable_type = 'task' AND t.parent_id = 0 GROUP BY b.board_id", $board_type ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+
+            foreach ( (array) $rows as $row ) {
+                $found[ (int) $row->board_id ] = [ (int) $row->total, (int) $row->completed ];
+            }
+
+            return $found;
+        };
+        $list_counts   = $by_board( array_unique( array_merge( [], ...array_values( $lists ) ) ), 'task_list' );
+        $direct        = $by_board( $milestone_ids, 'milestone' );
+
+        foreach ( $milestone_ids as $id ) {
+            $counts[ $id ] = [ 'total' => 0, 'completed' => 0 ];
+
+            // Each list once, as the one-milestone query's IN () counted it.
+            foreach ( array_merge( isset( $lists[ $id ] ) ? array_unique( $lists[ $id ] ) : [], [ null ] ) as $list_id ) {
+                $row = null === $list_id ? ( isset( $direct[ $id ] ) ? $direct[ $id ] : null ) : ( isset( $list_counts[ $list_id ] ) ? $list_counts[ $list_id ] : null );
+
+                if ( $row ) {
+                    $counts[ $id ]['total']     += $row[0];
+                    $counts[ $id ]['completed'] += $row[1];
+                }
+            }
+        }
+
+        return $counts;
+    }
+
+    /**
      * for_item() of many items in one query.
      *
      * @param string $boardable_type Item type.

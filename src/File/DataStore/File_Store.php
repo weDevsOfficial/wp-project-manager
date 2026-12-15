@@ -34,6 +34,54 @@ class File_Store extends Base_Store {
     }
 
     /**
+     * attached_to() of many items in one query (unordered reads come back by id).
+     *
+     * @param string $fileable_type Item type.
+     * @param int[]  $fileable_ids  Item ids.
+     * @param string $order         ORDER BY from code, or '' for id order.
+     *
+     * @return array Item id => File[]; items without files are left out.
+     */
+    public function attached_to_many( $fileable_type, array $fileable_ids, $order = '' ) {
+        $fileable_ids = array_values( array_unique( array_filter( array_map( 'absint', $fileable_ids ) ) ) );
+        $files        = [];
+
+        foreach ( $fileable_ids ? $this->paginate( [ 'fileable_type' => $fileable_type, 'fileable_id' => $fileable_ids ], 0, 1, '' === $order ? '`id` ASC' : $order )['items'] : [] as $file ) {
+            $files[ (int) $file->fileable_id ][] = $file;
+        }
+
+        return $files;
+    }
+
+    /**
+     * private_ids() of many projects together, one query for the projects
+     * where the user lacks view_private_file.
+     *
+     * @param int[] $project_ids Project ids.
+     *
+     * @return int[]
+     */
+    public function private_ids_of( array $project_ids ) {
+        global $wpdb;
+
+        $project_ids = array_values( array_filter( array_unique( array_map( 'absint', $project_ids ) ), function ( $project_id ) {
+            return $project_id && ! wedevs_pm_user_can( 'view_private_file', $project_id );
+        } ) );
+
+        if ( ! $project_ids ) {
+            return [];
+        }
+
+        $files = esc_sql( File::table() );
+        $meta  = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+
+        return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare(
+            "SELECT DISTINCT m.entity_id FROM {$meta} m INNER JOIN {$files} f ON f.id = m.entity_id WHERE m.project_id IN (" . implode( ',', $project_ids ) . ") AND m.entity_type = 'file' AND m.meta_key = 'private' AND m.meta_value NOT IN ( '0', '', 'false' ) AND ( f.created_by IS NULL OR f.created_by != %d )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+            get_current_user_id()
+        ) ) );
+    }
+
+    /**
      * Ids of files the current user may not see in a project: flagged private
      * (any non-zero `private` meta) and uploaded by someone else. Empty when
      * the user holds view_private_file.
@@ -57,6 +105,32 @@ class File_Store extends Base_Store {
             $project_id,
             get_current_user_id()
         ) ) );
+    }
+
+    /**
+     * comment_row() of many comments in one query.
+     *
+     * @param int[] $comment_ids Comment ids.
+     *
+     * @return array Comment id => raw row; missing comments are left out.
+     */
+    public function comment_rows( array $comment_ids ) {
+        global $wpdb;
+
+        $comment_ids = array_values( array_unique( array_filter( array_map( 'absint', $comment_ids ) ) ) );
+        $rows        = [];
+
+        if ( ! $comment_ids ) {
+            return [];
+        }
+
+        $table = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
+
+        foreach ( (array) $wpdb->get_results( "SELECT * FROM {$table} WHERE id IN (" . implode( ',', $comment_ids ) . ')', ARRAY_A ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, absint ids.
+            $rows[ (int) $row['id'] ] = $row;
+        }
+
+        return $rows;
     }
 
     /**

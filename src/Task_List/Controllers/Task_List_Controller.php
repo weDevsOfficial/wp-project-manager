@@ -274,9 +274,7 @@ class Task_List_Controller extends RestController {
                     break;
 
                 case 'milestone':
-                    $milestone = Prefetch::get( 'list.milestone', $list->get_id(), function ( $ids ) {
-                        return ( new Milestone_Store() )->for_items( 'task_list', $ids );
-                    } );
+                    $milestone = self::milestone_of( $list->get_id() );
 
                     if ( $milestone ) {
                         $data['milestone'] = [ 'data' => Milestone_Controller::prepare_milestone( $milestone, $scope . 'milestone.' ) ];
@@ -403,6 +401,19 @@ class Task_List_Controller extends RestController {
     }
 
     /**
+     * A list's milestone (Milestone_Store::for_item()).
+     *
+     * @param int $list_id List id.
+     *
+     * @return Milestone|null
+     */
+    private static function milestone_of( $list_id ) {
+        return Prefetch::get( 'list.milestone', $list_id, function ( $ids ) {
+            return ( new Milestone_Store() )->for_items( 'task_list', $ids );
+        } );
+    }
+
+    /**
      * Users of a list (Task_List_Store::user_ids()).
      *
      * @param int $list_id List id.
@@ -430,12 +441,17 @@ class Task_List_Controller extends RestController {
                 return $list->get_id();
             }, $lists ) );
 
-            $users = [];
+            $users      = [];
+            $milestones = [];
 
             foreach ( $lists as $list ) {
                 array_push( $users, $list->created_by, $list->updated_by );
+
+                $milestone  = self::milestone_of( $list->get_id() );
+                $milestones = $milestone ? array_merge( $milestones, [ $milestone->get_id() ] ) : $milestones;
             }
 
+            Milestone_Controller::want_milestones( $milestones );
             User_Response::prime( $users );
 
             return array_map( function ( Task_List $list ) use ( $scope ) {

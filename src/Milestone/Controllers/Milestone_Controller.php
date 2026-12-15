@@ -4,6 +4,7 @@ namespace WeDevs\PM\Milestone\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
@@ -89,7 +90,7 @@ class Milestone_Controller extends RestController {
         $per_page   = $per_page ? $per_page : 15;
         $milestones = $this->store->paginate( $where, $per_page, $page, '', $extra );
 
-        return $this->collection_response( array_map( [ __CLASS__, 'prepare_milestone' ], $milestones['items'] ), $milestones['total'], $per_page, $page );
+        return $this->collection_response( self::prepare_milestones( $milestones['items'] ), $milestones['total'], $per_page, $page );
     }
 
     public function show( WP_REST_Request $request ) {
@@ -378,8 +379,12 @@ class Milestone_Controller extends RestController {
     public static function prepare_milestone( Milestone $milestone, $scope = '' ) {
         $store      = new Milestone_Store();
         $id         = $milestone->get_id();
-        $task_count = $store->task_count( $id );
-        $achieve    = wedevs_pm_make_carbon_date( $store->achieve_date( $id ) );
+        $task_count = Prefetch::get( 'milestone.task_count', $id, function ( $ids ) use ( $store ) {
+            return $store->task_counts( $ids );
+        } );
+        $achieve    = wedevs_pm_make_carbon_date( Prefetch::get( 'milestone.achieve', $id, function ( $ids ) use ( $store ) {
+            return $store->achieve_dates( $ids );
+        } ) );
         $progress   = $task_count['total'] ? (int) round( ( $task_count['completed'] / $task_count['total'] ) * 100 ) : 0;
 
         $data = [
@@ -394,10 +399,12 @@ class Milestone_Controller extends RestController {
             'health'       => self::health( $milestone, $achieve, $progress ),
             'task_count'   => $task_count,
             'created_at'   => wedevs_pm_format_date( $milestone->created_at ),
-            'meta'         => array_merge( $store->meta_values( 'milestone', $id ), [
-                'total_task_list'        => count( $store->linked_ids( $id, 'task_list' ) ),
-                'total_discussion_board' => count( $store->linked_ids( $id, 'discussion_board' ) ),
-                'total_direct_tasks'     => count( $store->linked_ids( $id, 'task' ) ),
+            'meta'         => array_merge( Prefetch::get( 'milestone.meta', $id, function ( $ids ) use ( $store ) {
+                return $store->meta_values_of( 'milestone', $ids );
+            }, [] ), [
+                'total_task_list'        => count( self::linked( $id, 'task_list' ) ),
+                'total_discussion_board' => count( self::linked( $id, 'discussion_board' ) ),
+                'total_direct_tasks'     => count( self::linked( $id, 'task' ) ),
             ] ),
         ];
 
@@ -426,6 +433,61 @@ class Milestone_Controller extends RestController {
         }
 
         return $data;
+    }
+
+    /**
+     * Milestones as prepare_milestone() answers them, their counts, dates and
+     * meta read for all of them at once.
+     *
+     * @param Milestone[] $milestones Milestones.
+     * @param string      $scope      Include path of each milestone.
+     *
+     * @return array[]
+     */
+    public static function prepare_milestones( array $milestones, $scope = '' ) {
+        return Prefetch::run( function () use ( $milestones, $scope ) {
+            $users = [];
+
+            foreach ( $milestones as $milestone ) {
+                array_push( $users, $milestone->created_by, $milestone->updated_by );
+            }
+
+            self::want_milestones( array_map( function ( Milestone $milestone ) {
+                return $milestone->get_id();
+            }, $milestones ) );
+            User_Response::prime( $users );
+
+            return array_map( function ( Milestone $milestone ) use ( $scope ) {
+                return self::prepare_milestone( $milestone, $scope );
+            }, $milestones );
+        } );
+    }
+
+    /**
+     * Queue milestones for the batched reads of prepare_milestone() (inside a Prefetch::run()).
+     *
+     * @param int[] $milestone_ids Milestone ids.
+     *
+     * @return void
+     */
+    public static function want_milestones( array $milestone_ids ) {
+        foreach ( [ 'milestone.task_count', 'milestone.achieve', 'milestone.meta', 'milestone.linked.task_list', 'milestone.linked.discussion_board', 'milestone.linked.task' ] as $group ) {
+            Prefetch::want( $group, $milestone_ids );
+        }
+    }
+
+    /**
+     * Ids of a milestone's items of $type (Milestone_Store::linked_ids()).
+     *
+     * @param int    $milestone_id Milestone id.
+     * @param string $type         task, task_list or discussion_board.
+     *
+     * @return int[]
+     */
+    private static function linked( $milestone_id, $type ) {
+        return Prefetch::get( 'milestone.linked.' . $type, $milestone_id, function ( $ids ) use ( $type ) {
+            return ( new Milestone_Store() )->linked_ids_of( $ids, $type );
+        }, [] );
     }
 
     /**
@@ -477,9 +539,7 @@ class Milestone_Controller extends RestController {
         $found = ( new Discussion_Board_Store() )->in_milestone( $milestone->get_id(), 10, $page, Discussion_Board_Controller::privacy_sql( 'd' ) );
 
         return [
-            'data' => array_map( function ( $board ) use ( $scope ) {
-                return Discussion_Board_Controller::prepare_discussion_board( $board, $scope );
-            }, $found['items'] ),
+            'data' => Discussion_Board_Controller::prepare_discussion_boards( $found['items'], $scope ),
             'meta' => [ 'pagination' => self::pagination( $found['total'], count( $found['items'] ), 10, $page ) ],
         ];
     }
@@ -505,9 +565,9 @@ class Milestone_Controller extends RestController {
             . ( $hidden ? ' AND b.id NOT IN (' . implode( ',', array_map( 'absint', $hidden ) ) . ')' : '' );
         $total      = (int) $wpdb->get_var( 'SELECT COUNT(*)' . $from ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
         $rows       = $total ? $wpdb->get_results( 'SELECT b.*' . $from . $wpdb->prepare( ' ORDER BY b.created_at DESC LIMIT %d OFFSET %d', 10, ( $page - 1 ) * 10 ) ) : []; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
-        $items      = array_map( function ( $row ) use ( $scope ) {
-            return Task_List_Controller::prepare_list( new Task_List( $row ), $scope );
-        }, (array) $rows );
+        $items      = Task_List_Controller::prepare_lists( array_map( function ( $row ) {
+            return new Task_List( $row );
+        }, (array) $rows ), $scope );
 
         return [
             'data' => $items,

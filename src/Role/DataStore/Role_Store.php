@@ -20,38 +20,62 @@ class Role_Store extends Base_Store {
     protected $model = Role::class;
 
     /**
-     * Per request: role id => slug, null until read.
+     * Per request: role id => Role, by id; null until read.
      *
-     * @var array|null
+     * @var Role[]|null
      */
-    private static $slugs = null;
+    private static $all = null;
 
     /**
-     * Forget the per-request slugs after a write.
+     * Forget the per-request roles after a write.
      *
      * @return void
      */
     public static function flush() {
-        self::$slugs = null;
+        self::$all = null;
     }
 
     /**
-     * A role's slug; all roles are read once per request.
+     * Every role, read once per request.
+     *
+     * @return Role[] Id => role, by id.
+     */
+    private function all() {
+        if ( null === self::$all ) {
+            self::$all = [];
+
+            foreach ( $this->query() as $role ) {
+                self::$all[ $role->get_id() ] = $role;
+            }
+        }
+
+        return self::$all;
+    }
+
+    /**
+     * A role's slug.
      *
      * @param int $role_id Role id.
      *
      * @return string|null Null when the role does not exist.
      */
     public function slug( $role_id ) {
-        if ( null === self::$slugs ) {
-            self::$slugs = [];
+        $all = $this->all();
 
-            foreach ( $this->query() as $role ) {
-                self::$slugs[ $role->get_id() ] = $role->slug;
-            }
-        }
+        return isset( $all[ (int) $role_id ] ) ? $all[ (int) $role_id ]->slug : null;
+    }
 
-        return isset( self::$slugs[ (int) $role_id ] ) ? self::$slugs[ (int) $role_id ] : null;
+    /**
+     * Ids of the active roles (status 1), by id.
+     *
+     * @return int[]
+     */
+    public function active_ids() {
+        return array_values( array_map( function ( Role $role ) {
+            return $role->get_id();
+        }, array_filter( $this->all(), function ( Role $role ) {
+            return 1 === (int) $role->status;
+        } ) ) );
     }
 
     /**

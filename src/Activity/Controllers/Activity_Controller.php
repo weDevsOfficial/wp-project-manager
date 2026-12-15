@@ -4,6 +4,7 @@ namespace WeDevs\PM\Activity\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Project\DataStore\Project_Store;
@@ -49,9 +50,25 @@ class Activity_Controller extends RestController {
      * @return array[]
      */
     public static function prepare_activities( array $activities, $scope = '' ) {
-        return array_map( function ( $activity ) use ( $scope ) {
-            return self::prepare_activity( $activity, $scope );
-        }, $activities );
+        return Prefetch::run( function () use ( $activities, $scope ) {
+            $actors   = [];
+            $projects = [];
+
+            foreach ( $activities as $activity ) {
+                if ( $activity instanceof Activity ) {
+                    $actors[]   = $activity->actor_id;
+                    $projects[] = $activity->project_id;
+                }
+            }
+
+            // Each project is read and serialized once for the page, not once per activity.
+            Prefetch::want( 'activity.project.' . $scope, $projects );
+            User_Response::prime( $actors );
+
+            return array_map( function ( $activity ) use ( $scope ) {
+                return self::prepare_activity( $activity, $scope );
+            }, $activities );
+        } );
     }
 
     /**
@@ -83,7 +100,14 @@ class Activity_Controller extends RestController {
             $message = self::get_activity_message_by_action( $item->action );
         }
 
-        $project = ( new Project_Store() )->read( $item->project_id );
+        $project = Prefetch::get( 'activity.project.' . $scope, $item->project_id, function ( $ids ) use ( $scope ) {
+            $projects = ( new Project_Store() )->read_many( $ids );
+            $data     = Project_Controller::prepare_projects( array_values( $projects ), $scope . 'project.', [] );
+
+            return array_combine( array_keys( $projects ), array_map( function ( $project ) {
+                return [ 'data' => $project ];
+            }, $data ) );
+        }, [ 'data' => [] ] );
 
         return [
             'id'            => (int) $item->id,
@@ -95,7 +119,7 @@ class Activity_Controller extends RestController {
             'resource_id'   => $item->resource_id,
             'resource_type' => $item->resource_type,
             'actor'         => User_Response::item( $item->actor_id ),
-            'project'       => $project ? [ 'data' => Project_Controller::prepare_project( $project, $scope . 'project.', [] ) ] : [ 'data' => [] ],
+            'project'       => $project,
         ];
     }
 

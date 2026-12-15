@@ -74,6 +74,53 @@ class User_Response {
     }
 
     /**
+     * prime() for the members of many projects: one query for all their roles.
+     *
+     * @param array $members Project id => user ids.
+     *
+     * @return void
+     */
+    public static function prime_members( array $members ) {
+        global $wpdb;
+
+        $pairs = [];
+
+        foreach ( $members as $project_id => $user_ids ) {
+            foreach ( (array) $user_ids as $user_id ) {
+                $key = absint( $user_id ) . ':' . absint( $project_id );
+
+                if ( absint( $user_id ) && absint( $project_id ) && ! isset( self::$roles[ $key ] ) ) {
+                    $pairs[ $key ] = [ absint( $user_id ), absint( $project_id ) ];
+                }
+            }
+        }
+
+        if ( ! $pairs ) {
+            return;
+        }
+
+        $user_ids     = array_unique( array_column( $pairs, 0 ) );
+        $project_ids  = array_unique( array_column( $pairs, 1 ) );
+        $tb_role_user = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
+        $tb_roles     = esc_sql( wedevs_pm_tb_prefix() . 'pm_roles' );
+        $roles        = [];
+
+        cache_users( array_values( $user_ids ) );
+
+        foreach ( (array) $wpdb->get_results( "SELECT ru.user_id, ru.project_id, r.id, r.title, r.description, r.created_at, r.slug FROM {$tb_role_user} ru INNER JOIN {$tb_roles} r ON r.id = ru.role_id WHERE ru.user_id IN (" . implode( ',', $user_ids ) . ') AND ru.project_id IN (' . implode( ',', $project_ids ) . ')' ) as $role ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+            $key = (int) $role->user_id . ':' . (int) $role->project_id;
+
+            if ( isset( $pairs[ $key ] ) && ! isset( $roles[ $key ][ $role->id ] ) ) {
+                $roles[ $key ][ $role->id ] = self::role_row( $role );
+            }
+        }
+
+        foreach ( $pairs as $key => $pair ) {
+            self::$roles[ $key ] = isset( $roles[ $key ] ) ? array_values( $roles[ $key ] ) : [];
+        }
+    }
+
+    /**
      * A user wrapped as { data: {...} }, or { data: [] } when there is none.
      *
      * @param int|\WP_User|null $user       User or id.
@@ -193,16 +240,25 @@ class User_Response {
                 continue;
             }
 
-            $users[ (int) $role->user_id ][ $role->id ] = [
-                'id'          => (int) $role->id,
-                'title'       => $role->title,
-                'description' => $role->description,
-                'created_at'  => wedevs_pm_format_date( $role->created_at ),
-                'slug'        => $role->slug,
-            ];
+            $users[ (int) $role->user_id ][ $role->id ] = self::role_row( $role );
         }
 
         return array_map( 'array_values', $users );
+    }
+
+    /**
+     * @param object $role Role row.
+     *
+     * @return array
+     */
+    private static function role_row( $role ) {
+        return [
+            'id'          => (int) $role->id,
+            'title'       => $role->title,
+            'description' => $role->description,
+            'created_at'  => wedevs_pm_format_date( $role->created_at ),
+            'slug'        => $role->slug,
+        ];
     }
 
     /**

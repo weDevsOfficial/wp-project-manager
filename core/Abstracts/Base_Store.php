@@ -517,6 +517,24 @@ abstract class Base_Store implements Data_Store {
     }
 
     /**
+     * read() of many ids in one query.
+     *
+     * @param int[] $ids Ids.
+     *
+     * @return Base_Model[] Id => row; missing ids are left out.
+     */
+    public function read_many( array $ids ) {
+        $ids  = array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+        $rows = [];
+
+        foreach ( $ids ? $this->query( [ 'where' => [ 'id' => $ids ] ] ) : [] as $row ) {
+            $rows[ $row->get_id() ] = $row;
+        }
+
+        return $rows;
+    }
+
+    /**
      * Row counts per value of $column, for many values in one grouped query.
      *
      * @param string $column Column to group by (the model's).
@@ -546,6 +564,35 @@ abstract class Base_Store implements Data_Store {
         }
 
         return $counts;
+    }
+
+    /**
+     * The first row (by id) per value of $column, for many values in one query,
+     * as find_first() reads one.
+     *
+     * @param string $column Column (the model's).
+     * @param int[]  $ids    Values of $column.
+     * @param array  $where  More conditions, as query()'s where.
+     *
+     * @return Base_Model[] Value => row; values without rows are left out.
+     */
+    public function first_of( $column, array $ids, array $where = [] ) {
+        $ids   = array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
+        $first = [];
+
+        if ( ! $ids ) {
+            return [];
+        }
+
+        $where[ $column ] = $ids;
+
+        foreach ( $this->query( [ 'where' => $where ] ) as $row ) {
+            if ( ! isset( $first[ (int) $row->get_prop( $column ) ] ) ) {
+                $first[ (int) $row->get_prop( $column ) ] = $row;
+            }
+        }
+
+        return $first;
     }
 
     /**

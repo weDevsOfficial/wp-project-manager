@@ -154,22 +154,4 @@ class Task_List_Store extends Base_Store {
 
         return $users;
     }
-
-    /**
-     * Lists by id, for read() of many.
-     *
-     * @param int[] $list_ids List ids.
-     *
-     * @return Task_List[] Id => list; missing ids are left out.
-     */
-    public function read_many( array $list_ids ) {
-        $list_ids = array_values( array_unique( array_filter( array_map( 'absint', $list_ids ) ) ) );
-        $lists    = [];
-
-        foreach ( $list_ids ? $this->query( [ 'where' => [ 'id' => $list_ids ] ] ) : [] as $list ) {
-            $lists[ $list->get_id() ] = $list;
-        }
-
-        return $lists;
-    }
 }

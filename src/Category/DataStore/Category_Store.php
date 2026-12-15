@@ -57,6 +57,37 @@ class Category_Store extends Base_Store {
     }
 
     /**
+     * for_project() of many projects in one query.
+     *
+     * @param int[] $project_ids Project ids.
+     *
+     * @return array Project id => Category[]; projects without categories are left out.
+     */
+    public function for_projects( array $project_ids ) {
+        global $wpdb;
+
+        $project_ids = array_values( array_unique( array_filter( array_map( 'absint', $project_ids ) ) ) );
+        $categories  = [];
+
+        if ( ! $project_ids ) {
+            return [];
+        }
+
+        $table = esc_sql( Category::table() );
+        $pivot = esc_sql( wedevs_pm_tb_prefix() . 'pm_category_project' );
+        $rows  = $wpdb->get_results( "SELECT c.*, cp.project_id AS pm_project_id FROM {$table} c INNER JOIN {$pivot} cp ON cp.category_id = c.id WHERE cp.project_id IN (" . implode( ',', $project_ids ) . ')' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, absint ids.
+
+        foreach ( (array) $rows as $row ) {
+            $project_id = (int) $row->pm_project_id;
+
+            unset( $row->pm_project_id );
+            $categories[ $project_id ][] = new Category( $row );
+        }
+
+        return $categories;
+    }
+
+    /**
      * A project's categories.
      *
      * @param int $project_id Project id.

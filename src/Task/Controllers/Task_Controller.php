@@ -324,36 +324,49 @@ class Task_Controller extends RestController {
     public static function prepare_tasks( array $tasks, $scope = '', array $orders = [] ) {
         // Each task's lists, meta, counts, assignees and type are read for the whole page at once.
         return Prefetch::run( function () use ( $tasks, $scope, $orders ) {
-            $ids   = array_map( function ( Task $task ) {
-                return $task->get_id();
-            }, $tasks );
-            $users = [];
-
-            foreach ( [ 'task.list', 'task.meta', 'task.comments', 'task.files', 'task.boards', 'task.assignees', 'task.users', 'task.type' ] as $group ) {
-                Prefetch::want( $group, $ids );
-            }
-
-            Prefetch::want( 'task.order', array_diff( $ids, array_keys( $orders ) ) );
-
-            $list_ids = array_filter( array_map( [ __CLASS__, 'list_id_of' ], $ids ) );
-
-            Prefetch::want( 'list.row', $list_ids );
-            Task_List_Controller::want_lists( $list_ids );
-
-            foreach ( $tasks as $task ) {
-                array_push( $users, $task->created_by, $task->updated_by, $task->completed_by );
-
-                foreach ( self::assigned_rows( $task->get_id() ) as $row ) {
-                    $users[] = $row->ID;
-                }
-            }
-
-            User_Response::prime( $users );
+            self::want_tasks( $tasks, $orders );
 
             return array_map( function ( Task $task ) use ( $scope, $orders ) {
                 return self::prepare_task( $task, $scope, isset( $orders[ $task->get_id() ] ) ? $orders[ $task->get_id() ] : null );
             }, $tasks );
         } );
+    }
+
+    /**
+     * Queue tasks for the batched reads of prepare_task() (inside a Prefetch::run()),
+     * and load their lists' ids, assignees and users now.
+     *
+     * @param Task[] $tasks  Tasks.
+     * @param int[]  $orders Task id => order; the others read their first link's order.
+     *
+     * @return void
+     */
+    public static function want_tasks( array $tasks, array $orders = [] ) {
+        $ids   = array_map( function ( Task $task ) {
+            return $task->get_id();
+        }, $tasks );
+        $users = [];
+
+        foreach ( [ 'task.list', 'task.meta', 'task.comments', 'task.files', 'task.boards', 'task.assignees', 'task.users', 'task.type' ] as $group ) {
+            Prefetch::want( $group, $ids );
+        }
+
+        Prefetch::want( 'task.order', array_diff( $ids, array_keys( $orders ) ) );
+
+        $list_ids = array_filter( array_map( [ __CLASS__, 'list_id_of' ], $ids ) );
+
+        Prefetch::want( 'list.row', $list_ids );
+        Task_List_Controller::want_lists( $list_ids );
+
+        foreach ( $tasks as $task ) {
+            array_push( $users, $task->created_by, $task->updated_by, $task->completed_by );
+
+            foreach ( self::assigned_rows( $task->get_id() ) as $row ) {
+                $users[] = $row->ID;
+            }
+        }
+
+        User_Response::prime( $users );
     }
 
     /**

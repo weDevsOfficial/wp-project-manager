@@ -73,9 +73,7 @@ class Project_Store extends Base_Store {
      * @return int[]
      */
     public static function active_role_ids() {
-        return array_map( function ( $role ) {
-            return $role->get_id();
-        }, ( new Role_Store() )->query( [ 'where' => [ 'status' => 1 ] ] ) );
+        return ( new Role_Store() )->active_ids();
     }
 
     /**
@@ -96,6 +94,37 @@ class Project_Store extends Base_Store {
         $roles     = $roles ? implode( ',', array_map( 'absint', $roles ) ) : '0';
 
         return $wpdb->prepare( "EXISTS ( SELECT 1 FROM {$role_user} ru WHERE {$column} = ru.project_id AND ru.role_id IN ({$roles}) AND ru.user_id = %d )", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, ints, column from code.
+    }
+
+    /**
+     * user_ids() of many projects in one query (any active role).
+     *
+     * @param int[] $project_ids Project ids.
+     *
+     * @return array Project id => user ids; projects without members are left out.
+     */
+    public function user_ids_of( array $project_ids ) {
+        global $wpdb;
+
+        $project_ids = array_values( array_unique( array_filter( array_map( 'absint', $project_ids ) ) ) );
+
+        if ( ! $project_ids ) {
+            return [];
+        }
+
+        $users     = esc_sql( $wpdb->users );
+        $role_user = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
+        $roles     = self::active_role_ids();
+        $roles     = $roles ? implode( ',', array_map( 'absint', $roles ) ) : '0';
+        $ids       = [];
+        // By role row, the order the one-project query reads them in (project_id index).
+        $rows      = $wpdb->get_results( "SELECT {$role_user}.project_id, {$users}.ID FROM {$users} INNER JOIN {$role_user} ON {$users}.ID = {$role_user}.user_id WHERE {$role_user}.project_id IN (" . implode( ',', $project_ids ) . ") AND role_id IN ({$roles}) ORDER BY {$role_user}.id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped, ints.
+
+        foreach ( (array) $rows as $row ) {
+            $ids[ (int) $row->project_id ][] = (int) $row->ID;
+        }
+
+        return $ids;
     }
 
     /**

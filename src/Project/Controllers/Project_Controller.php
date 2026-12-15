@@ -8,6 +8,7 @@ use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\User\REST\Users_Controller;
+use WeDevs\PM\User\Helper\User_Response;
 use WeDevs\PM\Category\DataStore\Category_Store;
 use WeDevs\PM\Category\REST\Categories_Controller;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
@@ -20,6 +21,7 @@ use WeDevs\PM\Task_List\Controllers\Task_List_Controller;
 use WeDevs\PM\Task\Controllers\Task_Controller;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
@@ -121,9 +123,7 @@ class Project_Controller extends RestController {
 			$per_page = $projects['total'] ?: 15;
 		}
 
-		$items = array_map( function ( Project $project ) {
-			return self::prepare_project( $project );
-		}, $projects['items'] );
+		$items = self::prepare_projects( $projects['items'] );
 
 		return [
 			'data' => $items,
@@ -149,9 +149,18 @@ class Project_Controller extends RestController {
      * @return array
      */
     public static function prepare_project( Project $item, $scope = '', $defaults = null, $my_tasks = null ) {
-		$listmeta = wedevs_pm_get_meta( $item->id, $item->id, 'task_list', 'list-inbox' );
+		$listmeta = Prefetch::get( 'project.inbox', $item->get_id(), function ( $ids ) {
+			return ( new Meta_Store() )->of_projects( 'task_list', 'list-inbox', $ids );
+		} );
 		$listmeta = $listmeta ? $listmeta->meta_value : 0;
-		$favourite = $item->favourite;
+		// As the model's favourite accessor reads it.
+		$favourite = Prefetch::get( 'project.favourite', $item->get_id(), function ( $ids ) {
+			return ( new Meta_Store() )->first_of( 'project_id', $ids, [
+				'meta_key'    => 'favourite_project', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+				'entity_type' => 'project',
+				'entity_id'   => get_current_user_id(),
+			] );
+		} );
 
 		$data = apply_filters( 'wedevs_pm_project_transformer', [
 			'id'                  => (int) $item->id,
@@ -183,13 +192,15 @@ class Project_Controller extends RestController {
 				case 'categories':
 					$data['categories'] = [ 'data' => array_map( function ( $category ) {
 						return Categories_Controller::prepare_category( $category );
-					}, ( new Category_Store() )->for_project( $item->id ) ) ];
+					}, Prefetch::get( 'project.categories', $item->get_id(), function ( $ids ) {
+						return ( new Category_Store() )->for_projects( $ids );
+					}, [] ) ) ];
 					break;
 
 				case 'assignees':
 					$data['assignees'] = [ 'data' => array_map( function ( $user_id ) use ( $item, $scope ) {
 						return Users_Controller::prepare_user( $user_id, $item->id, $scope . 'assignees.' );
-					}, ( new Project_Store() )->user_ids( $item->id ) ) ];
+					}, self::member_ids( $item->get_id() ) ) ];
 					break;
 
 				case 'meta':
@@ -202,9 +213,7 @@ class Project_Controller extends RestController {
 					// Private lists stay out unless the user made them, as in the lists endpoint.
 					$extra = Privacy::where_visible( 'task_list', 'id', $wpdb->prepare( 'created_by = %d', get_current_user_id() ) );
 
-					$data['task_lists'] = [ 'data' => array_map( function ( $list ) use ( $scope ) {
-						return Task_List_Controller::prepare_list( $list, $scope . 'task_lists.' );
-					}, ( new Task_List_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => $extra ] ) ) ];
+					$data['task_lists'] = [ 'data' => Task_List_Controller::prepare_lists( ( new Task_List_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => $extra ] ), $scope . 'task_lists.' ) ];
 					break;
 
 				case 'tasks':
@@ -228,29 +237,139 @@ class Project_Controller extends RestController {
      * @return array
      */
     private static function project_meta( Project $item ) {
-		$tasks                  = new Task_Store();
-		// Private lists and tasks the user may not see are not counted.
-		$visible                = Privacy::where_visible( 'task', 'id' );
-		$task_count             = $tasks->count( [ 'where' => [ 'project_id' => $item->id, 'parent_id' => 0 ], 'extra' => $visible ] );
-		$complete_tasks_count   = $tasks->count( [ 'where' => [ 'project_id' => $item->id, 'parent_id' => 0, 'status' => Task::COMPLETE ], 'extra' => $visible ] );
-		// The old query added status = 0 to the status = 1 one, so this has always been 0.
-		$incomplete_tasks_count = 0;
-		$subtask_count          = $tasks->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => ' AND parent_id != 0' ] );
-		// Private discussions, milestones and files the user may not see are not counted.
-		$private_files          = ( new File_Store() )->private_ids( $item->id );
+		return Prefetch::get( 'project.meta', $item->get_id(), function ( $ids ) {
+			return self::project_counts( $ids );
+		} );
+    }
 
-		return [
-			'total_task_lists'        => ( new Task_List_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Privacy::where_visible( 'task_list', 'id' ) ] ),
-			'total_tasks'             => $task_count,
-			'total_complete_tasks'    => $complete_tasks_count,
-			'total_incomplete_tasks'  => $incomplete_tasks_count,
-			'total_subtasks'          => $subtask_count,
-			'total_discussion_boards' => ( new Discussion_Board_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Discussion_Board_Controller::privacy_sql() ] ),
-			'total_milestones'        => ( new Milestone_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Milestone_Controller::privacy_sql() ] ),
-			'total_comments'          => ( new Comment_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => " AND commentable_type != 'task_activity'" ] ),
-			'total_files'             => ( new File_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => $private_files ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', $private_files ) ) . ')' : '' ] ),
-			'total_activities'        => ( new Activity_Store() )->count( [ 'where' => [ 'project_id' => $item->id ] ] ),
+    /**
+     * project_meta() of many projects: one grouped count per kind.
+     *
+     * @param int[] $ids Project ids.
+     *
+     * @return array Project id => counts.
+     */
+    private static function project_counts( array $ids ) {
+		$tasks   = new Task_Store();
+		// Private lists and tasks the user may not see are not counted.
+		$visible = Privacy::where_visible( 'task', 'id' );
+		$total   = $tasks->count_by( 'project_id', $ids, [ 'parent_id' => 0 ], $visible );
+		$done    = $tasks->count_by( 'project_id', $ids, [ 'parent_id' => 0, 'status' => Task::COMPLETE ], $visible );
+		$subs    = $tasks->count_by( 'project_id', $ids, [], ' AND parent_id != 0' );
+		// Private discussions, milestones and files the user may not see are not counted.
+		$private = ( new File_Store() )->private_ids_of( $ids );
+		$counts  = [
+			'total_task_lists'        => ( new Task_List_Store() )->count_by( 'project_id', $ids, [], Privacy::where_visible( 'task_list', 'id' ) ),
+			'total_tasks'             => $total,
+			'total_complete_tasks'    => $done,
+			// The old query added status = 0 to the status = 1 one, so this has always been 0.
+			'total_incomplete_tasks'  => [],
+			'total_subtasks'          => $subs,
+			'total_discussion_boards' => ( new Discussion_Board_Store() )->count_by( 'project_id', $ids, [], Discussion_Board_Controller::privacy_sql() ),
+			'total_milestones'        => ( new Milestone_Store() )->count_by( 'project_id', $ids, [], Milestone_Controller::privacy_sql() ),
+			'total_comments'          => ( new Comment_Store() )->count_by( 'project_id', $ids, [], " AND commentable_type != 'task_activity'" ),
+			'total_files'             => ( new File_Store() )->count_by( 'project_id', $ids, [], $private ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', $private ) ) . ')' : '' ),
+			'total_activities'        => ( new Activity_Store() )->count_by( 'project_id', $ids ),
 		];
+		$meta    = [];
+
+		foreach ( $ids as $id ) {
+			foreach ( $counts as $key => $by_project ) {
+				$meta[ $id ][ $key ] = isset( $by_project[ $id ] ) ? $by_project[ $id ] : 0;
+			}
+		}
+
+		return $meta;
+    }
+
+    /**
+     * A project's tasks the user may see, by id (one query for the projects of a page).
+     *
+     * @param int $project_id Project id.
+     *
+     * @return Task[]
+     */
+    private static function visible_tasks( $project_id ) {
+		return Prefetch::get( 'project.tasks', $project_id, function ( $ids ) {
+			$tasks = [];
+
+			foreach ( ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $ids ], 'extra' => Privacy::where_visible( 'task', 'id' ) ] ) as $task ) {
+				$tasks[ (int) $task->project_id ][] = $task;
+			}
+
+			return $tasks;
+		}, [] );
+    }
+
+    /**
+     * Members of a project (Project_Store::user_ids()).
+     *
+     * @param int $project_id Project id.
+     *
+     * @return int[]
+     */
+    private static function member_ids( $project_id ) {
+		return Prefetch::get( 'project.users', $project_id, function ( $ids ) {
+			return ( new Project_Store() )->user_ids_of( $ids );
+		}, [] );
+    }
+
+    /**
+     * Projects as prepare_project() answers them, their inbox, favourite,
+     * categories, members and counts read for all of them at once.
+     *
+     * @param Project[]  $projects Projects.
+     * @param string     $scope    Include path of each project.
+     * @param array|null $defaults See prepare_project().
+     * @param array      $my_tasks For My Tasks: prepare_project()'s $my_tasks of each project, by the keys of $projects.
+     *
+     * @return array[]
+     */
+    public static function prepare_projects( array $projects, $scope = '', $defaults = null, array $my_tasks = [] ) {
+		return Prefetch::run( function () use ( $projects, $scope, $defaults, $my_tasks ) {
+			$ids     = array_map( function ( Project $project ) {
+				return $project->get_id();
+			}, $projects );
+			$members = [];
+			$users   = [];
+
+			foreach ( [ 'project.inbox', 'project.favourite', 'project.categories', 'project.users', 'project.meta' ] as $group ) {
+				Prefetch::want( $group, $ids );
+			}
+
+			foreach ( $projects as $project ) {
+				array_push( $users, $project->created_by, $project->updated_by );
+				$members[ $project->get_id() ] = self::member_ids( $project->get_id() );
+			}
+
+			User_Response::prime( $users );
+			User_Response::prime_members( $members );
+
+			if ( $my_tasks ) {
+				$tasks = [];
+
+				foreach ( $my_tasks as $key => $item ) {
+					if ( true === $item ) {
+						Prefetch::want( 'project.tasks', [ $projects[ $key ]->get_id() ] );
+					}
+				}
+
+				foreach ( $my_tasks as $key => $item ) {
+					$tasks = array_merge( $tasks, is_array( $item ) ? $item : self::visible_tasks( $projects[ $key ]->get_id() ) );
+				}
+
+				// The tasks of every project are then read together.
+				Task_Controller::want_tasks( $tasks );
+			}
+
+			$data = [];
+
+			foreach ( $projects as $key => $project ) {
+				$data[] = self::prepare_project( $project, $scope, $defaults, isset( $my_tasks[ $key ] ) ? $my_tasks[ $key ] : null );
+			}
+
+			return $data;
+		} );
     }
 
     /**
@@ -277,7 +396,7 @@ class Project_Controller extends RestController {
      * @return array
      */
     private static function my_tasks( Project $item, $scope, $tasks ) {
-		$tasks    = is_array( $tasks ) ? $tasks : ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Privacy::where_visible( 'task', 'id' ) ] );
+		$tasks    = is_array( $tasks ) ? $tasks : self::visible_tasks( $item->get_id() );
 		$defaults = function () {
 			return [ 'assignees' ];
 		};

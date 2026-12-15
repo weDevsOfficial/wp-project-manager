@@ -34,6 +34,33 @@ class Meta_Store extends Base_Store {
     }
 
     /**
+     * For many projects, the first row of a key whose entity is the project
+     * itself (entity_id = project_id = the id), as wedevs_pm_get_meta( $id, $id, ... ) reads one.
+     *
+     * @param string $entity_type Entity type.
+     * @param string $key         meta_key.
+     * @param int[]  $project_ids Project ids.
+     *
+     * @return Meta[] Project id => row; projects without the row are left out.
+     */
+    public function of_projects( $entity_type, $key, array $project_ids ) {
+        $project_ids = array_values( array_unique( array_filter( array_map( 'absint', $project_ids ) ) ) );
+        $rows        = [];
+
+        if ( ! $project_ids ) {
+            return [];
+        }
+
+        foreach ( $this->query( [ 'where' => [ 'entity_id' => $project_ids, 'entity_type' => $entity_type, 'meta_key' => $key, 'project_id' => $project_ids ] ] ) as $meta ) { // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+            if ( (int) $meta->entity_id === (int) $meta->project_id && ! isset( $rows[ (int) $meta->entity_id ] ) ) {
+                $rows[ (int) $meta->entity_id ] = $meta;
+            }
+        }
+
+        return $rows;
+    }
+
+    /**
      * Rows of one key in a project (kanban automation, ...), in id order.
      *
      * @param int    $project_id  Project id.
