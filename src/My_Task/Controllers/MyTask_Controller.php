@@ -117,7 +117,7 @@ class MyTask_Controller extends RestController {
         $start = $request->get_param( 'start' );
 
         try {
-            $date  = new \DateTimeImmutable( $start );
+            $date  = new \DateTimeImmutable( is_scalar( $start ) ? (string) $start : '' );
             $start = $date->format( 'Y-m-d' );
         } catch ( \Exception $exception ) {
             return new \WP_Error( 400, esc_html__( 'Starting date is not valid. Please re-check your request.', 'wedevs-project-manager' ) );
