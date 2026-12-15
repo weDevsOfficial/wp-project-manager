@@ -804,7 +804,7 @@ class Task_List_Controller extends RestController {
             $list_id = empty( $order['id'] ) ? '' : intval( $order['id'] );
 
             $boards = new Board_Store();
-            $board  = $boards->find_first( [ 'id' => $list_id, 'type' => 'task_list' ] );
+            $board  = $boards->find_first( [ 'id' => $list_id, 'type' => 'task_list', 'project_id' => intval( $this->url_param( $request, 'project_id' ) ) ] );
 
             if ( $board ) {
                 $boards->update_item( $board, [ 'order' => $index ] );
