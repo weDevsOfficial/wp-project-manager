@@ -92,6 +92,7 @@ class Task {
 	public static function get_taskscsv( WP_REST_Request $request ) {
 		$self   = self::getInstance();
 		$params = $request->get_params();
+		$params['with'] = 'task_list,project';
 		$single = wedevs_pm_is_single_query( $params );
 
 		if ( $single && ! absint( $params['id'] ) ) {
