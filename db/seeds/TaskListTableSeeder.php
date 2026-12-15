@@ -4,6 +4,7 @@ use Illuminate\Database\Seeder;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use Carbon\Carbon;
 
 /**
@@ -83,18 +84,18 @@ class WeDevs_PM_TaskListTableSeeder extends Seeder
             foreach ( $tasks as $row ) {
                 list( $title, $status, $priority, $est_min ) = $row;
 
-                $task = Task::create( [
+                $task = ( new Task_Store() )->create_item( [
                     'title'        => $title,
                     'description'  => '',
                     'estimation'   => $est_min * 60, // seconds in DB
-                    'start_at'     => Carbon::now(),
-                    'due_date'     => Carbon::now()->addDays( 7 + $task_order ),
+                    'start_at'     => Carbon::now()->toDateTimeString(),
+                    'due_date'     => Carbon::now()->addDays( 7 + $task_order )->toDateTimeString(),
                     'priority'     => $priority,
                     'status'       => $status,
                     'is_private'   => 0,
                     'project_id'   => $project_id,
                     'completed_by' => $status == Task::COMPLETE ? $uid : null,
-                    'completed_at' => $status == Task::COMPLETE ? Carbon::now() : null,
+                    'completed_at' => $status == Task::COMPLETE ? Carbon::now()->toDateTimeString() : null,
                     'created_by'   => $uid,
                     'updated_by'   => $uid,
                 ] );

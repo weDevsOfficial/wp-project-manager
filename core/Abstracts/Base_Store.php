@@ -186,7 +186,8 @@ abstract class Base_Store implements Data_Store {
         $new = new $model( array_merge( $old, $fields ) );
 
         if ( false !== $wpdb->update( $model::table(), $changes, [ 'id' => $item->get_id() ] ) ) {
-            do_action( 'wedevs_pm_updated', $new );
+            // The stored row comes second, for listeners that compared against the ORM's original values.
+            do_action( 'wedevs_pm_updated', $new, $item );
             Activity_Log::entry( $new, 'updated', $item );
         }
 

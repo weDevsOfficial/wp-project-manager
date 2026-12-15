@@ -3,7 +3,7 @@ namespace WeDevs\PM\Core\Upgrades;
 use WP_Background_Process;
 use WP_Query;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Role\DataStore\Role_Store;
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM\Common\DataStore\Meta_Store;
@@ -876,7 +876,8 @@ class Upgrade_2_0 extends WP_Background_Process
         
         $description = ($parent === null) ? $post['post_content'] : '';
 
-        $newTask  = $this->save_object( new Task, [
+        // Events off, as save_object() saved it.
+        $newTask  = ( new Task_Store() )->create_item( [
             'title'       => $post['post_title'],
             'description' => $description,
             'status'      => get_post_meta( $post['ID'], '_completed', true),
@@ -890,7 +891,7 @@ class Upgrade_2_0 extends WP_Background_Process
             'updated_by'  => $post['post_author'],
             'created_at'  => $post['post_date'],
             'updated_at'  => $post['post_modified'],
-        ] );
+        ], false );
 
         if( !empty( $post['post_parent'] ) ) {
 
@@ -1267,9 +1268,9 @@ class Upgrade_2_0 extends WP_Background_Process
             return [];
         }
 
-        $task = Task::where('title', $title )->where( 'project_id', $newProject->id )->first();
+        $task = ( new Task_Store() )->find_first( [ 'title' => $title, 'project_id' => $newProject->id ] );
 
-        if( ! $task->id ) {
+        if( ! $task ) {
             return [];
         }
 

@@ -1,0 +1,206 @@
+<?php
+
+namespace WeDevs\PM\Task\DataStore;
+
+use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Core\Abstracts\Base_Model;
+use WeDevs\PM\Core\Abstracts\Base_Store;
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * Task persistence: pm_tasks rows and the task side of their list links.
+ */
+class Task_Store extends Base_Store {
+
+    /**
+     * @var string
+     */
+    protected $model = Task::class;
+
+    /**
+     * Enum column => Task static map of its names.
+     */
+    const ENUMS = [
+        'status'     => 'status',
+        'priority'   => 'priorities',
+        'recurrent'  => 'recurrency',
+        'payable'    => 'payability',
+        'complexity' => 'complexity',
+    ];
+
+    /**
+     * Insert a task. Names and dates are stored the way the ORM's mutators
+     * stored them, and priority defaults to medium as the model did.
+     *
+     * @param array $data   Column values.
+     * @param bool  $events See Base_Store::create_item().
+     *
+     * @return Task|null
+     */
+    public function create_item( array $data, $events = true ) {
+        return parent::create_item( self::normalize( array_merge( [ 'priority' => 1 ], $data ) ), $events );
+    }
+
+    /**
+     * @param Base_Model $item Stored task.
+     * @param array      $data New column values (names or stored values).
+     *
+     * @return Task
+     */
+    public function update_item( Base_Model $item, array $data ) {
+        return parent::update_item( $item, self::normalize( $data ) );
+    }
+
+    /**
+     * Column values as the ORM's mutators stored them: an enum name becomes
+     * its stored value, a stored value or NULL stays, and start_at/due_date become
+     * 'Y-m-d H:i:s' in the site's timezone (null when not a date).
+     *
+     * @param array $data Column values.
+     *
+     * @return array
+     */
+    public static function normalize( array $data ) {
+        foreach ( self::ENUMS as $column => $map ) {
+            // NULL stays NULL, as a copied row kept it.
+            if ( isset( $data[ $column ] ) ) {
+                $names           = Task::$$map;
+                $value           = is_scalar( $data[ $column ] ) ? strtolower( (string) $data[ $column ] ) : '';
+                $data[ $column ] = array_key_exists( $value, $names ) ? $value : array_search( $value, $names ); // phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict -- loose, as the mutator matched.
+            }
+        }
+
+        foreach ( [ 'start_at', 'due_date' ] as $column ) {
+            if ( array_key_exists( $column, $data ) ) {
+                $date            = is_scalar( $data[ $column ] ) ? wedevs_pm_make_carbon_date( $data[ $column ] ) : null;
+                $data[ $column ] = $date ? $date->format( 'Y-m-d H:i:s' ) : null;
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * Id of the first task list the task is in, as the task_list accessor read it.
+     *
+     * @param int $task_id Task id.
+     *
+     * @return int|null
+     */
+    public function list_id( $task_id ) {
+        global $wpdb;
+
+        $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $id         = $wpdb->get_var( $wpdb->prepare( "SELECT b.id FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id = %d AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list' LIMIT 1", $task_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+
+        return null === $id ? null : (int) $id;
+    }
+
+    /**
+     * Tasks linked to a board, each with the link's order, as the board's
+     * relation read them.
+     *
+     * @param int    $board_id   Board id.
+     * @param string $board_type task_list, milestone or kanboard.
+     * @param array  $args       status (int), extra (prepared " AND ..." on t.),
+     *                           orderby (SQL from code), per_page (0 for all), page.
+     *
+     * @return array { items: Task[], orders: int[] (task id => order), total: int }
+     */
+    public function on_board( $board_id, $board_type, array $args = [] ) {
+        global $wpdb;
+
+        $tasks      = esc_sql( Task::table() );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $from       = $wpdb->prepare( " FROM {$tasks} t INNER JOIN {$boardables} l ON t.id = l.boardable_id WHERE l.board_id = %d AND l.boardable_type = 'task' AND l.board_type = %s", $board_id, $board_type ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+
+        if ( isset( $args['status'] ) ) {
+            $from .= $wpdb->prepare( ' AND t.status = %d', $args['status'] );
+        }
+
+        $from    .= isset( $args['extra'] ) ? $args['extra'] : '';
+        $per_page = isset( $args['per_page'] ) ? (int) $args['per_page'] : 0;
+        $total    = $per_page > 0 ? (int) $wpdb->get_var( 'SELECT COUNT(*)' . $from ) : 0; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
+        $order    = empty( $args['orderby'] ) ? '' : ' ORDER BY ' . $args['orderby'];
+        $limit    = $per_page > 0 ? $wpdb->prepare( ' LIMIT %d OFFSET %d', $per_page, ( max( 1, (int) ( $args['page'] ?? 1 ) ) - 1 ) * $per_page ) : '';
+        $rows     = ( $per_page > 0 && ! $total ) ? [] : $wpdb->get_results( 'SELECT t.*, l.order AS pivot_order' . $from . $order . $limit, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above, order from code.
+        $items    = [];
+        $orders   = [];
+
+        foreach ( (array) $rows as $row ) {
+            $orders[ (int) $row['id'] ] = (int) $row['pivot_order'];
+            unset( $row['pivot_order'] );
+            $items[] = new Task( $row );
+        }
+
+        return [ 'items' => $items, 'orders' => $orders, 'total' => $per_page > 0 ? $total : count( $items ) ];
+    }
+
+    /**
+     * Task counts of a list, as its tasks relation counted them.
+     *
+     * @param int    $list_id List id.
+     * @param string $extra   Prepared condition on t. (" AND ..."), or ''.
+     *
+     * @return array { total, complete, incomplete }
+     */
+    public function list_counts( $list_id, $extra = '' ) {
+        global $wpdb;
+
+        $tasks      = esc_sql( Task::table() );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $row        = $wpdb->get_row( $wpdb->prepare( "SELECT COUNT(*) AS total, SUM( CASE WHEN t.status = 1 THEN 1 ELSE 0 END ) AS complete, SUM( CASE WHEN t.status = 0 THEN 1 ELSE 0 END ) AS incomplete FROM {$tasks} t INNER JOIN {$boardables} l ON t.id = l.boardable_id WHERE l.board_id = %d AND l.boardable_type = 'task' AND l.board_type = 'task_list'", $list_id ) . $extra ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, extra prepared by the caller.
+
+        return [
+            'total'      => (int) ( $row->total ?? 0 ),
+            'complete'   => (int) ( $row->complete ?? 0 ),
+            'incomplete' => (int) ( $row->incomplete ?? 0 ),
+        ];
+    }
+
+    /**
+     * Tasks with their comment count (total_comment), in the order the list
+     * screens read them: by link order, highest first.
+     *
+     * @param int[] $task_ids Task ids.
+     *
+     * @return Task[]
+     */
+    public function with_comment_count( array $task_ids ) {
+        global $wpdb;
+
+        $task_ids   = array_values( array_filter( array_map( 'absint', $task_ids ) ) );
+        $task_ids   = $task_ids ? $task_ids : [ 0 ];
+        $tasks      = esc_sql( Task::table() );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $comments   = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
+        $assignees  = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+
+        // The joins and grouping are the old query's, so tasks on several boards sort the same.
+        $rows = $wpdb->get_results( "SELECT {$tasks}.*, count(DISTINCT {$comments}.id) as total_comment FROM {$tasks} LEFT JOIN {$boardables} ON {$tasks}.id = {$boardables}.boardable_id LEFT JOIN {$comments} ON {$tasks}.id = {$comments}.commentable_id AND {$comments}.commentable_type = 'task' LEFT JOIN {$assignees} ON {$tasks}.id = {$assignees}.task_id WHERE {$tasks}.id IN (" . implode( ',', $task_ids ) . ") GROUP BY {$tasks}.id ORDER BY {$boardables}.`order` DESC", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
+
+        return array_map( function ( $row ) {
+            return new Task( $row );
+        }, (array) $rows );
+    }
+
+    /**
+     * Assignee rows of a task joined to their users, as the task's user
+     * relation read them (a missing user drops out).
+     *
+     * @param int $task_id Task id.
+     *
+     * @return object[] Rows with ID, completed_at, assigned_at, started_at, status.
+     */
+    public function assigned_users( $task_id ) {
+        global $wpdb;
+
+        $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+
+        return (array) $wpdb->get_results( $wpdb->prepare( "SELECT u.ID, a.completed_at, a.assigned_at, a.started_at, a.status FROM {$wpdb->users} u INNER JOIN {$assignees} a ON u.ID = a.assigned_to WHERE a.task_id = %d", $task_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+    }
+}

@@ -5,8 +5,6 @@ namespace WeDevs\PM\Project\Models;
 use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
 use WeDevs\PM\Project\Project_Status;
 use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\Role\DataStore\Role_Store;
 
@@ -55,14 +53,6 @@ class Project extends Eloquent {
         return $this->belongsToMany( 'WeDevs\PM\User\Models\User', wedevs_pm_tb_prefix() . 'pm_role_user', 'project_id', 'user_id' )
             ->whereIn( 'role_id', $role_id)
             ->withPivot( 'project_id', 'role_id' ); 
-    }
-
-    public function task_lists() {
-        return $this->hasMany( 'WeDevs\PM\Task_List\Models\Task_List', 'project_id' );
-    }
-
-    public function tasks() {
-        return $this->hasMany( 'WeDevs\PM\Task\Models\Task', 'project_id' );
     }
 
     /**

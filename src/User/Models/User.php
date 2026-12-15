@@ -33,10 +33,6 @@ class User extends Eloquent {
         return $this->belongsToMany( 'WeDevs\PM\Project\Models\Project', wedevs_pm_tb_prefix() . 'pm_role_user', 'user_id', 'project_id' );
     }
 
-    public function tasks() {
-        return $this->belongsToMany( 'WeDevs\PM\Task\Models\Task', wedevs_pm_tb_prefix() . 'pm_assignees','assigned_to', 'task_id' );
-    }
-
     public function scopeMultisite( $q ) {
         global $wpdb;
 

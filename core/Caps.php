@@ -3,7 +3,9 @@
 namespace WeDevs\PM\Core;
 
 use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Task_List\Models\Task_List;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Core\Abstracts\Base_Store;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
@@ -149,7 +151,8 @@ class Caps {
      *
      * Public so add-ons (Pro) bind their own objects the same way.
      *
-     * @param string|Base_Store $model Eloquent model class with id and project_id, or a data store.
+     * @param string|Base_Store $model Eloquent model class with id and project_id, Task::class,
+     *                                Task_List::class, or a data store.
      * @param int    $id         Object id.
      * @param int    $project_id Project id from the route.
      *
@@ -158,6 +161,13 @@ class Caps {
     public static function in_project( $model, $id, $project_id ) {
         if ( ! $id || ! $project_id ) {
             return null;
+        }
+
+        // Task and Task_List are data-store rows now; Pro still passes their class names.
+        $stores = [ Task::class => Task_Store::class, Task_List::class => Task_List_Store::class ];
+
+        if ( is_string( $model ) && isset( $stores[ ltrim( $model, '\\' ) ] ) ) {
+            $model = new $stores[ ltrim( $model, '\\' ) ]();
         }
 
         if ( $model instanceof Base_Store ) {

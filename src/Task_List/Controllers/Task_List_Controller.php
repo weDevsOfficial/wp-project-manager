@@ -4,32 +4,25 @@ namespace WeDevs\PM\Task_List\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Task_List\Models\Task_List;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Common\Privacy;
-use WeDevs\PM\Task\Models\Task;
-use League\Fractal;
-use League\Fractal\Manager as Manager;
-use League\Fractal\Serializer\DataArraySerializer;
-use League\Fractal\Resource\Item as Item;
-use League\Fractal\Resource\Collection as Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
-use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
-use WeDevs\PM\Task_List\Transformers\New_Task_List_Transformer;
-use WeDevs\PM\Task\Transformers\Task_Transformer;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
+use WeDevs\PM\Milestone\Controllers\Milestone_Controller;
+use WeDevs\PM\Comment\Controllers\Comment_Controller;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\Controllers\File_Controller;
 use WeDevs\PM\File\DataStore\File_Store;
-use Illuminate\Pagination\Paginator;
 use WeDevs\PM\Common\DataStore\Board_Store;
-use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
 use WeDevs\PM\Task\Controllers\Task_Controller as Task_Controller;
-use WeDevs\PM\Task\Helper\Task as Helper_Task;
-use WeDevs\PM\Task_List\Helper\Task_List as Helper_List;
+use WeDevs\PM\User\Helper\User_Response;
+use WeDevs\PM\Core\Router\WP_Router;
 use WeDevs\PM\REST\RestController;
 
 
@@ -56,7 +49,6 @@ class Task_List_Controller extends RestController {
         $this->route( 'GET', 'projects/{project_id}/lists/search', 'list_search', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
     }
 
-
     private static $_instance;
 
     public static function getInstance() {
@@ -69,13 +61,10 @@ class Task_List_Controller extends RestController {
 
     public function index( WP_REST_Request $request ) {
         global $wpdb;
-        $task_tb                = $wpdb->prefix . 'pm_tasks';
-        $list_tb                = $wpdb->prefix . 'pm_boardables';
 
         $project_id             = intval( $request->get_param( 'project_id' ) );
         $per_page               = intval( $request->get_param( 'per_page' ) );
         $status                 = $request->get_param( 'status' );
-        $list_id                = $request->get_param( 'list_id' ); //must be a array
         $per_page_from_settings = wedevs_pm_get_setting( 'list_per_page' );
         $per_page_from_settings = $per_page_from_settings ? $per_page_from_settings : 15;
         $per_page               = $per_page ? $per_page : $per_page_from_settings;
@@ -109,80 +98,36 @@ class Task_List_Controller extends RestController {
             $status = [0];
         }
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        });
-
-        $tb_tasks     = wedevs_pm_tb_prefix() . 'pm_tasks';
-        $tb_lists     = wedevs_pm_tb_prefix() . 'pm_boards';
-        $tb_boardable = wedevs_pm_tb_prefix() . 'pm_boardables';
-        $tb_meta      = wedevs_pm_tb_prefix() . 'pm_meta';
-        $title       = sanitize_text_field( $request->get_param( 'title' ) );
-        $is_archive  = filter_var($request->get_param('is_archive'), FILTER_VALIDATE_BOOLEAN);
-
-        // pm_meta join stays: the Pro privacy filter adds WHERE clauses on it.
-        $task_lists = Task_List::select( $tb_lists . '.*' )
-            ->leftJoin( $tb_boardable, function( $join ) use($tb_boardable, $tb_lists) {
-                $join->on( $tb_lists . '.id', '=', $tb_boardable . '.board_id' );
-            })
-            ->leftJoin( $tb_meta, function( $join ) use($tb_meta, $tb_lists) {
-                $join->on( $tb_lists . '.id', '=', $tb_meta . '.entity_id' )
-                    ->where( function($q) use($tb_meta) {
-                        $q->where($tb_meta . '.entity_type', 'task_list');
-                        $q->orWhereNull($tb_meta . '.entity_type');
-                    });
-            })
-            ->where( wedevs_pm_tb_prefix() .'pm_boards.project_id', $project_id)
-            ->groupBy($tb_lists.'.id');
-
-        if ( ! empty( $status ) ) {
-            $task_lists->whereIn( wedevs_pm_tb_prefix() .'pm_boards.status', $status );
-        } else {
-            //for archive task-list
-            $task_lists->where( wedevs_pm_tb_prefix() .'pm_boards.status', $status );
-        }
+        $title = sanitize_text_field( $request->get_param( 'title' ) );
+        $extra = ' AND b.status IN (' . implode( ',', array_map( 'intval', (array) $status ) ?: [ -1 ] ) . ')';
 
         if ( ! empty( $title ) ) {
-            $task_lists->where( wedevs_pm_tb_prefix() .'pm_boards.title', 'like', '%'.$title.'%');
+            $extra .= $wpdb->prepare( ' AND b.title LIKE %s', '%' . $title . '%' );
         }
 
-        $task_lists = apply_filters( "wedevs_pm_task_list_check_privacy", $task_lists, $project_id, $request );
+        // Private lists stay out unless the user made them (they were filtered by pm-pro).
+        $extra .= Privacy::where_visible( 'task_list', 'b.id', $wpdb->prepare( 'b.created_by = %d', get_current_user_id() ) );
+
+        $store = new Task_List_Store();
 
         if ( $per_page == '-1' ) {
-            // The query groups by board id, and count() on a grouped query
-            // returns the row count of the first group rather than the number
-            // of groups. That produced an arbitrary page size -- as small as 1
-            // when the first list had a single task -- which silently clipped
-            // the response. getCountForPagination() counts the groups.
-            $per_page = $task_lists->toBase()->getCountForPagination();
+            $per_page = $store->project_page( $project_id, $extra, 0, 1 )['total'];
             $per_page = $per_page > 0 ? $per_page : 1;
         }
 
-        $task_lists = $task_lists->orderBy( $tb_lists. '.order', 'DESC' )
-            ->paginate( $per_page );
-
-        $list_ids = [];
-        $task_list_collection = $task_lists->getCollection();
-
-        foreach ( $task_list_collection as $key => $collection ) {
-            $list_ids[] = $collection->id;
-        }
+        $task_lists = $store->project_page( $project_id, $extra, (int) $per_page, $page );
+        $list_ids   = array_map( function ( Task_List $list ) {
+            return $list->get_id();
+        }, $task_lists['items'] );
 
         $milestones        = $this->get_milestone_by_list_ids( $list_ids );
         $lists_tasks_count = $this->get_lists_tasks_count( $list_ids, $project_id );
 
-        foreach ( $task_list_collection as $key => $collection ) {
-            $collection->lists_tasks_count = empty( $lists_tasks_count[$collection->id] ) ? [] : $lists_tasks_count[$collection->id];
-            $milestone = empty( $milestones[$collection->id] ) ? [] : $milestones[$collection->id];
-            $collection->milestone = [
-                'data' => $milestone
-            ];
-        }
+        $lists = $this->collection_response( array_map( function ( Task_List $list ) use ( $milestones, $lists_tasks_count ) {
+            $id = $list->get_id();
 
-        $resource = new Collection( $task_list_collection, new New_Task_List_Transformer );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $task_lists ) );
-
-        $lists = $this->get_response( $resource );
+            return self::prepare_list_row( $list, [ 'data' => empty( $milestones[ $id ] ) ? [] : $milestones[ $id ] ], empty( $lists_tasks_count[ $id ] ) ? [] : $lists_tasks_count[ $id ] );
+        }, $task_lists['items'] ), $task_lists['total'], $per_page, $page );
 
         if ( in_array( 'incomplete_tasks', $with ) ) {
             $incomplete_task_ids = ( new Task_Controller )->get_incomplete_task_ids( $list_ids, $project_id );
@@ -254,21 +199,12 @@ class Task_List_Controller extends RestController {
         return $lists;
     }
 
-    public function listInbox ( WP_REST_Request $request ) {
-        $project_id = intval( $request->get_param( 'project_id' ) );
-        $tasks = Task::parent()->doesnthave('boardables')->where('project_id', $project_id)->get();
-
-        $resource = new Collection ( $tasks, new Task_Transformer );
-
-        return $this->get_response( $resource );
-
-    }
 
     public function show( WP_REST_Request $request ) {
         $project_id   = intval( $request->get_param( 'project_id' ) );
         $task_list_id = intval( $request->get_param( 'task_list_id' ) );
         $with         = sanitize_text_field($request->get_param('with'));
-        
+
         return $this->get_list( [
             'project_id'   => $project_id,
             'task_list_id' => $task_list_id,
@@ -281,25 +217,20 @@ class Task_List_Controller extends RestController {
         $task_list_id = $params['task_list_id'];
         $with         = empty( $params['with'] ) ? [] : $params['with'];
         $with         = wedevs_pm_get_prepare_data( $with );
+        $task_list    = ( new Task_List_Store() )->in_project( $task_list_id, $project_id );
 
-        $task_list = Task_List::select(wedevs_pm_tb_prefix().'pm_boards.*')
-            //->with( 'tasks' )
-            ->where( wedevs_pm_tb_prefix().'pm_boards.id', $task_list_id )
-            ->where( wedevs_pm_tb_prefix().'pm_boards.project_id', $project_id );
-
-            $task_list = apply_filters( "wedevs_pm_task_list_show_query", $task_list, $project_id, $params );
-
-            $task_list = $task_list->first();
-
-        if ( $task_list == NULL ) {
-            return $this->get_response( null,  [
-                'message' => __( 'No elements found.', 'wedevs-project-manager' )
-            ] );
+        // A private list reads as missing (it was filtered by pm-pro).
+        if ( $task_list && in_array( $task_list->get_id(), Privacy::hidden_ids( 'task_list' ), true ) ) {
+            $task_list = null;
         }
 
-        $resource = new Item( $task_list, new Task_List_Transformer );
+        if ( $task_list == NULL ) {
+            return [
+                'message' => __( 'No elements found.', 'wedevs-project-manager' )
+            ];
+        }
 
-        $list =  $this->get_response( $resource );
+        $list    = self::list_response( $task_list );
         $list_id = [$task_list_id];
 
         if ( in_array( 'incomplete_tasks', $with ) ) {
@@ -319,6 +250,202 @@ class Task_List_Controller extends RestController {
         return $list;
     }
 
+    /**
+     * A list as the API returns it: its columns (through the
+     * wedevs_pm_task_list_transform filter), then creator, updater and
+     * milestone, and the includes asked for with ?with= at $scope.
+     *
+     * @param Task_List $list  List.
+     * @param string    $scope Include path of the list, e.g. 'task_list.' inside a task.
+     *
+     * @return array
+     */
+    public static function prepare_list( Task_List $list, $scope = '' ) {
+        $data = [
+            'id'          => (int) $list->id,
+            'title'       => html_entity_decode( $list->title, ENT_QUOTES, 'UTF-8' ),
+            'description' => wedevs_pm_filter_content_url( $list->description ),
+            'order'       => (int) $list->order,
+            'status'      => $list->status,
+            'created_at'  => wedevs_pm_format_date( $list->created_at ),
+            'meta'        => self::list_meta( $list ),
+            'extra'       => true,
+            'project_id'  => $list->project_id
+
+        ];
+
+        $data     = apply_filters( 'wedevs_pm_task_list_transform', $data, $list );
+        $includes = self::includes( 'wedevs_pm_task_list_transformer_default_includes', [ 'creator', 'updater', 'milestone' ], [ 'assignees', 'tasks', 'complete_tasks', 'incomplete_tasks', 'comments', 'files' ], $scope );
+        $request  = WP_Router::$request;
+
+        foreach ( $includes as $include ) {
+            switch ( $include ) {
+                case 'creator':
+                    $data['creator'] = User_Response::item( $list->created_by );
+                    break;
+
+                case 'updater':
+                    $data['updater'] = User_Response::item( $list->updated_by );
+                    break;
+
+                case 'milestone':
+                    $milestone = ( new Milestone_Store() )->for_item( 'task_list', $list->id );
+
+                    if ( $milestone ) {
+                        $data['milestone'] = [ 'data' => Milestone_Controller::prepare_milestone( $milestone, $scope . 'milestone.' ) ];
+                    }
+                    break;
+
+                case 'assignees':
+                    $data['assignees'] = User_Response::collection( ( new Task_List_Store() )->user_ids( $list->id ) );
+                    break;
+
+                case 'tasks':
+                    $tasks = ( new Task_Store() )->on_board( $list->id, 'task_list' );
+
+                    $data['tasks'] = [ 'data' => Task_Controller::prepare_tasks( $tasks['items'], $scope . 'tasks.', $tasks['orders'] ) ];
+                    break;
+
+                case 'complete_tasks':
+                case 'incomplete_tasks':
+                    $data[ $include ] = self::task_page( $list, 'complete_tasks' === $include, $scope . $include . '.' );
+                    break;
+
+                case 'comments':
+                    $page = $request ? ( $request->get_param( 'comment_page' ) ?? 1 ) : 1;
+
+                    $data['comments'] = Comment_Controller::thread( 'task_list', $list->id, $scope . 'comments.', (int) wedevs_pm_config( 'app.comment_per_page' ), is_scalar( $page ) ? $page : 1 );
+                    break;
+
+                case 'files':
+                    $page = $request ? ( $request->get_param( 'file_page' ) ?? 1 ) : 1;
+
+                    $data['files'] = File_Controller::attached_page( 'task_list', $list->id, 10, $page );
+                    break;
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * { data: list } with the top-level keys of $extra first.
+     *
+     * @param Task_List $list  List.
+     * @param array     $extra Top-level keys.
+     *
+     * @return array
+     */
+    public static function list_response( Task_List $list, array $extra = [] ) {
+        return array_merge( $extra, [ 'data' => self::prepare_list( $list ) ] );
+    }
+
+    /**
+     * A list in the short shape of the lists screen, with empty task slots
+     * and the task counts from get_lists_tasks_count().
+     *
+     * @param Task_List    $list      List.
+     * @param array|null   $milestone { data: milestone row } (lists screen) or null (filter).
+     * @param object|array $counts    Row of get_lists_tasks_count(), or [].
+     *
+     * @return array
+     */
+    public static function prepare_list_row( Task_List $list, $milestone, $counts ) {
+        $count = function ( $key ) use ( $counts ) {
+            return ( ! empty( $counts ) && ! empty( $counts->$key ) && is_array( $counts->$key ) ) ? count( $counts->$key ) : 0;
+        };
+
+        // The creator is the WP_User object, as this response always carried it.
+        $creator = empty( $list->created_by ) ? [] : get_user_by( 'id', $list->created_by );
+
+        $data = [
+            'id'               => (int) $list->id,
+            'title'            => html_entity_decode( $list->title, ENT_QUOTES, 'UTF-8' ),
+            'description'      => wedevs_pm_filter_content_url( $list->description ),
+            'order'            => (int) $list->order,
+            'status'           => $list->status,
+            'created_at'       => wedevs_pm_format_date( $list->created_at ),
+            'meta'             => [
+                'total_tasks'            => $count( 'completed_task_ids' ) + $count( 'incompleted_task_ids' ),
+                'total_complete_tasks'   => $count( 'completed_task_ids' ),
+                'total_incomplete_tasks' => $count( 'incompleted_task_ids' ),
+                'total_comments'         => 0,
+                'total_assignees'        => 0,
+                'totla_files'            => 0,
+            ],
+            'extra'            => true,
+            'milestone'        => $milestone,
+            'incomplete_tasks' => ['data' => []],
+            'complete_tasks'   => ['data' => []],
+            'creator'          => $creator ? $creator : [],
+            'project_id'       => $list->project_id
+        ];
+
+        return apply_filters( 'wedevs_pm_task_list_transform', $data, $list );
+    }
+
+    /**
+     * The list's meta: its pm_meta values and counts.
+     *
+     * @param Task_List $list List.
+     *
+     * @return array
+     */
+    private static function list_meta( Task_List $list ) {
+        // Private tasks are not counted (they were filtered by pm-pro).
+        $counts = ( new Task_Store() )->list_counts( $list->id, Privacy::where_visible( 'task', 't.id' ) );
+
+        return array_merge( ( new Meta_Store() )->meta_values( 'task_list', $list->id ), [
+            'total_tasks'            => $counts['total'],
+            'total_complete_tasks'   => $counts['complete'],
+            'total_incomplete_tasks' => $counts['incomplete'],
+            'total_comments'         => ( new Comment_Store() )->count( [ 'where' => [ 'commentable_type' => 'task_list', 'commentable_id' => $list->id ] ] ),
+            'totla_files'            => ( new File_Store() )->count( [ 'where' => [ 'fileable_type' => 'task_list', 'fileable_id' => $list->id ] ] ),
+            'total_assignees'        => count( ( new Task_List_Store() )->user_ids( $list->id ) ),
+        ] );
+    }
+
+    /**
+     * A page of the list's complete or incomplete tasks, by list order.
+     *
+     * @param Task_List $list     List.
+     * @param bool      $complete Complete tasks, else incomplete ones.
+     * @param string    $scope    Include path of the tasks.
+     *
+     * @return array { data: [...], meta: { pagination } }
+     */
+    private static function task_page( Task_List $list, $complete, $scope ) {
+        $prefix         = $complete ? 'complete' : 'incomplete';
+        $request        = WP_Router::$request;
+        $page           = $request ? ( $request->get_param( $prefix . '_task_page' ) ?? 1 ) : 1;
+        $page           = is_scalar( $page ) ? max( 1, (int) $page ) : 1;
+        $per_page_count = $request ? ( $request->get_param( $prefix . '_task_per_page' ) ?? 0 ) : 0;
+        $per_page       = wedevs_pm_get_setting( $prefix . '_tasks_per_page' );
+        $per_page       = $per_page ? $per_page : 5;
+
+        if ( is_scalar( $per_page_count ) && intval( $per_page_count ) ) {
+            $per_page = $per_page_count;
+        }
+
+        $store = new Task_Store();
+        // Private tasks stay out (they were filtered by pm-pro).
+        $args  = [ 'status' => $complete ? 1 : 0, 'extra' => Privacy::where_visible( 'task', 't.id' ) ];
+
+        if ( $per_page == '-1' ) {
+            $per_page = $store->on_board( $list->id, 'task_list', $args )['total'];
+        }
+
+        // A page size of 0 meant the ORM's default of 15.
+        $per_page = (int) $per_page ? (int) $per_page : 15;
+        $tasks    = $store->on_board( $list->id, 'task_list', $args + [ 'orderby' => 'l.`order` ASC', 'per_page' => $per_page, 'page' => $page ] );
+        $items    = Task_Controller::prepare_tasks( $tasks['items'], $scope, $tasks['orders'] );
+
+        return [
+            'data' => $items,
+            'meta' => [ 'pagination' => self::pagination( $tasks['total'], count( $items ), $per_page, $page ) ],
+        ];
+    }
+
     public static function create_tasklist( $data ) {
         $self = self::getInstance();
         $milestone_id       = $data[ 'milestone' ];
@@ -326,22 +453,22 @@ class Task_List_Controller extends RestController {
         $is_private         = $data[ 'privacy' ];
         $data['is_private'] = $is_private == 'true' || $is_private === true ? 1 : 0;
 
+        $store         = new Task_List_Store();
         $milestone     = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );
-        $latest_order  = Task_List::latest_order( $project_id );
+        $latest_order  = $store->latest_order( $project_id );
         $data['order'] = $latest_order + 1;
-        $task_list     = Task_List::create( $data );
+        $task_list     = $store->create_item( $data );
 
         if ( $milestone ) {
             $self->attach_milestone( $task_list, $milestone );
         }
 
         do_action( 'wedevs_pm_new_task_list_before_response', $task_list, $data );
-        $resource = new Item( $task_list, new Task_List_Transformer );
 
         $message = [
             'message' => __( 'A new task list has been created successfully.', 'wedevs-project-manager' )
         ];
-        $response = $self->get_response( $resource, $message );
+        $response = self::list_response( $task_list, $message );
         do_action( 'wedevs_cpm_tasklist_new', $task_list->id, $project_id, $data );
         do_action( 'wedevs_pm_after_new_task_list', $response, $data );
         return $response;
@@ -354,22 +481,22 @@ class Task_List_Controller extends RestController {
         $is_private         = sanitize_text_field($request->get_param( 'privacy' ) );
         $data['is_private'] = $is_private == 'true' || $is_private === true ? 1 : 0;
 
+        $store         = new Task_List_Store();
         $milestone     = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );
-        $latest_order  = Task_List::latest_order($project_id);
+        $latest_order  = $store->latest_order($project_id);
         $data['order'] = $latest_order + 1;
-        $task_list     = Task_List::create( $data );
+        $task_list     = $store->create_item( $data );
 
         if ( $milestone ) {
             $this->attach_milestone( $task_list, $milestone );
         }
 
         do_action( 'wedevs_pm_new_task_list_before_response', $task_list, $request->get_params() );
-        $resource = new Item( $task_list, new Task_List_Transformer );
 
         $message = [
             'message' => __( 'A new task list has been created successfully.', 'wedevs-project-manager' )
         ];
-        $response = $this->get_response( $resource, $message );
+        $response = self::list_response( $task_list, $message );
         do_action( 'wedevs_cpm_tasklist_new', $task_list->id, $project_id, $request->get_params() );
         do_action( 'wedevs_pm_after_new_task_list', $response, $request->get_params() );
         return $response;
@@ -377,20 +504,23 @@ class Task_List_Controller extends RestController {
 
     public function update( WP_REST_Request $request ) {
         $data = $this->extract_non_empty_values( $request );
-        
+
         $project_id          = intval( $request->get_param( 'project_id' ) );
         $task_list_id        = intval( $request->get_param( 'task_list_id' ) );
         $milestone_id        = intval($request->get_param('milestone'));
         $data['description'] = wp_kses_post($request->get_param('description'));
         $is_private          = $request->get_param( 'privacy' );
         $data['is_private']  = $is_private == 'true' || $is_private === true ? 1 : 0;
-        
+
+        $store     = new Task_List_Store();
         $milestone = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );
-        $task_list = Task_List::where( 'id', $task_list_id )
-            ->where( 'project_id', $project_id )
-            ->first();
-        
-        $task_list->update_model( $data );
+        $task_list = $store->in_project( $task_list_id, $project_id );
+
+        if ( ! $task_list ) {
+            return new \WP_Error( 'pm_task_list', __( 'Task list not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
+        $task_list = $store->update_item( $task_list, $data );
 
         if ( $milestone ) {
             $this->attach_milestone( $task_list, $milestone );
@@ -399,13 +529,12 @@ class Task_List_Controller extends RestController {
         }
 
         do_action( 'wedevs_pm_update_task_list_before_response', $task_list, $request->get_params() );
-        $resource = new Item( $task_list, new Task_List_Transformer );
 
         $message = [
             'message' => __( 'A task list has been updated successfully.', 'wedevs-project-manager' )
         ];
 
-        $response = $this->get_response( $resource, $message );
+        $response = self::list_response( $task_list, $message );
         do_action( 'wedevs_cpm_tasklist_update', $task_list_id, $project_id, $request->get_params() );
         do_action( 'wedevs_pm_after_update_task_list', $response, $request->get_params() );
         return $response;
@@ -413,20 +542,42 @@ class Task_List_Controller extends RestController {
 
     public static function delete_tasklist( $data ) {
         $self = self::getInstance();
-        $project_id   = $data[ 'project_id' ];
-        $task_list_id = $data[ 'task_list_id' ];
-        $task_list = Task_List::where( 'id', $task_list_id )
-            ->where( 'project_id', $project_id )
-            ->first();
+
+        return $self->remove_list( $data[ 'task_list_id' ], $data[ 'project_id' ] );
+    }
+
+    public function destroy( WP_REST_Request $request ) {
+        // Grab user inputs
+        $project_id   = intval( $request->get_param( 'project_id' ) );
+        $task_list_id = intval( $request->get_param( 'task_list_id' ) );
+
+        return $this->remove_list( $task_list_id, $project_id );
+    }
+
+    /**
+     * Delete a list with its tasks, comments, files, meta and milestone link.
+     *
+     * @param int $task_list_id List id.
+     * @param int $project_id   Project id the list must be in.
+     *
+     * @return array|\WP_Error { message }
+     */
+    private function remove_list( $task_list_id, $project_id ) {
+        $store     = new Task_List_Store();
+        $task_list = $store->in_project( $task_list_id, $project_id );
+
+        if ( ! $task_list ) {
+            return new \WP_Error( 'pm_task_list', __( 'Task list not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
 
         do_action( 'wedevs_pm_before_delete_task_list', $task_list_id, $project_id );
         do_action( 'wedevs_cpm_delete_tasklist_prev', $task_list_id );
         // Delete relations
-        $self->detach_all_relations( $task_list );
+        $this->detach_all_relations( $task_list );
 
         // Delete the task list
-        $task_list->delete();
-        
+        $store->delete( $task_list->id );
+
         do_action( 'wedevs_cpm_delete_tasklist_after', $task_list_id );
         do_action( 'wedevs_pm_after_delete_task_list', $task_list );
 
@@ -435,34 +586,6 @@ class Task_List_Controller extends RestController {
         ];
 
         return $message;
-    }
-
-    public function destroy( WP_REST_Request $request ) {
-        // Grab user inputs
-        $project_id   = intval( $request->get_param( 'project_id' ) );
-        $task_list_id = intval( $request->get_param( 'task_list_id' ) );
-
-        // Select the task list to be deleted
-        $task_list = Task_List::where( 'id', $task_list_id )
-            ->where( 'project_id', $project_id )
-            ->first();
-
-        do_action( 'wedevs_pm_before_delete_task_list', $task_list_id, $project_id );
-        do_action( 'wedevs_cpm_delete_tasklist_prev', $task_list_id );
-        // Delete relations
-        $this->detach_all_relations( $task_list );
-
-        // Delete the task list
-        $task_list->delete();
-        
-        do_action( 'wedevs_cpm_delete_tasklist_after', $task_list_id );
-        do_action( 'wedevs_pm_after_delete_task_list', $task_list );
-
-        $message = [
-            'message' => __( 'A task list has been deleted successfully.', 'wedevs-project-manager' )
-        ];
-
-        return $this->get_response(false, $message);
     }
 
     private function attach_milestone( Task_List $task_list, Milestone $milestone ) {
@@ -501,17 +624,17 @@ class Task_List_Controller extends RestController {
     private function detach_all_relations( Task_List $task_list ) {
         $comments = new Comment_Store();
         $files    = new File_Store();
+        $store    = new Task_Store();
 
         $comments->delete_on( 'task_list', $task_list->id );
 
-        $tasks = $task_list->tasks;
-        foreach ( $tasks as $task ) {
+        foreach ( $store->on_board( $task_list->id, 'task_list' )['items'] as $task ) {
             $files->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
             $comments->delete_on( 'task', $task->id, false );
             ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
             ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
-            Task::where('parent_id', $task->id)->delete();
-            $task->delete();
+            $store->delete_where( [ 'parent_id' => $task->id ] );
+            $store->delete( $task->id );
         }
         ( new Meta_Store() )->delete_where( [ 'entity_id' => $task_list->id, 'entity_type' => 'task_list' ] );
         $files->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
@@ -521,10 +644,11 @@ class Task_List_Controller extends RestController {
     public function attach_users( WP_REST_Request $request ) {
         $project_id = intval( $request->get_param( 'project_id' ) );
         $task_list_id = intval( $request->get_param( 'task_list_id' ) );
+        $task_list    = ( new Task_List_Store() )->in_project( $task_list_id, $project_id );
 
-        $task_list = Task_List::where( 'id', $task_list_id )
-            ->where( 'project_id', $project_id )
-            ->first();
+        if ( ! $task_list ) {
+            return new \WP_Error( 'pm_task_list', __( 'Task list not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
 
         $user_ids = explode( ',', $request->get_param( 'users' ) );
 
@@ -540,42 +664,45 @@ class Task_List_Controller extends RestController {
             }
         }
 
-        $resource = new Item( $task_list, new Task_List_Transformer );
-
-        return $this->get_response( $resource );
+        return self::list_response( $task_list );
     }
 
     public function detach_users( WP_REST_Request $request ) {
         $project_id = intval( $request->get_param( 'project_id' ) );
         $task_list_id = intval( $request->get_param( 'task_list_id' ) );
+        $task_list    = ( new Task_List_Store() )->in_project( $task_list_id, $project_id );
 
-        $task_list = Task_List::where( 'id', $task_list_id )
-            ->where( 'project_id', $project_id )
-            ->first();
+        if ( ! $task_list ) {
+            return new \WP_Error( 'pm_task_list', __( 'Task list not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
 
         $user_ids = array_map( 'intval', explode( ',', $request->get_param( 'users' ) ) );
 
-        $task_list->users()->whereIn( 'boardable_id', $user_ids )->delete();
+        ( new Boardable_Store() )->delete_where( [
+            'board_id'       => $task_list->id,
+            'board_type'     => 'task_list',
+            'boardable_type' => 'user',
+            'boardable_id'   => $user_ids,
+        ] );
 
-        $resource = new Item( $task_list, new Task_List_Transformer );
-
-        return $this->get_response( $resource );
+        return self::list_response( $task_list );
     }
 
     public function privacy( WP_REST_Request $request ) {
         $project_id = intval( $request->get_param( 'project_id' ) );
         $task_list_id = intval( $request->get_param( 'task_list_id' ) );
         $privacy = (int) filter_var( $request->get_param( 'is_private' ), FILTER_VALIDATE_BOOLEAN );
+        $store   = new Task_List_Store();
 
         // Bind the list to the gated project (IDOR guard).
-        $task_list = Task_List::where( 'id', $task_list_id )->where( 'project_id', $project_id )->first();
+        $task_list = $store->in_project( $task_list_id, $project_id );
 
         if ( ! $task_list ) {
             return new \WP_Error( 'pm_task_list', __( 'Task list not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
         // The column is what list and task queries filter on; the meta stays for older readers.
-        $task_list->update_model( [ 'is_private' => $privacy ] );
+        $store->update_item( $task_list, [ 'is_private' => $privacy ] );
         wedevs_pm_update_meta( $task_list_id, $project_id, 'task_list', 'privacy', $privacy );
         return $this->get_response( NULL);
     }
@@ -606,36 +733,37 @@ class Task_List_Controller extends RestController {
         wp_send_json_success();
     }
 
+
     public function list_search( WP_REST_Request $request ) {
 
         $project_id  = intval( $request->get_param( 'project_id' ) );
-        $title       = sanitize_text_field( $request->get_param( 'title' ) ); 
+        $title       = sanitize_text_field( $request->get_param( 'title' ) );
         $is_archive  = $request->get_param( 'is_archive' );
 
         // Always scoped to the route's project: without a title the old closure
         // added no condition and the query failed (or listed every project's lists).
         global $wpdb;
-        $query = Task_List::where( 'project_id', $project_id );
-        $table = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
-        $query->whereRaw( '1 = 1' . Privacy::where_visible(
+        $table = esc_sql( Task_List::table() );
+        $where = [ 'project_id' => $project_id ];
+        $extra = Privacy::where_visible(
             'task_list',
             "{$table}.id",
             $wpdb->prepare( "{$table}.created_by = %d", get_current_user_id() )
-        ) );
+        );
 
         if ( ! empty( $title ) ) {
-            $query->where( 'title', 'like', '%' . $title . '%' );
+            $extra .= $wpdb->prepare( ' AND title LIKE %s', '%' . $title . '%' );
 
             if ( ! empty( $is_archive ) ) {
-                $query->where( 'status', $is_archive == 'yes' ? 0 : 1 );
+                $where['status'] = $is_archive == 'yes' ? 0 : 1;
             }
         }
 
-        $task_lists = $query->get();
+        $task_lists = ( new Task_List_Store() )->paginate( $where, 0, 1, '', $extra );
 
-        $resource = new Collection( $task_lists, new Task_List_Transformer );
-
-        return $this->get_response( $resource );
+        return [ 'data' => array_map( function ( Task_List $list ) {
+            return self::prepare_list( $list );
+        }, $task_lists['items'] ) ];
     }
 
     public function get_lists_tasks_count( $list_ids, $project_id, $filter_params = [] ) {
@@ -797,6 +925,7 @@ class Task_List_Controller extends RestController {
 
         return $returns;
     }
+
 
     public function get_milestone_by_list_ids( $list_ids ) {
         return ( new Milestone_Store() )->for_lists( (array) $list_ids );

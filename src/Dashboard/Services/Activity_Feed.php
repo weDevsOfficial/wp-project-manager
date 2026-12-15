@@ -13,7 +13,7 @@ use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\File\DataStore\File_Store;
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\User\Helper\Avatar;
 
 /**
@@ -250,7 +250,7 @@ class Activity_Feed {
         $task_ids = array_diff( array_unique( $ids['task'] ), array_keys( $this->tasks ) );
 
         if ( $task_ids ) {
-            foreach ( Task::whereIn( 'id', $task_ids )->get( [ 'id', 'title', 'is_private', 'project_id' ] ) as $task ) {
+            foreach ( ( new Task_Store() )->query( [ 'where' => [ 'id' => array_values( $task_ids ) ] ] ) as $task ) {
                 $this->tasks[ (int) $task->id ] = $task;
             }
 

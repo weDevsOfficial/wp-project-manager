@@ -4,7 +4,6 @@ namespace WeDevs\PM\Core\WP;
 
 use WeDevs\PM\Core\WP\Output as Output;
 use WeDevs\PM\Core\WP\Enqueue_Scripts as Enqueue_Scripts;
-use WeDevs\PM\User\Models\User;
 use WeDevs\PM\User\Models\User_Role;
 
 class Menu {
@@ -113,33 +112,31 @@ class Menu {
 		$project_ids = User_Role::where( 'user_id', $user_id)->get(['project_id'])->toArray();
         $project_ids = wp_list_pluck( $project_ids, 'project_id' );
 
-        if ( wedevs_pm_has_manage_capability() ){
-            $tasks = User::find( $user_id )
-            	->tasks()
-                ->onBoard()
-                ->parent()
-                ->where( wedevs_pm_tb_prefix() . 'pm_tasks.status', 0)
-            	->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
-                ->get();
-        }else{
-            $tasks = User::find( $user_id )->tasks()
-                ->parent()
-                ->where( wedevs_pm_tb_prefix() . 'pm_tasks.status', 0)
-                ->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
-                ->withoutMeta( function ($query) {
-                    $query->where( 'meta_key', '=', 'privacy' )
-                        ->where( 'meta_value', '!=', '0' );
+        $project_ids = array_values( array_filter( array_map( 'absint', $project_ids ) ) );
 
-                });
-
-            $tasks = $tasks->whereDoesntHave( 'task_lists', function ( $lists ) {
-                $lists->hasMeta( function ($query) {
-                    $query->where( 'meta_key', '=', 'privacy' )
-                        ->where( 'meta_value', '!=', '0' );
-                } );
-            } )->get();
+        if ( ! $project_ids ) {
+            return 0;
         }
 
-        return $tasks->count();
+        global $wpdb;
+
+        $tasks      = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $assignees  = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+        $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $meta       = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+        // One row per assignment, as the user's tasks relation counted them.
+        $sql        = $wpdb->prepare( "SELECT COUNT(*) FROM {$tasks} t INNER JOIN {$assignees} a ON t.id = a.task_id WHERE a.assigned_to = %d AND t.parent_id = 0 AND t.status = 0", $user_id ) . ' AND t.project_id IN (' . implode( ',', $project_ids ) . ')'; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+
+        if ( wedevs_pm_has_manage_capability() ){
+            $sql .= " AND EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.boardable_type = 'task' )";
+        }else{
+            // Not private, and not in a private list.
+            $sql .= " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE t.id = m.entity_id AND m.entity_type = 'task' AND m.meta_key = 'privacy' AND m.meta_value != '0' )"
+                . " AND NOT EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list'"
+                . " AND EXISTS ( SELECT 1 FROM {$meta} m WHERE b.id = m.entity_id AND m.entity_type = 'task_list' AND m.meta_key = 'privacy' AND m.meta_value != '0' ) )";
+        }
+
+        return (int) $wpdb->get_var( $sql ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- prepared above, ints and escaped tables.
 	}
 }

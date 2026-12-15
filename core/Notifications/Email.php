@@ -157,7 +157,7 @@ class Email {
         // Tasks, lists, milestones and discussions also carry an is_private
         // column, which is what create/update set.
         if ( ! $is_private && 'task' === $type ) {
-            $task       = \WeDevs\PM\Task\Models\Task::find( $entity_id );
+            $task       = ( new \WeDevs\PM\Task\DataStore\Task_Store() )->read( $entity_id );
             $is_private = $task ? intval( $task->is_private ) === 1 : false;
         } elseif ( ! $is_private && in_array( $type, [ 'discussion_board', 'task_list', 'milestone' ], true ) ) {
             $board      = ( new \WeDevs\PM\Common\DataStore\Board_Store() )->read( $entity_id );

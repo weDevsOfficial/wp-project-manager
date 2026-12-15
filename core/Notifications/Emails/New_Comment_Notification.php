@@ -7,8 +7,8 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 */
 use WeDevs\PM\Core\Notifications\Email;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
@@ -89,12 +89,12 @@ class New_Comment_Notification extends Email {
         } else if ( $request['commentable_type'] == 'task_list' ) {
             $type = __( 'Task List', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/'.$project->id.'/task-lists/'.$request['commentable_id'];
-            $title = Task_List::find( $request['commentable_id'] )->title;
+            $title = ( new Task_List_Store() )->read( $request['commentable_id'] )->title;
 
         } else if ( $request['commentable_type'] == 'task' ) {
             $type        = __( 'Task', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/'.$project->id. '/task-lists/tasks/'.$request['commentable_id'];
-            $title = Task::find( $request['commentable_id'] )->title;
+            $title = ( new Task_Store() )->read( $request['commentable_id'] )->title;
 
         } else if ( $request['commentable_type'] == 'file' ) {
             $type        = __( 'File', 'wedevs-project-manager' );

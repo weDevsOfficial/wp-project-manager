@@ -44,7 +44,7 @@ class Pusher {
         // wedevs_pm_pusher_is_event_enabled() so DB is not queried during
         // hook registration (avoids early-boot model load issues).
         add_action( 'wedevs_pm_update_task_status', 'wedevs_pm_pusher_update_task_status', 10, 3 );
-        add_action( 'wedevs_pm_updated', 'wedevs_pm_pusher_update_task' );
+        add_action( 'wedevs_pm_updated', 'wedevs_pm_pusher_update_task', 10, 2 );
         add_action( 'wedevs_pm_before_assignees', 'wedevs_pm_pusher_before_assignees', 10, 2 );
         add_action( 'wedevs_pm_after_new_comment', 'wedevs_pm_pusher_after_new_comment', 10, 2 );
         add_action( 'wedevs_pm_after_update_comment', 'wedevs_pm_pusher_after_update_comment', 10, 2 );

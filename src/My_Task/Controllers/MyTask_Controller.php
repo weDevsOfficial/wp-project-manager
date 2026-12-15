@@ -20,6 +20,7 @@ use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\REST\RestController;
 
@@ -46,102 +47,81 @@ class MyTask_Controller extends RestController {
         
         $today = gmdate( 'Y-m-d', strtotime( current_time( 'mysql' ) ) );
 
-        $user     = User::with( [
-            'projects' => function ( $query ) use ( $id, $taskType, $today ) {
-                $query->with( [
-                    'tasks' => function ( $task )  use ( $id, $taskType, $today ) {
-                        $task = $task->parent()
-                        ->whereAssignee( function ( $assignees )  use ( $id ) {
-                            $assignees->where( 'assigned_to', $id );
-                        } );
+        $tasks      = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $conditions = self::task_conditions( $id, $taskType, $today );
+        $projects   = esc_sql( wedevs_pm_tb_prefix() . 'pm_projects' );
 
-                        $task->onBoard( function( $query ) {
-                            $query->where('status', '1');
-                        });
-
-                        /* get current task */
-                        if ( $taskType == 'current' ) {
-                            $task = $task->where( function( $q ) use ( $today ) {
-                                $q->where( 'due_date', '>=', $today )
-                                    ->orWhereNull( 'due_date' );
-                            });
-                        }
-                         /* get complete task*/
-                        if ( $taskType == 'complete' ) {
-                            $task = $task->where( 'status', 1);
-                        } else {
-                            $task = $task->where( 'status', '!=', 1);
-                        }
-
-                        /* get outstanding task */
-                        if ( $taskType == 'outstanding' ) {
-                            $task = $task->where( 'due_date', '<', $today );
-                        }
-
-                        if ( ! wedevs_pm_has_manage_capability() ) {
-                            /*exclude private tasks*/
-                            $task = $task->withoutMeta( function ($query) {
-                                    $query->where( 'meta_key', '=', 'privacy' )
-                                        ->where( 'meta_value', '!=', '0' );
-                                });
-                            /*exclude task private list*/
-                            $task = $task->whereDoesntHave( 'task_lists', function ( $lists ) {
-                                $lists->hasMeta( function ($query) {
-                                    $query->where( 'meta_key', '=', 'privacy' )
-                                        ->where( 'meta_value', '!=', '0' );
-                                } );
-                            } );
-                        }
-                    }
-                ])
-                ->whereHas('tasks', function ( $task )  use ( $id, $taskType, $today ) {
-                    $task = $task->parent()
-                    ->whereAssignee( function ( $assignees )  use ( $id ) {
-                        $assignees->where( 'assigned_to', $id );
-                    } );
-                    $task->onBoard( function( $query ) {
-                        $query->where('status', '1');
-                    });
-
-                    /* get current task */
-                    if ( $taskType == 'current' ) {
-                        $task = $task->where( function( $q ) use ( $today ) {
-                            $q->where( 'due_date', '>=', $today )
-                                ->orWhereNull( 'due_date' );
-                        });
-                    }
-                     /* get complete task*/
-                    if ( $taskType == 'complete' ) {
-                        $task = $task->where( 'status', 1);
-                    } else {
-                        $task = $task->where( 'status', '!=', 1);
-                    }
-                    /* get outstanding task */
-                    if ( $taskType == 'outstanding' ) {
-                        $task = $task->where( 'due_date', '<', $today );
-                    }
-                    if ( ! wedevs_pm_has_manage_capability() ) {
-                        /*exclude private tasks*/
-                        $task = $task->withoutMeta( function ($query) {
-                                $query->where( 'meta_key', '=', 'privacy' )
-                                    ->where( 'meta_value', '!=', '0' );
-                            });
-                        /*exclude task private list*/
-                        $task = $task->whereDoesntHave( 'task_lists', function ( $lists ) {
-                            $lists->hasMeta( function ($query) {
-                                $query->where( 'meta_key', '=', 'privacy' )
-                                    ->where( 'meta_value', '!=', '0' );
-                            } );
-                        } );
-                    }
-                } );
+        // Each project with a matching task, and those tasks with it (users/{id}?with=projects).
+        $user = User::with( [
+            'projects' => function ( $query ) use ( $tasks, $projects, $conditions ) {
+                $query->whereRaw( "EXISTS ( SELECT 1 FROM {$tasks} t WHERE {$projects}.id = t.project_id{$conditions} )" );
             }
         ] )->find( $id );
+
+        if ( $user && $user->projects->count() ) {
+            global $wpdb;
+
+            $by_project = [];
+            $ids        = array_map( 'absint', $user->projects->pluck( 'id' )->all() );
+
+            foreach ( (array) $wpdb->get_results( "SELECT t.* FROM {$tasks} t WHERE t.project_id IN (" . implode( ',', $ids ) . "){$conditions}" ) as $row ) { // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, ints, conditions prepared.
+                $by_project[ (int) $row->project_id ][] = new Task( $row );
+            }
+
+            foreach ( $user->projects as $project ) {
+                $project->setRelation( 'tasks', isset( $by_project[ (int) $project->id ] ) ? $by_project[ (int) $project->id ] : [] );
+            }
+        }
 
         $resource = new Item( $user, new User_Transformer );
         $resource = $this->get_response( $resource );
 
         return $resource;
+    }
+
+    /**
+     * Conditions on a project's tasks (t) for the user's task list by type:
+     * top-level tasks assigned to the user on a current board, current,
+     * outstanding or complete, without private ones for non-managers.
+     *
+     * @param int    $user_id  User id.
+     * @param string $type     current, outstanding or complete.
+     * @param string $today    Y-m-d.
+     *
+     * @return string Prepared " AND ...".
+     */
+    private static function task_conditions( $user_id, $type, $today ) {
+        global $wpdb;
+
+        $assignees  = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+        $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $meta       = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+
+        $sql  = ' AND t.parent_id = 0';
+        $sql .= $wpdb->prepare( " AND EXISTS ( SELECT 1 FROM {$assignees} a WHERE t.id = a.task_id AND a.assigned_to = %d )", $user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+        $sql .= " AND EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.boardable_type = 'task' AND b.status = '1' )";
+
+        /* get current task */
+        if ( $type == 'current' ) {
+            $sql .= $wpdb->prepare( ' AND ( t.due_date >= %s OR t.due_date IS NULL )', $today );
+        }
+
+        /* get complete task*/
+        $sql .= $type == 'complete' ? ' AND t.status = 1' : ' AND t.status != 1';
+
+        /* get outstanding task */
+        if ( $type == 'outstanding' ) {
+            $sql .= $wpdb->prepare( ' AND t.due_date < %s', $today );
+        }
+
+        if ( ! wedevs_pm_has_manage_capability() ) {
+            /*exclude private tasks and tasks of private lists*/
+            $sql .= " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE t.id = m.entity_id AND m.entity_type = 'task' AND m.meta_key = 'privacy' AND m.meta_value != '0' )";
+            $sql .= " AND NOT EXISTS ( SELECT 1 FROM {$boards} lb INNER JOIN {$boardables} ll ON lb.id = ll.board_id WHERE t.id = ll.boardable_id AND ll.board_type = 'task_list' AND ll.boardable_type = 'task' AND lb.type = 'task_list' AND EXISTS ( SELECT 1 FROM {$meta} lm WHERE lb.id = lm.entity_id AND lm.entity_type = 'task_list' AND lm.meta_key = 'privacy' AND lm.meta_value != '0' ) )";
+        }
+
+        return $sql;
     }
 
     public function user_calender_tasks( WP_REST_Request $request ) {

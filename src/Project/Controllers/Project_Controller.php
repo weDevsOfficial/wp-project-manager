@@ -24,7 +24,8 @@ use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
-use WeDevs\PM\Task_List\Models\Task_List;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Project\Helper\Project_Role_Relation;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\Settings\AI\Api_Key;
@@ -399,21 +400,21 @@ class Project_Controller extends RestController {
 			// Delete related resourcess
 			( new Category_Store() )->detach( $project->id );
 
-			$tasks = $project->tasks;
-	        foreach ( $tasks as $task ) {
+			$tasks = new Task_Store();
+	        foreach ( $tasks->query( [ 'where' => [ 'project_id' => $project->id ] ] ) as $task ) {
 	            ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
 	            ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
 	            ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
 	        }
-			$project->tasks()->delete();
+			$tasks->delete_where( [ 'project_id' => $project->id ] );
 
-			$task_lists = $project->task_lists;
-			foreach ( $task_lists as $task_list ) {
+			$task_lists = new Task_List_Store();
+			foreach ( $task_lists->query( [ 'where' => [ 'project_id' => $project->id ] ] ) as $task_list ) {
 				( new Boardable_Store() )->delete_where( [ 'board_id' => $task_list->id, 'board_type' => 'task_list' ] );
 		        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task_list->id, 'entity_type' => 'task_list' ] );
 		        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
 			}
-			$project->task_lists()->delete();
+			$task_lists->delete_where( [ 'project_id' => $project->id ] );
 
 			( new Discussion_Board_Store() )->delete_where( [ 'project_id' => $project->id ] );
 			( new Milestone_Store() )->delete_where( [ 'project_id' => $project->id ] );
@@ -446,21 +447,21 @@ class Project_Controller extends RestController {
 		// Delete related resourcess
 		( new Category_Store() )->detach( $project->id );
 
-		$tasks = $project->tasks;
-        foreach ( $tasks as $task ) {
+		$tasks = new Task_Store();
+        foreach ( $tasks->query( [ 'where' => [ 'project_id' => $project->id ] ] ) as $task ) {
             ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
             ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
             ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
         }
-		$project->tasks()->delete();
+		$tasks->delete_where( [ 'project_id' => $project->id ] );
 
-		$task_lists = $project->task_lists;
-		foreach ( $task_lists as $task_list ) {
+		$task_lists = new Task_List_Store();
+		foreach ( $task_lists->query( [ 'where' => [ 'project_id' => $project->id ] ] ) as $task_list ) {
 			( new Boardable_Store() )->delete_where( [ 'board_id' => $task_list->id, 'board_type' => 'task_list' ] );
 	        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task_list->id, 'entity_type' => 'task_list' ] );
 	        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
 		}
-		$project->task_lists()->delete();
+		$task_lists->delete_where( [ 'project_id' => $project->id ] );
 
 		( new Discussion_Board_Store() )->delete_where( [ 'project_id' => $project->id ] );
 		( new Milestone_Store() )->delete_where( [ 'project_id' => $project->id ] );
@@ -584,7 +585,7 @@ class Project_Controller extends RestController {
 
 		if ( empty( $meta->meta_value ) ) {
 
-			$list = Task_List::create([
+			$list = ( new Task_List_Store() )->create_item([
 				'title' => __('Inbox', 'wedevs-project-manager'),
 				'description' => __('This is a system default task list. Any task without an assigned tasklist will appear here.', 'wedevs-project-manager'),
 				'order' => 999999,

@@ -13,15 +13,13 @@ use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Discussion_Board\Controllers\Discussion_Board_Controller;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Task\Transformers\Task_Transformer;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Task\Controllers\Task_Controller;
 use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
+use WeDevs\PM\Task_List\Controllers\Task_List_Controller;
 use WeDevs\PM\Core\Router\WP_Router;
 use WeDevs\PM\REST\RestController;
 use WeDevs\PM\User\Helper\User_Response;
-use League\Fractal\Resource\Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
-use Illuminate\Pagination\Paginator;
 
 class Milestone_Controller extends RestController {
 
@@ -282,7 +280,7 @@ class Milestone_Controller extends RestController {
             $task_id = intval( $task_id );
 
             // Only tasks of the milestone's project.
-            if ( ! $task_id || ! Task::where( 'id', $task_id )->where( 'project_id', $project_id )->exists() ) {
+            if ( ! $task_id || ! ( new Task_Store() )->in_project( $task_id, $project_id ) ) {
                 continue;
             }
 
@@ -306,7 +304,7 @@ class Milestone_Controller extends RestController {
 
         // Bind the milestone + task to the gated project (IDOR guard).
         if ( ! $this->store->in_project( $milestone_id, $project_id )
-            || ! Task::where( 'id', $task_id )->where( 'project_id', $project_id )->exists() ) {
+            || ! ( new Task_Store() )->in_project( $task_id, $project_id ) ) {
             return new \WP_Error( 'pm_milestone', __( 'Milestone or task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
@@ -488,7 +486,7 @@ class Milestone_Controller extends RestController {
 
     /**
      * The task lists include: 10 a page (?task_list_page=), newest first,
-     * through the wedevs_pm_task_list_query filter (list privacy).
+     * without the private lists the user may not see.
      *
      * @param Milestone $milestone Milestone.
      * @param string    $scope     Include path of the lists.
@@ -496,35 +494,25 @@ class Milestone_Controller extends RestController {
      * @return array
      */
     private static function task_lists( Milestone $milestone, $scope ) {
-        $page = WP_Router::$request ? WP_Router::$request->get_param( 'task_list_page' ) : 1;
-        $page = max( 1, is_scalar( $page ) ? (int) $page : 1 );
+        global $wpdb;
 
-        Paginator::currentPageResolver( function () use ( $page ) {
-            return $page;
-        } );
+        $page       = WP_Router::$request ? WP_Router::$request->get_param( 'task_list_page' ) : 1;
+        $page       = max( 1, is_scalar( $page ) ? (int) $page : 1 );
+        $boards     = esc_sql( Task_List::table() );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $hidden     = Privacy::hidden_ids( 'task_list' );
+        $from       = $wpdb->prepare( " FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.boardable_id WHERE l.board_id = %d AND l.boardable_type = 'task_list' AND l.board_type = 'milestone' AND b.type = 'task_list'", $milestone->get_id() ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+            . ( $hidden ? ' AND b.id NOT IN (' . implode( ',', array_map( 'absint', $hidden ) ) . ')' : '' );
+        $total      = (int) $wpdb->get_var( 'SELECT COUNT(*)' . $from ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
+        $rows       = $total ? $wpdb->get_results( 'SELECT b.*' . $from . $wpdb->prepare( ' ORDER BY b.created_at DESC LIMIT %d OFFSET %d', 10, ( $page - 1 ) * 10 ) ) : []; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
+        $items      = array_map( function ( $row ) use ( $scope ) {
+            return Task_List_Controller::prepare_list( new Task_List( $row ), $scope );
+        }, (array) $rows );
 
-        $task_lists = self::linked( $milestone, Task_List::class, 'task_list' );
-        $task_lists = apply_filters( 'wedevs_pm_task_list_query', $task_lists, $milestone->project_id, $milestone );
-        $task_lists = $task_lists->orderBy( 'created_at', 'DESC' )->paginate( 10 );
-
-        $resource = new Collection( $task_lists->getCollection(), new Task_List_Transformer );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $task_lists ) );
-
-        return self::fractal( $resource, $scope );
-    }
-
-    /**
-     * Lists or tasks linked to a milestone, as the ORM relation they were
-     * read through (the pivot row comes with each).
-     *
-     * @param Milestone $milestone Milestone.
-     * @param string    $class     Task_List or Task model class.
-     * @param string    $type      task_list or task.
-     *
-     * @return \Illuminate\Database\Eloquent\Relations\BelongsToMany
-     */
-    private static function linked( Milestone $milestone, $class, $type ) {
-        return Task::board_relation( $milestone->get_id(), 'milestone', $class, $type );
+        return [
+            'data' => $items,
+            'meta' => [ 'pagination' => self::pagination( $total, count( $items ), 10, $page ) ],
+        ];
     }
 
     /**
@@ -536,15 +524,18 @@ class Milestone_Controller extends RestController {
      * @return array
      */
     private static function tasks( Milestone $milestone ) {
-        $tasks    = self::linked( $milestone, Task::class, 'task' )->orderBy( 'created_at', 'DESC' )->get();
-        $task_ids = $tasks->pluck( 'id' )->toArray();
+        $tasks    = ( new Task_Store() )->on_board( $milestone->get_id(), 'milestone', [ 'orderby' => 't.created_at DESC' ] );
+        $task_ids = array_map( function ( Task $task ) {
+            return $task->get_id();
+        }, $tasks['items'] );
 
         if ( empty( $task_ids ) ) {
             return [ 'data' => [] ];
         }
 
         // Read with the top-level ?with=, as these rows always were.
-        $serialized = wedevs_pm_get_response( new Collection( $tasks, new Task_Transformer ) );
+        // The milestone relation carried no link order, so every task read order 0.
+        $serialized = [ 'data' => Task_Controller::prepare_tasks( $tasks['items'], '', array_fill_keys( $task_ids, 0 ) ) ];
         $serialized = apply_filters( 'wedevs_pm_after_transformer_list_tasks', $serialized, $task_ids );
 
         return [ 'data' => isset( $serialized['data'] ) ? array_values( $serialized['data'] ) : [] ];

@@ -8,8 +8,11 @@ use WeDevs\PM\Category\DataStore\Category_Store;
 use WeDevs\PM\Category\REST\Categories_Controller;
 use WeDevs\PM\User\Transformers\User_Transformer;
 use WeDevs\PM\Common\Traits\Resource_Editors;
-use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
-use WeDevs\PM\Task\Transformers\Task_Transformer;
+use WeDevs\PM\Task_List\Controllers\Task_List_Controller;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Task\Controllers\Task_Controller;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Common\Privacy;
 use Carbon\Carbon;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
@@ -72,20 +75,19 @@ class Project_Transformer extends TransformerAbstract {
     public function includeMeta (Project $item) {
 
         return $this->item($item, function ($item) {
-            $list                   = $item->task_lists();
-            $list                   = apply_filters( 'wedevs_pm_task_list_query', $list, $item->id );
-            $task                   = $item->tasks()->where( 'parent_id', 0 );
-            $task                   = apply_filters( 'wedevs_pm_task_query', $task, $item->id );
-            $task_count             = $task->count();
-            $complete_tasks_count   = $task->where( 'status', Task::COMPLETE)->count();
-            $incomplete_tasks_count = $task->where( 'status', Task::INCOMPLETE)->count();
-            $subtask                = $item->tasks()->where( 'parent_id', '!=', 0 );
-            $subtask_count          = $subtask->count();
+            $tasks                  = new Task_Store();
+            // Private lists and tasks the user may not see are not counted.
+            $visible                = Privacy::where_visible( 'task', 'id' );
+            $task_count             = $tasks->count( [ 'where' => [ 'project_id' => $item->id, 'parent_id' => 0 ], 'extra' => $visible ] );
+            $complete_tasks_count   = $tasks->count( [ 'where' => [ 'project_id' => $item->id, 'parent_id' => 0, 'status' => Task::COMPLETE ], 'extra' => $visible ] );
+            // The old query added status = 0 to the status = 1 one, so this has always been 0.
+            $incomplete_tasks_count = 0;
+            $subtask_count          = $tasks->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => ' AND parent_id != 0' ] );
             // Private discussions, milestones and files the user may not see are not counted.
             $private_files          = ( new File_Store() )->private_ids( $item->id );
 
             return[
-                'total_task_lists'        => $list->count(),
+                'total_task_lists'        => ( new Task_List_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Privacy::where_visible( 'task_list', 'id' ) ] ),
                 'total_tasks'             => $task_count,
                 'total_complete_tasks'    => $complete_tasks_count,
                 'total_incomplete_tasks'  => $incomplete_tasks_count,
@@ -100,13 +102,17 @@ class Project_Transformer extends TransformerAbstract {
     }
 
     public function includeTaskLists ( Project $item ) {
-        $task_lists = $item->task_lists;
-        return $this->collection( $task_lists, new Task_List_Transformer );
+        $scope = $this->getCurrentScope()->getIdentifier( 'task_lists' ) . '.';
+
+        return $this->primitive( [ 'data' => array_map( function ( $list ) use ( $scope ) {
+            return Task_List_Controller::prepare_list( $list, $scope );
+        }, ( new Task_List_Store() )->query( [ 'where' => [ 'project_id' => $item->id ] ] ) ) ] );
     }
 
     public function includeTasks ( Project $item ) {
-        $tasks = $item->tasks;
-        return $this->collection( $tasks , new Task_Transformer );
+        $tasks = ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $item->id ] ] );
+
+        return $this->primitive( [ 'data' => Task_Controller::prepare_tasks( $tasks, $this->getCurrentScope()->getIdentifier( 'tasks' ) . '.' ) ] );
     }
 
     public function includeOverviewGraph( Project $item ) {
@@ -115,10 +121,12 @@ class Project_Transformer extends TransformerAbstract {
 
         $graph_data = [];
 
-        $tasks = $item->tasks()
-            ->where( 'created_at', '>=', $first_day )
-            ->get()
-            ->toArray();
+        $tasks = array_map( function ( $task ) {
+            return $task->to_array();
+        }, ( new Task_Store() )->query( [
+            'where' => [ 'project_id' => $item->id ],
+            'extra' => $GLOBALS['wpdb']->prepare( ' AND created_at >= %s', $first_day ),
+        ] ) );
 
         $task_groups = [];
 

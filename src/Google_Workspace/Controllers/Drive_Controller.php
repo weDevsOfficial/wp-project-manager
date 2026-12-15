@@ -4,7 +4,7 @@ namespace WeDevs\PM\Google_Workspace\Controllers;
 use WP_REST_Request;
 use WeDevs\PM\Google_Workspace\Google_Service;
 use WeDevs\PM\Google_Workspace\Models\Google_Drive_File;
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\File\DataStore\File_Store;
@@ -102,7 +102,7 @@ class Drive_Controller extends RestController {
 
         switch ( $type ) {
             case 'task':
-                $model = Task::find( $id );
+                $model = ( new Task_Store() )->read( $id );
                 return $model ? (int) $model->project_id : 0;
 
             case 'comment':
@@ -290,7 +290,7 @@ class Drive_Controller extends RestController {
 
     /** Activity rows the Activities page, Progress and the dashboard already label. */
     private function log_task_activity( $action, $action_type, $task_id, $project_id, $meta ) {
-        $task = Task::find( $task_id );
+        $task = ( new Task_Store() )->read( $task_id );
 
         ( new Activity_Store() )->create_item( [
             'actor_id'      => get_current_user_id(),

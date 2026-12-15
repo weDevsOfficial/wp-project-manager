@@ -11,7 +11,8 @@ use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM\My_Task\Transformers\Project_Transformer;
 use WeDevs\PM\Role\DataStore\Role_Store;
 use WeDevs\PM\Role\REST\Roles_Controller;
-use WeDevs\PM\Task\Transformers\Task_Transformer;
+use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task\Controllers\Task_Controller;
 use WeDevs\PM\Activity\Controllers\Activity_Controller;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
@@ -127,38 +128,22 @@ class User_Transformer extends TransformerAbstract {
             $project_ids = User_Role::where( 'user_id', $user->ID )->get(['project_id'])->toArray();
             $project_ids = wp_list_pluck( $project_ids, 'project_id' );
 
-            if ( wedevs_pm_has_manage_capability() ){
-                $tasks = $user->tasks()->onBoard()
-                    ->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
-                    ->parent()
-                    ->get();
-            } else {
-                $tasks = $user->tasks()->onBoard()
-                    ->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
-                    ->parent()
-                    ->withoutMeta( function ($query) {
-                        $query->where( 'meta_key', '=', 'privacy' )
-                            ->where( 'meta_value', '!=', '0' );
+            $tasks = self::assigned_tasks( $user->ID, self::on_board_sql() . self::in_projects_sql( $project_ids ) . ' AND t.parent_id = 0' . ( wedevs_pm_has_manage_capability() ? '' : self::not_private_sql() ) );
 
-                    });
-                $tasks = $tasks->whereDoesntHave( 'task_lists', function ( $lists ) {
-                    $lists->hasMeta( function ($query) {
-                        $query->where( 'meta_key', '=', 'privacy' )
-                            ->where( 'meta_value', '!=', '0' );
-                    } );
-                } )->get();
-            }
+            $incomplete = array_filter( $tasks, function ( $item ) {
+                return 'incomplete' == $item->status;
+            } );
 
-            $total_current_tasks = $tasks->where( 'status', 'incomplete' )->filter( function( $item ) use ( $today ) {
-                if ( empty( $item['due_date'] ) ) {
+            $total_current_tasks = array_filter( $incomplete, function( $item ) use ( $today ) {
+                if ( empty( $item->due_date ) ) {
                     return true;
                 }
-                return gmdate( 'Y-m-d', strtotime( $item['due_date'] ) ) >=  $today;
+                return gmdate( 'Y-m-d', strtotime( $item->due_date ) ) >=  $today;
             });
 
-            $total_outstanding_tasks = $tasks->where( 'status', 'incomplete' )->filter( function( $item ) use ( $today ) {
-                if ( ! empty( $item['due_date'] ) ) {
-                    return gmdate( 'Y-m-d', strtotime( $item['due_date'] ) ) <  $today;
+            $total_outstanding_tasks = array_filter( $incomplete, function( $item ) use ( $today ) {
+                if ( ! empty( $item->due_date ) ) {
+                    return gmdate( 'Y-m-d', strtotime( $item->due_date ) ) <  $today;
                 }
             });
 
@@ -168,11 +153,11 @@ class User_Transformer extends TransformerAbstract {
 
             if ( ! empty( $start_at ) && ! empty( $due_date ) ) {
                 
-                $total_current_tasks = $tasks->where( 'status', 'incomplete' )->filter( function( $item ) use ( $start_at, $due_date, &$total ) {
+                $total_current_tasks = array_filter( $incomplete, function( $item ) use ( $start_at, $due_date ) {
                         
                     $today         = gmdate( 'Y-m-d', strtotime( current_time('mysql') ) );
-                    $item_start_at = empty( $item['start_at'] ) ? gmdate( 'Y-m-d', strtotime( $item['created_at'] ) ) : gmdate( 'Y-m-d', strtotime( $item['start_at'] ) );
-                    $item_due_date = empty( $item['due_date'] ) ? '' : gmdate( 'Y-m-d', strtotime( $item['due_date'] ) );
+                    $item_start_at = empty( $item->start_at ) ? gmdate( 'Y-m-d', strtotime( $item->created_at ) ) : gmdate( 'Y-m-d', strtotime( $item->start_at ) );
+                    $item_due_date = empty( $item->due_date ) ? '' : gmdate( 'Y-m-d', strtotime( $item->due_date ) );
     
                     if ( 
                         $today <= $item_due_date 
@@ -188,11 +173,11 @@ class User_Transformer extends TransformerAbstract {
 
                 });
 
-                $total_outstanding_tasks = $tasks->where( 'status', 'incomplete' )->filter( function( $item ) use ( $start_at, $due_date, &$total ) {
+                $total_outstanding_tasks = array_filter( $incomplete, function( $item ) use ( $start_at, $due_date ) {
 
                     $today         = gmdate( 'Y-m-d', strtotime( current_time('mysql') ) );
-                    $item_due_date = empty( $item['due_date'] ) ? '' : gmdate( 'Y-m-d', strtotime( $item['due_date'] ) );
-                    $item_start_at = empty( $item['start_at'] ) ? gmdate( 'Y-m-d', strtotime( $item['created_at'] ) ) : gmdate( 'Y-m-d', strtotime( $item['start_at'] ) );
+                    $item_due_date = empty( $item->due_date ) ? '' : gmdate( 'Y-m-d', strtotime( $item->due_date ) );
+                    $item_start_at = empty( $item->start_at ) ? gmdate( 'Y-m-d', strtotime( $item->created_at ) ) : gmdate( 'Y-m-d', strtotime( $item->start_at ) );
     
                     if ( 
                         !empty( $item_due_date )
@@ -208,10 +193,13 @@ class User_Transformer extends TransformerAbstract {
 
                 });
 
-                $total_complete_tasks = $tasks->where( 'status', 'complete' )->filter( function( $item ) use ( $start_at, $due_date, &$total ) {
+                $total_complete_tasks = array_filter( $tasks, function( $item ) use ( $start_at, $due_date ) {
+                    if ( 'complete' != $item->status ) {
+                        return false;
+                    }
 
-                    $item_due_date = empty( $item['due_date'] ) ? '' : gmdate( 'Y-m-d', strtotime( $item['due_date'] ) );
-                    $item_start_at = empty( $item['start_at'] ) ? gmdate( 'Y-m-d', strtotime( $item['created_at'] ) ) : gmdate( 'Y-m-d', strtotime( $item['start_at'] ) );
+                    $item_due_date = empty( $item->due_date ) ? '' : gmdate( 'Y-m-d', strtotime( $item->due_date ) );
+                    $item_start_at = empty( $item->start_at ) ? gmdate( 'Y-m-d', strtotime( $item->created_at ) ) : gmdate( 'Y-m-d', strtotime( $item->start_at ) );
     
                     if ( 
                         $item_start_at >= $start_at 
@@ -223,22 +211,24 @@ class User_Transformer extends TransformerAbstract {
 
                 });
 
-                $total_complete_tasks = $total_complete_tasks->count();
+                $total_complete_tasks = count( $total_complete_tasks );
                 $total_activity = count( array_filter( ( new Activity_Store() )->query( [ 'where' => [ 'actor_id' => $user->ID ] ] ), function ( $activity ) use ( $start_at, $due_date ) {
                     // Compared in PHP as the loaded collection's where() did.
                     return $activity->created_at >= $start_at && $activity->created_at <= $due_date;
                 } ) );
             } else {
-                $total_complete_tasks = $tasks->toBase()->where( 'status', 'complete' )->count();
+                $total_complete_tasks = count( array_filter( $tasks, function ( $item ) {
+                    return 'complete' == $item->status;
+                } ) );
                 $total_activity = ( new Activity_Store() )->count( [ 'where' => [ 'actor_id' => $user->ID ] ] );
             }
 
             return [
                 'total_project'           => $user->projects()->count(),
-                'total_task'              => $tasks->count(),
+                'total_task'              => count( $tasks ),
                 'total_complete_tasks'    => $total_complete_tasks,
-                'total_current_tasks'     => $total_current_tasks->count(),
-                'total_outstanding_tasks' => $total_outstanding_tasks->count(),
+                'total_current_tasks'     => count( $total_current_tasks ),
+                'total_outstanding_tasks' => count( $total_outstanding_tasks ),
                 'total_activity'          => $total_activity
             ];
         } );
@@ -248,30 +238,74 @@ class User_Transformer extends TransformerAbstract {
         $project_ids = User_Role::where( 'user_id', $item->ID)->get(['project_id'])->toArray();
         $project_ids = wp_list_pluck( $project_ids, 'project_id' );
 
-        if ( !wedevs_pm_has_manage_capability() ){
+        $tasks = self::assigned_tasks( $item->ID, self::in_projects_sql( $project_ids ) . ' AND t.parent_id = 0' . ( wedevs_pm_has_manage_capability() ? '' : self::not_private_sql() ) );
 
-            $tasks = $item->tasks()
-                ->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)
-                ->parent()
-                ->withoutMeta( function ($query) {
-                    $query->where( 'meta_key', '=', 'privacy' )
-                        ->where( 'meta_value', '!=', '0' );
+        // Read through the assignee link, which has no order: every task read order 0.
+        $orders = array_fill_keys( array_map( function ( $task ) {
+            return $task->get_id();
+        }, $tasks ), 0 );
 
-                });
+        return $this->primitive( [ 'data' => Task_Controller::prepare_tasks( $tasks, $this->getCurrentScope()->getIdentifier( 'tasks' ) . '.', $orders ) ] );
+    }
 
-            $tasks = $tasks->whereDoesntHave( 'task_lists', function ( $lists ) {
-                $lists->hasMeta( function ($query) {
-                    $query->where( 'meta_key', '=', 'privacy' )
-                        ->where( 'meta_value', '!=', '0' );
-                } );
-            } )
-                ->get();
-        }else {
-            $tasks = $item->tasks()->parent()->whereIn( wedevs_pm_tb_prefix() . 'pm_tasks.project_id', $project_ids)->get();
-        }
+    /**
+     * Tasks the user is assigned to, one per assignment row, as the user's
+     * tasks relation read them.
+     *
+     * @param int    $user_id User id.
+     * @param string $extra   Prepared conditions on t. (" AND ...").
+     *
+     * @return Task[]
+     */
+    private static function assigned_tasks( $user_id, $extra = '' ) {
+        global $wpdb;
 
+        $tasks     = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+        $rows      = $wpdb->get_results( $wpdb->prepare( "SELECT t.* FROM {$tasks} t INNER JOIN {$assignees} a ON t.id = a.task_id WHERE a.assigned_to = %d", $user_id ) . $extra ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, extra prepared from code.
 
-        return $this->collection( $tasks, new Task_Transformer );
+        return array_map( function ( $row ) {
+            return new Task( $row );
+        }, (array) $rows );
+    }
+
+    /**
+     * Tasks linked to any board.
+     *
+     * @return string
+     */
+    private static function on_board_sql() {
+        $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+
+        return " AND EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.boardable_type = 'task' )";
+    }
+
+    /**
+     * Tasks of these projects (none for an empty list).
+     *
+     * @param array $project_ids Project ids.
+     *
+     * @return string
+     */
+    private static function in_projects_sql( array $project_ids ) {
+        $project_ids = array_map( 'absint', $project_ids );
+
+        return $project_ids ? ' AND t.project_id IN (' . implode( ',', $project_ids ) . ')' : ' AND 0 = 1';
+    }
+
+    /**
+     * Tasks without a privacy flag of their own or of a list they are in.
+     *
+     * @return string
+     */
+    private static function not_private_sql() {
+        $boards     = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $meta       = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+
+        return " AND NOT EXISTS ( SELECT 1 FROM {$meta} m WHERE t.id = m.entity_id AND m.entity_type = 'task' AND m.meta_key = 'privacy' AND m.meta_value != '0' )"
+            . " AND NOT EXISTS ( SELECT 1 FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE t.id = l.boardable_id AND l.board_type = 'task_list' AND l.boardable_type = 'task' AND b.type = 'task_list' AND EXISTS ( SELECT 1 FROM {$meta} lm WHERE b.id = lm.entity_id AND lm.entity_type = 'task_list' AND lm.meta_key = 'privacy' AND lm.meta_value != '0' ) )";
     }
 
     public function includeProjects( User $item ) {
@@ -315,9 +349,9 @@ class User_Transformer extends TransformerAbstract {
 
         $graph_data      = [];
 
-        $completed_tasks = $item->tasks
-            ->toBase()
-            ->where('status', 'complete');
+        $completed_tasks = collect( array_filter( self::assigned_tasks( $item->ID ), function ( $task ) {
+            return 'complete' == $task->status;
+        } ) );
 
         $to_array        = function ( $row ) {
             return $row->to_array();
@@ -337,7 +371,7 @@ class User_Transformer extends TransformerAbstract {
             });
 
             $dt_completed_tasks = $completed_tasks->filter( function ( $item ) use ( $dt ) {
-                return gmdate( 'Y-m-d', strtotime( $item['updated_at'] ) ) == $dt;
+                return gmdate( 'Y-m-d', strtotime( $item->updated_at ) ) == $dt;
             });
 
             $graph_data[] = [

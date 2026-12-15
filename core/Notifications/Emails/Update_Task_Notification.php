@@ -6,6 +6,7 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 * Email Notification When a new project created
 */
 use WeDevs\PM\Core\Notifications\Email;
+use WeDevs\PM\Project\Models\Project;
 
 class Update_Task_Notification extends Email {
     
@@ -19,7 +20,7 @@ class Update_Task_Notification extends Email {
         $task_raw = wedevs_pm_get_tasks( [ 'id' => $task->id ] );
         $task_raw = $task_raw['data'];
 
-        $task->load('projects.managers', 'updater');
+        $project = Project::find( $task->project_id );
         $users = array();
         
         foreach ( ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->query( [ 'where' => [ 'task_id' => $task->id ] ] ) as $row ) {
@@ -34,7 +35,7 @@ class Update_Task_Notification extends Email {
         }
 
         if( $this->notify_manager() ){
-            foreach ( $task->projects->managers->toArray() as $u ) {
+            foreach ( ( $project ? $project->managers->toArray() : [] ) as $u ) {
                 if( !in_array($u['user_email'], $users )){
                     $users[] = $u['user_email'];
                 }

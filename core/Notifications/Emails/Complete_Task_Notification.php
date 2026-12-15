@@ -6,7 +6,7 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 * Email Notification When a new project created
 */
 use WeDevs\PM\Core\Notifications\Email;
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Project\Models\Project;
 
 class Complete_Task_Notification extends Email {
 
@@ -21,7 +21,7 @@ class Complete_Task_Notification extends Email {
         $task_raw = $task_raw['data'];
         $task_raw['completed_by'] = wp_get_current_user(); 
 
-        $task->load('projects.managers', 'creator', 'updater');
+        $project = Project::find( $task->project_id );
         $users = array();
         
         foreach ( ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->query( [ 'where' => [ 'task_id' => $task->id ] ] ) as $row ) {
@@ -36,7 +36,7 @@ class Complete_Task_Notification extends Email {
         }
 
         if ( $this->notify_manager() ) {
-            foreach ( $task->projects->managers->toArray() as $u ) {
+            foreach ( ( $project ? $project->managers->toArray() : [] ) as $u ) {
                 if( !in_array($u['user_email'], $users )){
                     $users[] = $u['user_email'];
                 }
@@ -49,7 +49,7 @@ class Complete_Task_Notification extends Email {
 
         $template_name = apply_filters( 'wedevs_pm_complete_task_email_template_path', $this->get_template_path( '/html/complete-task.php' ) );
         /* translators: 1: Blog name, 2: Task title, 3: Task status, 4: Project title */
-        $subject = sprintf( __( '[%1$s] %2$s Task mark as %3$s in %4$s', 'wedevs-project-manager' ), $this->get_blogname(), $task->title, $task->status, $task->projects->title );
+        $subject = sprintf( __( '[%1$s] %2$s Task mark as %3$s in %4$s', 'wedevs-project-manager' ), $this->get_blogname(), $task->title, $task->status, $project ? $project->title : '' );
         $message = $this->get_content_html( $template_name, $task_raw );
 
         $this->send( $users, $subject, $message );

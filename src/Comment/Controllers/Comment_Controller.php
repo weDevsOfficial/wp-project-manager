@@ -14,8 +14,8 @@ use WeDevs\PM\Core\Router\WP_Router;
 use WeDevs\PM\Common\Traits\File_Attachment;
 use WeDevs\PM\File\Controllers\File_Controller;
 use WeDevs\PM\File\DataStore\File_Store;
-use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Task_List\Models\Task_List;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\REST\RestController;
@@ -252,11 +252,11 @@ class Comment_Controller extends RestController {
 
         switch ( $type ) {
             case 'task':
-                $found = Task::where( 'id', $id )->where( 'project_id', $project_id )->exists();
+                $found = (bool) ( new Task_Store() )->in_project( $id, $project_id );
                 break;
 
             case 'task_list':
-                $found = Task_List::where( 'id', $id )->where( 'project_id', $project_id )->exists();
+                $found = (bool) ( new Task_List_Store() )->in_project( $id, $project_id );
                 break;
 
             case 'discussion_board':

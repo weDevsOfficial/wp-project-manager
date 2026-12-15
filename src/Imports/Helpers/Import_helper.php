@@ -2,8 +2,8 @@
 
 namespace WeDevs\PM\Imports\Helpers;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Imports\DataStore\Import_Store;
 use WeDevs\PM\User\Models\User_Role;
@@ -63,7 +63,7 @@ class Import_helper {
                             'milestone' => -1,
                             'privacy' => false
                         ];
-                        $response     = Task_List::create( $data );
+                        $response     = ( new Task_List_Store() )->create_item( $data );
                         $response_data = [
                             'type' => 'boards_lists',
                             'remote_id' => $remote_id,
@@ -97,7 +97,7 @@ class Import_helper {
                             'list_id' => $task_list_local_id_array[1],
                             'status' => ($crd->closed) ? 1 : 0,
                         ];
-                        $response = Task::create( $data );
+                        $response = ( new Task_Store() )->create_item( $data );
                         $boardables = [
                                 'board_id'=>$task_list_local_id_array[1],
                                 'board_type'=>'task_list',
@@ -143,7 +143,7 @@ class Import_helper {
                             'title' => $chklst->name,
                             'parent_id' => $project_checklist_array[2]
                         ];
-                        $response = Task::create( $data );
+                        $response = ( new Task_Store() )->create_item( $data );
                         $boardables = [
                             'board_id'=>$project_checklist_array[1],
                             'board_type'=>'task_list',

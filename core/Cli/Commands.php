@@ -3,8 +3,7 @@ namespace WeDevs\PM\Core\Cli;
 
 use WeDevs\PM\Core\Cli\Cli;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Project\Controllers\Project_Controller;
 use WeDevs\PM\Task_List\Controllers\Task_List_Controller;
 use WeDevs\PM\Task\Controllers\Task_Controller;
@@ -885,7 +884,7 @@ class Commands extends Cli {
 
         if(  !empty( $arguments['project_id'] )  ) {
             $project_id =  $arguments['project_id'];
-            $lists = Task_List::where( 'project_id', $project_id )->get();
+            $lists = ( new Task_List_Store() )->query( [ 'where' => [ 'project_id' => $project_id ] ] );
             foreach ($lists as $list) {
                 $data = array( 'project_id' => $list->project_id, 'task_list_id' => $list->id  );
                 //$listobj = new Task_List_Controller();
@@ -912,7 +911,7 @@ class Commands extends Cli {
         if(  !empty( $arguments['project_id'] ) &&  !empty( $arguments['board_id'] )   ) {
 
             $project  = Project::find( $arguments['project_id'] );
-            $tasklist = Task_List::find( $arguments['board_id'] );
+            $tasklist = ( new Task_List_Store() )->read( $arguments['board_id'] );
             $count    = $arguments['count_generate'];
 
             for ( $i=0; $i<$count; $i++  ) {

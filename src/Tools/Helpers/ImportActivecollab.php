@@ -12,6 +12,7 @@ use WP_Background_Process;
 use WP_Query;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM_Pro\User\Models\User;
 use WeDevs\PM\Common\DataStore\Board_Store;
@@ -203,24 +204,24 @@ class ImportActivecollab extends WP_Background_Process
     public function fetchAndSaveTasks($tasks, $pm_project_id){
 
         foreach ($tasks as $task) {
-            $pm_taks = new Task();
-            $pm_taks->title = $task['title'];
-            $pm_taks->description = $task['description'];
-            $pm_taks->estimation = 0;
-            $pm_taks->start_at = $task['start_at'];
-            $pm_taks->due_date = $task['due_date'];
-            $pm_taks->complexity = 0;
-            $pm_taks->priority = 1;
-            $pm_taks->payable = null;
-            $pm_taks->recurrent = 0;
-            $pm_taks->status = 0;
-            $pm_taks->project_id = $pm_project_id;
-            $pm_taks->completed_by = null;
-            $pm_taks->completed_at = null;
-            $pm_taks->parent_id = 0;
-            $pm_taks->created_at = $task['created_at'];
-            $pm_taks->updated_at = $task['updated_at'];
-            $pm_taks->save();
+            $pm_taks = ( new Task_Store() )->create_item( [
+                'title'        => $task['title'],
+                'description'  => $task['description'],
+                'estimation'   => 0,
+                'start_at'     => $task['start_at'],
+                'due_date'     => $task['due_date'],
+                'complexity'   => 0,
+                'priority'     => 1,
+                'payable'      => null,
+                'recurrent'    => 0,
+                'status'       => 0,
+                'project_id'   => $pm_project_id,
+                'completed_by' => null,
+                'completed_at' => null,
+                'parent_id'    => 0,
+            ] );
+            // The import's own timestamps, which the model's save kept.
+            $GLOBALS['wpdb']->update( Task::table(), [ 'created_at' => $task['created_at'], 'updated_at' => $task['updated_at'] ], [ 'id' => $pm_taks->id ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one import row.
 
             $boardid = $this->makeBoardable(
                 $this->taskLists[$task['task_list_id']],
@@ -257,7 +258,7 @@ class ImportActivecollab extends WP_Background_Process
                 'created_at' => $tasksub['created_at'],
                 'updated_at' => $tasksub['updated_at']
             );
-            $__sub_task =Task::create($subtask);
+            $__sub_task = ( new Task_Store() )->create_item($subtask);
 
             $boardable = array(
                 'board_id' => $pm_board_id,
@@ -465,7 +466,7 @@ class ImportActivecollab extends WP_Background_Process
                             'created_by' => get_current_user_id(),
                             'updated_by' => get_current_user_id()
                         );
-                        $__sub_task =Task::create($subtask);
+                        $__sub_task = ( new Task_Store() )->create_item($subtask);
 
                         $projectable = array(
                             'board_id' => $pm_board_id,

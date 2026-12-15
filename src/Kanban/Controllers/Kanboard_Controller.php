@@ -4,8 +4,6 @@ namespace WeDevs\PM\Kanban\Controllers;
 use Reflection;
 use WP_REST_Request;
 use League\Fractal;
-use League\Fractal\Resource\Collection as Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
@@ -16,10 +14,9 @@ use Carbon\Carbon;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Kanban\Models\Kanboard;
 use WeDevs\PM\Kanban\DataStore\Kanboard_Store;
-use WeDevs\PM\Task\Transformers\Task_Transformer;
-use Illuminate\Pagination\Paginator;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Task\Controllers\Task_Controller;
-use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
 use WeDevs\PM\Task\Helper\Task as Task_Helper;
 use WeDevs\PM\REST\RestController;
 
@@ -117,9 +114,7 @@ class Kanboard_Controller extends RestController {
 
         $task_ids = array_unique( $task_ids );
 
-        $count = Task::whereIn( 'id', $task_ids )
-            ->where( 'project_id', intval( $project_id ) )
-            ->count();
+        $count = ( new Task_Store() )->count( [ 'where' => [ 'id' => array_values( $task_ids ), 'project_id' => intval( $project_id ) ] ] );
 
         return $count === count( $task_ids );
     }
@@ -252,26 +247,22 @@ class Kanboard_Controller extends RestController {
             return new \WP_Error( 'not_found', __( 'Board not found', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        });
+        $page     = is_scalar( $page ) ? max( 1, (int) $page ) : 1;
+        $per_page = is_scalar( $per_page ) ? (int) $per_page : 50;
+        // Private tasks stay out (they were filtered by pm-pro).
+        $tasks    = ( new Task_Store() )->on_board( $board->id, 'kanboard', [
+            'extra'    => Privacy::where_visible( 'task', 't.id' ),
+            'orderby'  => 'l.`order` ASC',
+            'per_page' => $per_page,
+            'page'     => $page,
+        ] );
 
-        $tasks = Task::board_relation( $board->id, 'kanboard' )->orderBy( 'order', 'ASC' );
-           // ->getQuery();// Task list can not fetch from task transformer, if you include this line
-
-        $tasks = apply_filters( 'wedevs_pm_task_query', $tasks,  $project_id, $request );
-        $tasks = $tasks->paginate( $per_page, ['*'] );
-
-        $task_collection = $tasks->getCollection();
-
-        $resource = new Collection( $task_collection, new Task_Transformer );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $tasks ) );
-
-        $response = $this->get_response( $resource );
+        // The board relation carried no link order, so every task read order 0.
+        $response = $this->collection_response( Task_Controller::prepare_tasks( $tasks['items'], '', array_fill_keys( array_keys( $tasks['orders'] ), 0 ) ), $tasks['total'], $per_page, $page );
 
         // Inject Pro labels into each task (parity with the task-list endpoint,
         // which applies the same filter). No-op when Pro/Label module is absent.
-        $task_ids = $task_collection->pluck( 'id' )->toArray();
+        $task_ids = array_keys( $tasks['orders'] );
         if ( ! empty( $task_ids ) ) {
             $response = apply_filters( 'wedevs_pm_after_transformer_list_tasks', $response, $task_ids );
         }
@@ -639,14 +630,32 @@ class Kanboard_Controller extends RestController {
         return $this->get_response(null);
     }
 
+    /**
+     * Fills the keys an automation rule may leave out, so the checks below
+     * read defaults instead of raising PHP warnings.
+     */
+    private static function automation_rule( $rule ) {
+        $rule = is_array( $rule ) ? $rule : [];
+        $rule = wp_parse_args( $rule, [ 'type' => '', 'taskStatus' => '', 'todo' => [], 'done' => [], 'inProgress' => [] ] );
+
+        $rule['todo']       = wp_parse_args( is_array( $rule['todo'] ) ? $rule['todo'] : [], [ 'section' => '', 'lists' => [] ] );
+        $rule['todo']['lists'] = is_array( $rule['todo']['lists'] ) ? $rule['todo']['lists'] : [];
+        $rule['done']       = wp_parse_args( is_array( $rule['done'] ) ? $rule['done'] : [], [ 'completed' => '' ] );
+        $rule['inProgress'] = wp_parse_args( is_array( $rule['inProgress'] ) ? $rule['inProgress'] : [], [ 'reOpened' => '' ] );
+
+        return $rule;
+    }
+
     public function automation_validation_before_save( $postData ) {
-        $project_id = $postData['project_id'];
-        $column_id = $postData['board_id'];
+        $project_id = $postData['project_id'] ?? 0;
+        $column_id = $postData['board_id'] ?? 0;
 
         $metas = ( new Meta_Store() )->rows_of_key( $project_id, 'kanboard', 'automation' );
+        foreach ( $metas as $key => $meta ) {
+            $metas[ $key ]['meta_value'] = self::automation_rule( $meta['meta_value'] ?? [] );
+        }
 
-        $data = $postData['data'];
-        //pmpr($data, $metas); die();
+        $data = self::automation_rule( $postData['data'] ?? [] );
         if ( $data['type'] == 'todo' ) {
             if ( $data['todo']['section'] == 'newlyadded' ) {
                 foreach ( $metas as $key => $meta ) {
@@ -695,7 +704,7 @@ class Kanboard_Controller extends RestController {
                                 $common_id = reset( $diff );
                                 foreach ( $data['todo']['lists'] as $key => $list ) {
                                     if( $list['id'] == $common_id ) {
-                                        return new \WP_Error( 'lists', __( "'" .$list['title']. "' has already assign in others column automation", 'wedevs-project-manager' ) );
+                                        return new \WP_Error( 'lists', sprintf( /* translators: %s: task list title */ __( "'%s' has already assign in others column automation", 'wedevs-project-manager' ), $list['title'] ?? '' ) );
                                     }
                                 }
                             }
@@ -774,15 +783,12 @@ class Kanboard_Controller extends RestController {
         $project_id = $postData['project_id'];
         $board_id = $postData['board_id'];
 
-        $tasks = Task::board_relation( $board_id, 'kanboard' )
-            ->orderBy( 'order', 'ASC' )
-            ->get()
-            ->toArray();
+        $tasks = ( new Task_Store() )->on_board( $board_id, 'kanboard', [ 'orderby' => 'l.`order` ASC' ] )['items'];
 
         foreach ( $tasks as $key => $task ) {
             $params['project_id']       = $project_id;
             $params['section_id']       = $board_id;
-            $params['dragabel_task_id'] = $task['id'];
+            $params['dragabel_task_id'] = $task->id;
             $params['is_move']          = 'yes';
 
             $this->check_automation( $params );
@@ -1015,31 +1021,23 @@ class Kanboard_Controller extends RestController {
     }
 
     function search_tasks( WP_REST_Request $request ) {
-        $tb_tasks     = wedevs_pm_tb_prefix() . 'pm_tasks';
         $project_id   = intval( $request->get_param( 'project_id' ) );
-        $task_ids     = [];
-
-        $list_tasks = ( new Task_Controller )->filter_query( $request );
-        $list_tasks = $list_tasks->get()->toArray();
-
-        foreach ( $list_tasks as $lkey => $list ) {
-            foreach ( $list['tasks'] as $tkey => $task ) {
-                $task_ids[] = $task['id'];
-            }
-        }
+        $task_ids     = ( new Task_Controller )->filter_query( $request )['task_ids'];
 
         // Scope to the project in the route. Without this the response carried
         // every kanban column on the site, and the board ids of other projects
         // with it.
-        $boards = array_map( function ( Kanboard $board ) use ( $tb_tasks, $task_ids ) {
+        $boards = array_map( function ( Kanboard $board ) use ( $task_ids ) {
+            $tasks = $task_ids ? ( new Task_Store() )->on_board( $board->id, 'kanboard', [
+                'extra'   => ' AND t.id IN (' . implode( ',', array_map( 'absint', $task_ids ) ) . ')',
+                'orderby' => 'l.`order` ASC',
+            ] )['items'] : [];
+
             return [
                 'id'    => $board->id,
-                'tasks' => Task::board_relation( $board->id, 'kanboard' )
-                    ->select( $tb_tasks . '.id as task_id' )
-                    ->whereIn( $tb_tasks . '.id', $task_ids )
-                    ->orderBy( 'order', 'ASC' )
-                    ->get()
-                    ->toArray(),
+                'tasks' => array_map( function ( Task $task ) {
+                    return [ 'task_id' => $task->id ];
+                }, $tasks ),
             ];
         }, ( new Kanboard_Store() )->query( [ 'where' => [ 'project_id' => $project_id ] ] ) );
 
@@ -1078,10 +1076,9 @@ class Kanboard_Controller extends RestController {
         $items = is_array( $items ) ? array_filter( array_map( 'intval', $items ) ) : [];
 
         if ( ! empty( $items ) ) {
-            $items = Task::whereIn( 'id', $items )
-                ->where( 'project_id', intval( $project_id ) )
-                ->pluck( 'id' )
-                ->toArray();
+            $items = array_map( function ( Task $task ) {
+                return $task->get_id();
+            }, ( new Task_Store() )->query( [ 'where' => [ 'id' => array_values( $items ), 'project_id' => intval( $project_id ) ] ] ) );
         }
 
         $store    = new Boardable_Store();

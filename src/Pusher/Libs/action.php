@@ -40,12 +40,16 @@ function wedevs_pm_pusher_normalize_user_ids( $value ) {
     return array_values( array_unique( $ids ) );
 }
 
-function wedevs_pm_pusher_has_task_update_content( $model ) {
+function wedevs_pm_pusher_has_task_update_content( $model, $old = null ) {
 
-    $content = [];
-    $original = $model->getOriginal();
+    $content  = [];
+    $original = $old ? $old->to_array() : $model->to_array();
+    // Changed columns, as the ORM's getDirty() gave them at the updated event.
+    $dirty    = array_filter( $model->to_array(), function ( $value, $key ) use ( $original ) {
+        return ! array_key_exists( $key, $original ) || (string) $value !== (string) $original[ $key ];
+    }, ARRAY_FILTER_USE_BOTH );
 
-    foreach ( $model->getDirty() as $key => $value ) {
+    foreach ( $dirty as $key => $value ) {
         switch ( $key ) {
             case 'title':
                 $content['title'] = $value;
@@ -168,7 +172,7 @@ function wedevs_pm_pusher_update_task_status( $new, $old, $task ) {
     ));
 }
 
-function wedevs_pm_pusher_update_task( $model ) {
+function wedevs_pm_pusher_update_task( $model, $old = null ) {
     if ( ! wedevs_pm_pusher_is_event_enabled( 'task_update' ) ) {
         return;
     }
@@ -179,11 +183,10 @@ function wedevs_pm_pusher_update_task( $model ) {
         return;
     }
 
-    $original = $model->getOriginal();
-    $task     = wedevs_pm_get_task( $original['id'] );
+    $task     = wedevs_pm_get_task( $model->id );
     $task     = $task['data'];
 
-    $content = wedevs_pm_pusher_has_task_update_content( $model );
+    $content = wedevs_pm_pusher_has_task_update_content( $model, $old );
 
     foreach ( $content as $cont_type => $cont_value ) {
         if ( empty( $cont_value ) ) {

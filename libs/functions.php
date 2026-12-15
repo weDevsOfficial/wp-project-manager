@@ -3,10 +3,9 @@
 use WeDevs\PM\Core\Textdomain\Textdomain;
 use WeDevs\PM\Core\Notifications\Email;
 use League\Fractal;
-use League\Fractal\Resource\Item as Item;
-use WeDevs\PM\Task\Transformers\Task_Transformer;
-use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Task_List\Models\Task_List;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Task\Controllers\Task_Controller;
 use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use Illuminate\Database\Eloquent\Collection;
@@ -782,9 +781,7 @@ function wedevs_pm_get_discuss_url( $project_id, $discuss_id, $is_admin ) {
 }
 
 function wedevs_pm_get_task( $task_id ) {
-    $task = Task::with('task_lists')
-        ->where( 'id', $task_id )
-        ->first();
+    $task = ( new Task_Store() )->read( $task_id );
 
     if ( $task == NULL ) {
         return wedevs_pm_get_response( null,  [
@@ -792,9 +789,7 @@ function wedevs_pm_get_task( $task_id ) {
         ] );
     }
 
-    $resource = new Item( $task, new Task_Transformer );
-
-    return wedevs_pm_get_response( $resource );
+    return Task_Controller::task_response( $task );
 }
 
 function wedevs_pm_get_file_download_url( $project_id, $user_id, $file_id ) {
@@ -846,12 +841,12 @@ function wedevs_pm_total_projects() {
 }
 
 function wedevs_pm_total_task() {
-    $task = Task::count();
+    $task = ( new Task_Store() )->count();
     return $task;
 }
 
 function wedevs_pm_total_task_list() {
-    $task_list = Task_List::count();
+    $task_list = ( new Task_List_Store() )->count();
     return $task_list;
 }
 

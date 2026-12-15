@@ -11,7 +11,7 @@ namespace WeDevs\PM\Tools\Helpers;
 use WeDevs\PM\Tools\Library\PM_Asana;
 use WP_Background_Process;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
@@ -217,24 +217,24 @@ class ImportAsana extends WP_Background_Process
                     if(isset($task_d->data)){
                     $task = $task_d->data;
                         if($task->resource_subtype == "default_task") {
-                            $pm_taks = new Task();
-                            $pm_taks->title = $task->name;
-                            $pm_taks->description = $task->notes;
-                            $pm_taks->estimation = 0;
-                            $pm_taks->start_at = $task->start_on;
-                            $pm_taks->due_date = $task->due_on;
-                            $pm_taks->complexity = 0;
-                            $pm_taks->priority = 1;
-                            $pm_taks->payable = null;
-                            $pm_taks->recurrent = NULL;
-                            $pm_taks->status = 0;
-                            $pm_taks->project_id = $pm_project_id;
-                            $pm_taks->completed_by = null;
-                            $pm_taks->completed_at = null;
-                            $pm_taks->parent_id = 0;
-                            $pm_taks->created_by = get_current_user_id();
-                            $pm_taks->updated_by = get_current_user_id();
-                            $pm_taks->save();
+                            $pm_taks = ( new Task_Store() )->create_item( [
+                                'title'        => $task->name,
+                                'description'  => $task->notes,
+                                'estimation'   => 0,
+                                'start_at'     => $task->start_on,
+                                'due_date'     => $task->due_on,
+                                'complexity'   => 0,
+                                'priority'     => 1,
+                                'payable'      => null,
+                                'recurrent'    => NULL,
+                                'status'       => 0,
+                                'project_id'   => $pm_project_id,
+                                'completed_by' => null,
+                                'completed_at' => null,
+                                'parent_id'    => 0,
+                                'created_by'   => get_current_user_id(),
+                                'updated_by'   => get_current_user_id(),
+                            ] );
 
                             $boardid = $this->makeBoardable(
                                 $this->sectionType($task->memberships[0]->section),
@@ -433,7 +433,7 @@ class ImportAsana extends WP_Background_Process
                         'created_by' => get_current_user_id(),
                         'updated_by' => get_current_user_id()
                     );
-                    $__sub_task = Task::create($subtask);
+                    $__sub_task = ( new Task_Store() )->create_item($subtask);
 
                     $projectable = array(
                         'board_id' => $boardid,

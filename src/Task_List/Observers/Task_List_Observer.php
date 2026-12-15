@@ -25,8 +25,8 @@ class Task_List_Observer extends Model_Observer {
         $this->log_activity( $resource, 'delete_task_list', 'delete', $meta );
     }
 
-    public function updated( $resource ) {
-        $this->call_attribute_methods( $resource );
+    public function updated( $resource, $old = null ) {
+        $this->call_attribute_methods( $resource, $old );
     }
 
     public function title( Task_list $item, $old_value ) {
