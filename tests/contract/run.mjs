@@ -6,7 +6,8 @@
 //   node tests/contract/run.mjs compare   diff against the snapshots and run the access checks
 //   node tests/contract/run.mjs access    only the access checks (leak oracle, fuzz, outsider writes)
 //
-// Env: CONTRACT_BASE_URL (default http://localhost:8901), CONTRACT_ADMIN_USER / CONTRACT_ADMIN_PASS (admin / password).
+// Env: CONTRACT_BASE_URL (default http://localhost:8901), CONTRACT_ADMIN_USER / CONTRACT_ADMIN_PASS (admin / password),
+//      CONTRACT_STATE_DIR (seed + snapshots, default this folder), CONTRACT_CONCURRENCY (default 8).
 // Exit code 1 when any snapshot differs or any access check fails.
 
 import fs from 'node:fs'
@@ -16,8 +17,10 @@ import { fileURLToPath } from 'node:url'
 const DIR = path.dirname(fileURLToPath(import.meta.url))
 const BASE = (process.env.CONTRACT_BASE_URL || 'http://localhost:8901').replace(/\/$/, '')
 const ADMIN = { login: process.env.CONTRACT_ADMIN_USER || 'admin', pass: process.env.CONTRACT_ADMIN_PASS || 'password' }
-const SEED_FILE = path.join(DIR, '.seed.json')
-const SNAP_DIR = path.join(DIR, 'snapshots')
+// One state dir per site (CONTRACT_STATE_DIR), so the Free-only and Pro sites keep separate seeds and snapshots.
+const STATE_DIR = process.env.CONTRACT_STATE_DIR || DIR
+const SEED_FILE = path.join(STATE_DIR, '.seed.json')
+const SNAP_DIR = path.join(STATE_DIR, 'snapshots')
 const NAMESPACES = ['pm/v2', 'pm-pro/v2']
 
 // Markers the leak oracle looks for. SECRET lives only in project B (no member but admin);
@@ -36,7 +39,7 @@ const PUBLIC_WRITE_ALLOW = [
 ]
 
 // Keys whose values change on every run.
-const VOLATILE = /^(created_at|updated_at|completed_at|date|time|datetime|timestamp|formatted_date|last_activity|nonce|avatar_url|avatar|url|permalink|human_time|time_ago|started_at|stopped_at|start_at|due_date|achieve_date|ago|thumb|file_url|absolute_url)$/i
+const VOLATILE = /^(created_at|updated_at|completed_at|date|time|datetime|timestamp|formatted_date|last_activity|nonce|avatar_url|avatar|url|permalink|human_time|time_ago|started_at|stopped_at|start_at|due_date|achieve_date|ago|thumb|file_url|absolute_url|generated_at)$/i
 
 // ---------------------------------------------------------------- http
 

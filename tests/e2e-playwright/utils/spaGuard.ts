@@ -17,17 +17,23 @@ export function guardSpa(page: Page): void {
 
   for (const method of ['goto', 'reload', 'goBack', 'goForward'] as const) {
     const original = (page[method] as (...args: unknown[]) => Promise<unknown>).bind(page);
-    (page as unknown as Record<string, unknown>)[method] = (...args: unknown[]) => {
+    // Allow loads only while the call runs: a hash-only goto fires no load, so a
+    // plain counter would keep its allowance and hide a later violation.
+    (page as unknown as Record<string, unknown>)[method] = async (...args: unknown[]) => {
       state.pending++;
-      return original(...args);
+      try {
+        return await original(...args);
+      } finally {
+        await page.waitForLoadState('load').catch(() => undefined);
+        state.pending--;
+      }
     };
   }
 
   page.on('load', () => {
     const url = page.url();
     const pm = isPmScreen(url);
-    if (state.pending > 0) state.pending--;
-    else if (pm && state.lastWasPm) state.violations.push(url);
+    if (state.pending === 0 && pm && state.lastWasPm) state.violations.push(url);
     state.lastWasPm = pm;
   });
 }
