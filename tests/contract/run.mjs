@@ -4,7 +4,8 @@
 //   node tests/contract/run.mjs seed      (re)create users and fixtures through the API; record and compare must use the same seed
 //   node tests/contract/run.mjs record    write snapshots/<role>.json from the current code
 //   node tests/contract/run.mjs compare   diff against the snapshots and run the access checks
-//   node tests/contract/run.mjs access    only the access checks (leak oracle, fuzz, outsider writes)
+//   node tests/contract/run.mjs access    only the access checks (leak oracle, fuzz, outsider writes,
+//                                         secrets in responses, cross-project ids, ?with= includes, file URLs)
 //
 // Env: CONTRACT_BASE_URL (default http://localhost:8901), CONTRACT_ADMIN_USER / CONTRACT_ADMIN_PASS (admin / password),
 //      CONTRACT_STATE_DIR (seed + snapshots, default this folder), CONTRACT_CONCURRENCY (default 8).
@@ -27,6 +28,12 @@ const NAMESPACES = ['pm/v2', 'pm-pro/v2']
 // PRIVATE lives only in private items of project A.
 const SECRET = 'CONTRACTSECRETB'
 const PRIVATE = 'CONTRACTPRIVATEA'
+
+// Keys and values that only a raw WP_User row carries (password hash, activation key, caps).
+const SECRET_KEYS = /"(?:user_pass|user_activation_key|user_email|allcaps)"\s*:|\$P\$[./0-9A-Za-z]{31}|\$wp\$2y\$|\$2[aby]\$\d\d\$/
+const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/g
+// Every include a pm/v2 or pm-pro/v2 resource offers; unknown names are ignored by the API.
+const WITH_ALL = 'assignees,projects,tasks,task_lists,milestones,discussion_boards,comments,files,activities,creator,updater,categories,roles,meta,users,boards,labels,sub_tasks,task_list,project,complete_tasks,incomplete_tasks,time'
 
 const ROLES = ['admin', 'manager', 'coworker', 'client', 'outsider']
 const PM_ROLE_ID = { manager: 1, coworker: 2, client: 3 }
@@ -82,6 +89,16 @@ class Session {
     if (this.nonce) headers['X-WP-Nonce'] = this.nonce
     if (body) headers['Content-Type'] = 'application/json'
     const res = await fetch(url, { method, headers, body: body ? JSON.stringify(body) : undefined })
+    const text = await res.text()
+    let json = null
+    try { json = JSON.parse(text) } catch { /* non-JSON body is kept as text */ }
+    return { status: res.status, json, text }
+  }
+
+  async upload(route, name, content) {
+    const form = new FormData()
+    form.append('file', new Blob([content], { type: 'text/plain' }), name)
+    const res = await fetch(`${BASE}/?rest_route=/${route}`, { method: 'POST', headers: { Cookie: this.cookieHeader(), 'X-WP-Nonce': this.nonce }, body: form })
     const text = await res.text()
     let json = null
     try { json = JSON.parse(text) } catch { /* non-JSON body is kept as text */ }
@@ -167,7 +184,15 @@ async function seed() {
     const discussion = await must(admin.call('POST', `pm/v2/projects/${pid}/discussion-boards`, { body: { title: `${tag} discussion`, description: `${tag} discussion` } }), 'discussion')
     const comment = await must(admin.call('POST', `pm/v2/projects/${pid}/comments`, { body: { content: `${tag} comment`, commentable_type: 'task', commentable_id: task.id, project_id: pid } }), 'comment')
     await must(admin.call('POST', `pm/v2/projects/${pid}/comments`, { body: { content: `${tag} ${PRIVATE} comment`, commentable_type: 'task', commentable_id: privTask.id, project_id: pid } }), 'private comment')
-    return { project_id: pid, task_list_id: list.id, private_list_id: privList.id, task_id: task.id, private_task_id: privTask.id, milestone_id: milestone.id, discussion_board_id: discussion.id, comment_id: comment.id }
+    // A project file: its direct uploads URL and its gated download URL must stay closed to anonymous visitors.
+    const marker = `${tag} file body`
+    const file = await must(admin.upload(`pm/v2/projects/${pid}/files`, 'contract-file.txt', marker), 'file')
+    const media = await admin.call('GET', `wp/v2/media/${file.attachment_id}`, { query: { context: 'edit' } })
+    if (!media.json?.source_url || !file.url) throw new Error(`file: no uploads URL or download URL (media HTTP ${media.status})`)
+    return {
+      project_id: pid, task_list_id: list.id, private_list_id: privList.id, task_id: task.id, private_task_id: privTask.id, milestone_id: milestone.id, discussion_board_id: discussion.id, comment_id: comment.id,
+      file_id: file.id, file_marker: marker, file_url: media.json.source_url, file_gated_url: file.url,
+    }
   }
 
   const category = await must(admin.call('POST', 'pm/v2/categories', { body: { title: 'Contract category', description: 'contract', categorible_type: 'project' } }), 'category')
@@ -202,6 +227,7 @@ function build(pattern, fx, userId) {
       milestone_id: fx.milestone_id,
       discussion_board_id: fx.discussion_board_id,
       comment_id: fx.comment_id,
+      file_id: fx.file_id,
       user_id: userId, current_user_id: userId,
     }
     if (name === 'id') {
@@ -271,20 +297,32 @@ async function access(s, seedData) {
     if (role === 'admin') return null
     if (text.includes(SECRET)) return SECRET
     if (role === 'client' && text.includes(PRIVATE)) return PRIVATE
+    // Password hashes, activation keys and raw WP_User rows never reach a non-admin.
+    const secret = text.match(SECRET_KEYS)
+    if (secret) return `secret ${secret[0]}`
+    // The outsider shares no project, so the only address it may see is its own.
+    const own = `contract_${role}@example.test`
+    const email = role === 'outsider' && (text.match(EMAIL) || []).find((e) => e.toLowerCase() !== own)
+    if (email) return `email ${email}`
     return null
   }
   const B = seedData.B.project_id
   const fuzz = [
     {}, { project_id: B }, { id: B }, { 'project_id[]': B }, { project_id: [B, seedData.A.project_id] },
     { project_id: -B }, { project_id: `${B} OR 1=1` }, { inUsers: seedData.users.admin.id }, { per_page: 100000 },
+    { with: WITH_ALL },
   ]
+  // B's object ids under A's project: a member of A must not read B's objects through A's routes.
+  const mixed = { ...seedData.B, project_id: seedData.A.project_id, category_id: seedData.A.category_id }
 
   const jobs = []
   for (const role of ROLES.filter((r) => r !== 'admin')) {
     for (const { pattern } of routes.filter((r) => r.method === 'GET')) {
-      for (const fx of [seedData.A, seedData.B]) {
+      const built = new Set()
+      for (const fx of role === 'outsider' ? [seedData.A, seedData.B] : [seedData.A, seedData.B, mixed]) {
         const route = build(pattern, fx, seedData.users[role].id)
-        if (!route) continue
+        if (!route || built.has(route)) continue
+        built.add(route)
         for (const q of fuzz) {
           jobs.push(async () => {
             const query = Object.fromEntries(Object.entries(q).map(([k, v]) => [k.replace('[]', ''), k.endsWith('[]') ? [v] : v]))
@@ -327,6 +365,16 @@ async function access(s, seedData) {
     })
   }
   await pool(idor)
+
+  // Uploaded files: neither the uploads URL nor the gated download URL may serve the file without a login.
+  for (const [name, fx] of [['A', seedData.A], ['B', seedData.B]]) {
+    for (const [kind, url] of [['direct', fx.file_url], ['gated', fx.file_gated_url]]) {
+      if (!url) continue
+      const r = await fetch(url, { redirect: 'manual' })
+      if (r.status < 300 && (await r.text()).includes(fx.file_marker)) fails.push(`FILE anonymous ${kind} URL of project ${name} file -> ${r.status}`)
+    }
+  }
+  if (!seedData.A.file_id) console.log('note: the seed has no file fixtures, run seed again to check file URLs and {file_id} routes')
 
   return fails.sort()
 }
