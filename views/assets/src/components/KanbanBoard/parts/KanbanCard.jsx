@@ -1,7 +1,9 @@
 import { __ } from '@wordpress/i18n';
 import React from "react";
 import { useConfirm } from "@hooks/useConfirm";
+import { useParams } from "react-router-dom";
 import { usePermissions } from "@hooks/usePermissions";
+import { useCurrentProject } from "@hooks/useCurrentProject";
 import { UserAvatar } from '@components/common/UserAvatar';
 import TaskLabelBadges from "@components/tasks/TaskLabelBadges";
 import { Calendar, Minus, Github, Layers } from "lucide-react";
@@ -12,7 +14,8 @@ import { CommentCountButton } from '@components/common/CommentCountButton'
 
 export default function KanbanCard({ task, boardId, onRemove }) {
   const [ConfirmDialog, confirm] = useConfirm();
-  const { canManage } = usePermissions();
+  const { projectId } = useParams();
+  const { isManager: canManage } = usePermissions(useCurrentProject(projectId));
   const currentUserId =
     PM_Vars?.current_user?.ID ?? PM_Vars?.current_user?.data?.ID ?? null;
   const creatorId = task?.creator?.data?.id ?? task?.created_by ?? null;

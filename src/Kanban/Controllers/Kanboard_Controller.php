@@ -146,6 +146,11 @@ class Kanboard_Controller extends RestController {
             return new \WP_Error( 'rest_forbidden', __( 'Task does not belong to this project.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
+        // Placing a card is a card move: the task's editor or a project manager only.
+        if ( ! current_user_can( 'pm_edit_task', absint( $task_id ), absint( $project_id ) ) ) {
+            return new \WP_Error( 'rest_forbidden', __( 'You have no permission.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+        }
+
         $this->store_column_task( $board_id, $project_id, $task_id );
 
         wp_send_json_success();
@@ -1086,6 +1091,11 @@ class Kanboard_Controller extends RestController {
             $items = array_map( function ( Task $task ) {
                 return $task->get_id();
             }, ( new Task_Store() )->query( [ 'where' => [ 'id' => array_values( $items ), 'project_id' => intval( $project_id ) ] ] ) );
+
+            // Only tasks the user may move (their editor or a project manager).
+            $items = array_values( array_filter( $items, function ( $task_id ) use ( $project_id ) {
+                return current_user_can( 'pm_edit_task', $task_id, intval( $project_id ) );
+            } ) );
         }
 
         $store    = new Boardable_Store();

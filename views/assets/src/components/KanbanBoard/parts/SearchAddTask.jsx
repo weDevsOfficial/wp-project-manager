@@ -15,6 +15,7 @@ export default function SearchAddTask({
   projectId,
   boardId,
   onAdd,
+  canPick = () => true,
   iconStyle,
 }) {
   const [open, setOpen] = useState(false);
@@ -45,7 +46,7 @@ export default function SearchAddTask({
         })
         .then((res) => {
           const d = res?.data ?? res;
-          setResults(Array.isArray(d) ? d : Object.values(d || {}));
+          setResults((Array.isArray(d) ? d : Object.values(d || {})).filter(canPick));
         })
         .catch(() => setResults([]))
         .finally(() => setSearching(false));

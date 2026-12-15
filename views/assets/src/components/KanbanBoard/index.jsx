@@ -16,6 +16,7 @@ import {
 import { api } from "@hooks/useApi";
 import { useConfirm } from "@hooks/useConfirm";
 import { usePermissions } from "@hooks/usePermissions";
+import { useCurrentProject } from "@hooks/useCurrentProject";
 import { useProjectAssignees } from "@hooks/useProjectAssignees";
 import TaskDetailSheet from "@components/tasks/TaskDetailSheet";
 import { Button } from "@components/ui/button";
@@ -40,7 +41,8 @@ export default function KanbanBoard() {
   const { projectId } = useParams();
   const dispatch = useAppDispatch();
   const [ConfirmDialog, confirm] = useConfirm();
-  const { canManage } = usePermissions();
+  // Column tools follow the project role: a project manager (or a PM manager).
+  const { isManager: canManage } = usePermissions(useCurrentProject(projectId));
   const { boards, loading } = useAppSelector((s) => s.kanban);
   const [newColTitle, setNewColTitle] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);

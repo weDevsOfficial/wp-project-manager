@@ -6,6 +6,7 @@ import { loadMoreBoardTasks } from "@store/kanbanSlice";
 import { openTaskSheet } from "@store/tasksSlice";
 import { api } from "@hooks/useApi";
 import { usePermissions } from "@hooks/usePermissions";
+import { useCurrentProject } from "@hooks/useCurrentProject";
 import { Button } from "@components/ui/button";
 import { Input } from "@components/ui/input";
 import { UserAvatar } from '@components/common/UserAvatar';
@@ -80,7 +81,10 @@ export default function KanbanBoardColumn({
   boardBg = false,
 }) {
   const dispatch = useAppDispatch();
-  const { canManage, canCreate } = usePermissions();
+  // Same rules as the task list: managers run the column, members who may
+  // create tasks in this project add and import them.
+  const { isManager: canManage, userCan, canEditTask } = usePermissions(useCurrentProject(projectId));
+  const canCreate = canManage || userCan("create_task");
   const board = column.rawBoard;
 
   const [editing, setEditing] = useState(false);
@@ -295,12 +299,15 @@ export default function KanbanBoardColumn({
               </span>
             </div>
             <div className="flex items-center gap-0.5 shrink-0">
-              <SearchAddTask
-                projectId={projectId}
-                boardId={board.id}
-                onAdd={onAddExistingTask}
-                iconStyle={{ color: "var(--pm-text-muted)" }}
-              />
+              {canCreate && (
+                <SearchAddTask
+                  projectId={projectId}
+                  boardId={board.id}
+                  onAdd={onAddExistingTask}
+                  canPick={canEditTask}
+                  iconStyle={{ color: "var(--pm-text-muted)" }}
+                />
+              )}
               {(canManage || canCreate) && (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -655,6 +662,7 @@ export default function KanbanBoardColumn({
       </KanbanBoardDnd>
 
       <ImportTaskModal
+        canPick={canEditTask}
         open={importOpen}
         onOpenChange={setImportOpen}
         projectId={projectId}
