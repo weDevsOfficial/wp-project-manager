@@ -13,6 +13,7 @@ use WeDevs\PM\Common\DataStore\Assignee_Store;
 use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
+use WeDevs\PM\Settings\Models\Settings;
 use WeDevs\PM\Category\DataStore\Category_Store;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs_PM_Create_Table;
@@ -1323,15 +1324,16 @@ class Upgrade_2_0 extends WP_Background_Process
             'client'    => $client
         ];
 
-        $this->save_object( new Settings, [
+        // Events off, as save_object() saved it; the Settings model is no longer an ORM model.
+        ( new Settings_Store() )->create_item( [
             'key'        => 'capabilities',
-            'value'      => $newSetings,
+            'value'      => Settings::encode_value( $newSetings ),
             'project_id' => $newProject->id,
             'created_by' => $newProject->created_by,
             'updated_by' => $newProject->updated_by,
             'created_at'  => $newProject->created_at,
             'updated_at'  => $newProject->updated_at,
-        ] );
+        ], false );
     }
 
     function set_bp_group( $oldProjectId, $newProject ) {
@@ -1436,9 +1438,17 @@ class Upgrade_2_0 extends WP_Background_Process
     }
 
     function set_gantt_data( $items, $taskLists, $tasks  ) {
+        global $wpdb;
 
         if(!is_array( $items ) && empty( $items ) ) {
             return ;
+        }
+
+        // Pro's Gantt module creates the links table; without it the links have nowhere to go.
+        $gantt_table = wedevs_pm_tb_prefix() . 'pm_gantt_chart_links';
+
+        if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $gantt_table ) ) ) !== $gantt_table ) {
+            return;
         }
 
         foreach ( $items as $old => $new ) {
@@ -1457,11 +1467,13 @@ class Upgrade_2_0 extends WP_Background_Process
                 //     ]);
                 // }
                 if ( array_key_exists( $link, $tasks ) ) {
-                    $this->save_object( new Gantt, [
-                        'source' => $new,
-                        'target' => $tasks[$link],
-                        'type'   => 1,
-                    ]);
+                    $wpdb->insert( $gantt_table, [
+                        'source'     => (int) $new,
+                        'target'     => (int) $tasks[$link],
+                        'type'       => 1,
+                        'created_at' => current_time( 'mysql' ),
+                        'updated_at' => current_time( 'mysql' ),
+                    ] );
                 }
             }
         }
