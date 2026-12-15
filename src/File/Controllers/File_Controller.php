@@ -13,6 +13,11 @@ use WeDevs\PM\REST\RestController;
 use WeDevs\PM\User\Helper\User_Response;
 use WeDevs\PM\Common\Prefetch;
 use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
 
 class File_Controller extends RestController {
 
@@ -75,6 +80,12 @@ class File_Controller extends RestController {
     }
 
     public function store( WP_REST_Request $request ) {
+        $project_id = intval( $this->url_param( $request, 'project_id' ) );
+
+        if ( ! $this->target_in_project( $request, $project_id ) ) {
+            return new \WP_Error( 'pm_file', __( 'The item or folder was not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
         $media_data = $request->get_file_params();
         $file       = isset( $media_data['file'] ) ? $media_data['file'] : null;
         $upload_error = '';
@@ -88,7 +99,7 @@ class File_Controller extends RestController {
         $request->set_param( 'attachment_id', $attachment_id );
 
         $data               = $this->extract_non_empty_values( $request );
-        $data['project_id'] = intval( $this->url_param( $request, 'project_id' ) );
+        $data['project_id'] = $project_id;
         $file               = $this->store->create_item( $data );
 
         if ( ! $file ) {
@@ -96,6 +107,59 @@ class File_Controller extends RestController {
         }
 
         return $this->item_response( self::prepare_file( $file ) );
+    }
+
+    /**
+     * Whether the item a file is put on (fileable) and its folder (parent)
+     * are in the project and visible to the user. Both are optional.
+     *
+     * @param WP_REST_Request $request    Request.
+     * @param int             $project_id Route project.
+     *
+     * @return bool
+     */
+    private function target_in_project( WP_REST_Request $request, $project_id ) {
+        $id     = $request->get_param( 'fileable_id' );
+        $type   = $request->get_param( 'fileable_type' );
+        $parent = $request->get_param( 'parent' );
+        $stores = [
+            'task'             => Task_Store::class,
+            'task_list'        => Task_List_Store::class,
+            'milestone'        => Milestone_Store::class,
+            'discussion_board' => Discussion_Board_Store::class,
+            'file'             => File_Store::class,
+            'comment'          => Comment_Store::class,
+        ];
+
+        if ( ! empty( $id ) ) {
+            if ( 'project' === $type ) {
+                if ( intval( $id ) !== $project_id ) {
+                    return false;
+                }
+            } elseif ( ! is_string( $type ) || ! isset( $stores[ $type ] ) ) {
+                return false;
+            } else {
+                $item = ( new $stores[ $type ]() )->in_project( $id, $project_id );
+
+                if ( ! $item ) {
+                    return false;
+                }
+
+                if ( 'comment' === $type ? in_array( $item->get_id(), Privacy::hidden_comments(), true ) : Privacy::hides( $type, $item ) ) {
+                    return false;
+                }
+            }
+        }
+
+        if ( ! empty( $parent ) ) {
+            $folder = $this->store->in_project( $parent, $project_id );
+
+            if ( ! $folder || Privacy::hides( 'file', $folder ) ) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     public function rename( WP_REST_Request $request ) {
