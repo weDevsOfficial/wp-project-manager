@@ -38,6 +38,10 @@ class New_Message_Notification extends Email {
         foreach ($notify_users as $u ) {
             if( $this->is_enable_user_notification( $u ) ){
                 if( $this->is_enable_user_notification_for_notification_type( $u, '_cpm_email_notification_new_message' ) ){
+                    // Members only, and only those who may see the discussion (private ones), as the comment emails.
+                    if ( empty( $project_users[ $u ] ) || ! $this->can_user_view_commentable( $u, [ 'commentable_type' => 'discussion_board', 'commentable_id' => $message['id'], 'project_id' => $project_id ] ) ) {
+                        continue;
+                    }
                     // Read from the user: response emails are blanked for non-managers.
                     $users[] = get_the_author_meta( 'user_email', $project_users[$u]->id );
                 }
