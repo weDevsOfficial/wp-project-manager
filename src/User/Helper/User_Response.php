@@ -16,7 +16,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 class User_Response {
 
     /**
-     * Prepared users by "id:project".
+     * Prepared users by "id:project:viewer".
      *
      * @var array
      */
@@ -160,7 +160,8 @@ class User_Response {
         }
 
         $project_id = null === $project_id ? self::route_project_id() : (int) $project_id;
-        $key        = $user->ID . ':' . $project_id;
+        // The email depends on the viewer, so the viewer is part of the key.
+        $key        = $user->ID . ':' . $project_id . ':' . get_current_user_id();
 
         if ( isset( self::$cache[ $key ] ) ) {
             return self::$cache[ $key ];

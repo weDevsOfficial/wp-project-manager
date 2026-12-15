@@ -64,40 +64,41 @@ class User_Role_Store extends Base_Store {
     }
 
     /**
-     * Writes drop the membership cache (some of them fire no hook).
+     * Writes drop the membership cache and the caches built on it (Privacy,
+     * User_Response): some of them fire no hook.
      */
     public function create( array $data ) {
-        self::flush();
+        \WeDevs\PM\REST\Manager::flush_caches();
 
         return parent::create( $data );
     }
 
     public function update( $id, array $data ) {
-        self::flush();
+        \WeDevs\PM\REST\Manager::flush_caches();
 
         return parent::update( $id, $data );
     }
 
     public function delete( $id ) {
-        self::flush();
+        \WeDevs\PM\REST\Manager::flush_caches();
 
         return parent::delete( $id );
     }
 
     public function delete_where( array $where ) {
-        self::flush();
+        \WeDevs\PM\REST\Manager::flush_caches();
 
         parent::delete_where( $where );
     }
 
     public function update_where( array $where, array $data, $extra = '' ) {
-        self::flush();
+        \WeDevs\PM\REST\Manager::flush_caches();
 
         parent::update_where( $where, $data, $extra );
     }
 
     public function insert_rows( array $rows ) {
-        self::flush();
+        \WeDevs\PM\REST\Manager::flush_caches();
 
         parent::insert_rows( $rows );
     }
