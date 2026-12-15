@@ -5,7 +5,7 @@ import {
   DialogContent,
   DialogTitle,
 } from '@components/ui/dialog'
-import { Crown, X } from 'lucide-react'
+import { Crown, X, Check } from 'lucide-react'
 import { pmCanSeeUpgrade } from '@hooks/usePermissions'
 
 const UPGRADE_URL = 'https://wedevs.com/wp-project-manager-pro/pricing/?utm_source=wpdashboard&utm_medium=popup'
@@ -209,9 +209,7 @@ function ProUpgradeModal() {
             __('Industry leading 24x7 support', 'wedevs-project-manager'),
           ].map((text, i) => (
             <span key={i} style={{ display: 'flex', alignItems: 'center', gap: '10px', color: 'var(--pm-text-muted)', fontSize: '13px' }}>
-              <svg width="10" height="8" viewBox="0 0 10 8" fill="none" xmlns="http://www.w3.org/2000/svg">
-                <path fillRule="evenodd" fill="#139F84" d="M8.927 1.134c-.33-.33-.865-.33-1.195 0L3.374 5.492 1.897 4.015c-.33-.33-.865-.33-1.195 0s-.33.865 0 1.195l2.075 2.075c.33.33.865.33 1.195 0l4.955-4.955c.33-.33.33-.865 0-1.195z" />
-              </svg>
+              <Check className="h-3.5 w-3.5 shrink-0" style={{ color: '#139F84' }} />
               {text}
             </span>
           ))}
