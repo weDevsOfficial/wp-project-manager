@@ -177,7 +177,7 @@ function wedevs_pm_pusher_update_task( $model, $old = null ) {
         return;
     }
 
-    $class_name = class_basename( $model );
+    $class_name = basename( str_replace( '\\', '/', is_object( $model ) ? get_class( $model ) : $model ) );
 
     if ( $class_name != 'Task' ) {
         return;

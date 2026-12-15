@@ -13,7 +13,7 @@ Branch `refactor/backend-architecture-security` moves the backend to the FlyHR-s
 - PSR-4: `WeDevs\PM\` → `src/`, `WeDevs\PM\Core\` → `core/`
 - REST: WordPress REST API, `pm/v2`. Each controller registers its own routes through `RestController::route()` (`src/REST/RestController.php`) onto `core/Router/WP_Router.php`; `src/REST/Manager.php` lists the controllers. Routes fail closed (no permission = 401)
 - Auth: `X-WP-Nonce` (`wp_rest`) + meta capabilities in `core/Caps.php` (`map_meta_cap`) + permission classes in `core/Permissions/` that call them
-- Data: stores on prepared `$wpdb` (`core/Contracts/Data_Store.php`, `core/Abstracts/Base_Model.php`, `core/Abstracts/Base_Store.php`, `src/<Module>/DataStore/`). Still installed and partly used while the move runs: `tareq1988/wp-eloquent` and `league/fractal`. New code adds neither
+- Data: stores on prepared `$wpdb` (`core/Contracts/Data_Store.php`, `core/Abstracts/Base_Model.php`, `core/Abstracts/Base_Store.php`, `src/<Module>/DataStore/`). `tareq1988/wp-eloquent` and `league/fractal` are removed (v4.2.0); never add an ORM or transformer library back
 - Responses: `prepare_*()` + `item_response()` / `collection_response()`; `?with=` includes still work, NOT `?include=`. Bodies must stay byte-identical (Pro, the React app and the mobile app read them)
 - Privacy of private items: `src/Common/Privacy.php`
 - DB: 20+ tables `wp_pm_*`, schema in `db/Create_Table.php`, version upgrades in `core/Upgrades/`
@@ -45,7 +45,7 @@ pnpm makepot                                       # generate languages/wedevs-p
 pnpm release                                       # grunt release --force (build + zip)
 
 # Backend
-composer install                                   # PHP deps (auto-runs patch-deprecations.php)
+composer install                                   # PHP deps
 vendor/bin/phpcs                                   # lint PHP per phpcs.xml.dist
 vendor/bin/phpcs --report-file=phpcs-report.txt    # write report
 
@@ -79,7 +79,7 @@ cd tests/e2e-playwright && npx playwright test
 │   ├── Caps.php                 : pm_* meta capabilities (map_meta_cap)
 │   ├── Contracts/, Abstracts/   : Data_Store, Base_Model, Base_Store
 │   ├── Router/                  : WP_Router (registers routes on WP REST, fail-closed checks) + Uri_Parser
-│   ├── Database/                : Eloquent setup + Migrater (legacy)
+│   ├── Database/                : Model_Observer (activity log observers)
 │   ├── Permissions/             : permission classes, check() via Abstract_Permission::allow()
 │   ├── Upgrades/                : versioned DB upgrades (Upgrade::$updates)
 │   ├── WP/                      : WordPress integration (Frontend, hooks)
@@ -119,7 +119,6 @@ cd tests/e2e-playwright && npx playwright test
 │       └── images/
 ├── tests/                       : contract/ (API harness + lints), e2e-playwright/, Codeception acceptance
 ├── phpcs-xml/                   : PHPCS rulesets (plugin-check-*.xml)
-├── composer-scripts/            : post-install patches
 ├── languages/                   : .pot, .po, .mo, .json (i18n)
 ├── .wordpress-org/              : wp.org plugin page assets
 ├── tailwind.config.js, webpack.config.js, postcss.config.js, jsconfig.json

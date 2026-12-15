@@ -21,9 +21,7 @@
     ],
     "require": {
         "php": ">=7.2",
-        "league/fractal": "^0.17.0",
         "a5hleyrich/wp-background-processing": "^1.0",
-        "tareq1988/wp-eloquent": "dev-master",
         "appsero/client": "^1.2",
         "simshaun/recurr": "^4.0",
         "enshrined/svg-sanitize": "^1.0.0"
@@ -37,14 +35,6 @@
             "WeDevs\\PM\\": "src/"
         }
     },
-    "scripts": {
-         "post-install-cmd": [
-            "php composer-scripts/patch-deprecations.php"
-        ],
-        "post-update-cmd": [
-            "php composer-scripts/patch-deprecations.php"
-        ]
-    },
     "require-dev": {
         "fzaninotto/faker": "^1.8",
         "squizlabs/php_codesniffer": "^3.5.8",
@@ -54,7 +44,6 @@
     },
     "config": {
         "allow-plugins": {
-            "kylekatarnls/update-helper": true,
             "dealerdirect/phpcodesniffer-composer-installer": true
         }
     }
