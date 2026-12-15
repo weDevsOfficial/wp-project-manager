@@ -4,7 +4,6 @@ use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task\DataStore\Task_Store;
-use Carbon\Carbon;
 
 /**
  * Seeds task lists + tasks into an EXISTING project (dev/demo data).
@@ -87,14 +86,14 @@ class WeDevs_PM_TaskListTableSeeder
                     'title'        => $title,
                     'description'  => '',
                     'estimation'   => $est_min * 60, // seconds in DB
-                    'start_at'     => Carbon::now()->toDateTimeString(),
-                    'due_date'     => Carbon::now()->addDays( 7 + $task_order )->toDateTimeString(),
+                    'start_at'     => ( new DateTimeImmutable() )->format( 'Y-m-d H:i:s' ),
+                    'due_date'     => ( new DateTimeImmutable() )->modify( '+' . ( 7 + $task_order ) . ' days' )->format( 'Y-m-d H:i:s' ),
                     'priority'     => $priority,
                     'status'       => $status,
                     'is_private'   => 0,
                     'project_id'   => $project_id,
                     'completed_by' => $status == Task::COMPLETE ? $uid : null,
-                    'completed_at' => $status == Task::COMPLETE ? Carbon::now()->toDateTimeString() : null,
+                    'completed_at' => $status == Task::COMPLETE ? ( new DateTimeImmutable() )->format( 'Y-m-d H:i:s' ) : null,
                     'created_by'   => $uid,
                     'updated_by'   => $uid,
                 ] );

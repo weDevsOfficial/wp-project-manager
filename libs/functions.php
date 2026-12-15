@@ -111,7 +111,7 @@ function wedevs_pm_make_carbon_date( $date ) {
     $time = $date ? strtotime( $date ) : null;
 
     if ( $time ) {
-        return new \Carbon\Carbon( $date, $timezone );
+        return new \DateTimeImmutable( $date, new \DateTimeZone( $timezone ) );
     }
 
     return null;

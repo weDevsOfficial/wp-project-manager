@@ -494,7 +494,7 @@ class Milestone_Controller extends RestController {
      * on-track, at-risk, overdue, completed or no-date, from the due date and progress.
      *
      * @param Milestone          $milestone Milestone.
-     * @param \Carbon\Carbon|null $achieve   Due date.
+     * @param \DateTimeImmutable|null $achieve Due date.
      * @param int                $progress  0-100.
      *
      * @return string
@@ -508,11 +508,13 @@ class Milestone_Controller extends RestController {
             return 'no-date';
         }
 
-        if ( $achieve->isPast() ) {
+        $now = new \DateTimeImmutable();
+
+        if ( $achieve < $now ) {
             return 'overdue';
         }
 
-        $days_remaining = \Carbon\Carbon::now()->diffInDays( $achieve, false );
+        $days_remaining = (int) $now->diff( $achieve->setTimezone( $now->getTimezone() ) )->format( '%r%a' );
 
         if ( $days_remaining <= 3 && $progress < 80 ) {
             return 'at-risk';

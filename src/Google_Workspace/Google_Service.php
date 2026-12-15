@@ -2,7 +2,7 @@
 namespace WeDevs\PM\Google_Workspace;
 
 use WeDevs\PM\Google_Workspace\DataStore\Google_Token_Store;
-use Carbon\Carbon;
+use DateTimeImmutable;
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
@@ -215,7 +215,7 @@ class Google_Service {
             $email = $profile['data']['email'];
         }
 
-        $expires_at = Carbon::now()->addSeconds( isset( $data['expires_in'] ) ? (int) $data['expires_in'] : 3600 )->toDateTimeString();
+        $expires_at = ( new DateTimeImmutable() )->modify( '+' . ( isset( $data['expires_in'] ) ? (int) $data['expires_in'] : 3600 ) . ' seconds' )->format( 'Y-m-d H:i:s' );
 
         $existing = self::get_user_token( $user_id );
 
@@ -233,7 +233,7 @@ class Google_Service {
             'refresh_token' => $refresh_enc,
             'scope'         => isset( $data['scope'] ) ? $data['scope'] : Google_Client::SCOPES,
             'expires_at'    => $expires_at,
-            'last_used_at'  => Carbon::now()->toDateTimeString(),
+            'last_used_at'  => ( new DateTimeImmutable() )->format( 'Y-m-d H:i:s' ),
         ];
 
         global $wpdb;
@@ -282,14 +282,14 @@ class Google_Service {
      * @return int number purged
      */
     public static function purge_stale( $days = 60 ) {
-        $cutoff = Carbon::now()->subDays( $days );
+        $cutoff = ( new DateTimeImmutable() )->modify( '-' . (int) $days . ' days' );
         $purged = 0;
 
         $store  = new Google_Token_Store();
         $tokens = $store->query();
         foreach ( $tokens as $token ) {
             $marker = $token->last_used_at ?: $token->updated_at ?: $token->created_at;
-            if ( ! $marker || ! Carbon::parse( $marker )->lessThan( $cutoff ) ) {
+            if ( ! $marker || ! ( new DateTimeImmutable( $marker ) < $cutoff ) ) {
                 continue;
             }
 
@@ -324,11 +324,11 @@ class Google_Service {
         }
 
         // Track activity for the 60-day stale-token purge.
-        $token = $store->update_item( $token, [ 'last_used_at' => Carbon::now()->toDateTimeString() ] );
+        $token = $store->update_item( $token, [ 'last_used_at' => ( new DateTimeImmutable() )->format( 'Y-m-d H:i:s' ) ] );
 
-        $expires_at = $token->expires_at ? Carbon::parse( $token->expires_at ) : null;
+        $expires_at = $token->expires_at ? new DateTimeImmutable( $token->expires_at ) : null;
 
-        if ( $expires_at && $expires_at->isFuture() && $expires_at->diffInSeconds( Carbon::now() ) > 60 ) {
+        if ( $expires_at && $expires_at->getTimestamp() - time() > 60 ) {
             return self::decrypt( $token->access_token );
         }
 
@@ -343,12 +343,12 @@ class Google_Service {
         }
 
         $data    = $res['data'];
-        $expires = Carbon::now()->addSeconds( isset( $data['expires_in'] ) ? (int) $data['expires_in'] : 3600 );
+        $expires = ( new DateTimeImmutable() )->modify( '+' . ( isset( $data['expires_in'] ) ? (int) $data['expires_in'] : 3600 ) . ' seconds' );
         $access  = $data['access_token'];
 
         $store->update_item( $token, [
             'access_token' => self::encrypt( $access ),
-            'expires_at'   => $expires->toDateTimeString(),
+            'expires_at'   => $expires->format( 'Y-m-d H:i:s' ),
         ] );
 
         return $access;

@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-use Carbon\Carbon;
+use DateTimeImmutable;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Common\DataStore\Board_Store;
 use WeDevs\PM\Common\DataStore\Boardable_Store;
@@ -62,7 +62,7 @@ class Activity_Feed {
      */
     public function items( $days = 7, $limit = 10 ) {
         $definitions = $this->definitions();
-        $from        = Carbon::today()->subDays( (int) $days )->toDateTimeString();
+        $from        = ( new DateTimeImmutable( 'today' ) )->modify( '-' . (int) $days . ' days' )->format( 'Y-m-d H:i:s' );
         $items       = [];
 
         for ( $round = 0; $round < self::ROUNDS && count( $items ) < $limit; $round++ ) {
@@ -350,7 +350,7 @@ class Activity_Feed {
             'project_id'      => $project_id,
             'task_id'         => ( $clickable && 'task' === $type ) ? $id : 0,
             'time'            => $this->human_time( $row->created_at ),
-            'created_at'      => $row->created_at ? Carbon::parse( $row->created_at )->toIso8601String() : '',
+            'created_at'      => $row->created_at ? ( new DateTimeImmutable( $row->created_at ) )->format( DATE_ATOM ) : '',
         ];
     }
 

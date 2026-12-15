@@ -6,7 +6,7 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-use Carbon\Carbon;
+use DateTimeImmutable;
 use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\User\DataStore\User_Role_Store;
@@ -106,7 +106,7 @@ class Team_Workload {
         $tasks     = $wpdb->prefix . 'pm_tasks';
         $assignees = $wpdb->prefix . 'pm_assignees';
         $in        = implode( ',', array_fill( 0, count( $this->project_ids ), '%d' ) );
-        $since     = Carbon::today()->subDays( $this->days )->toDateTimeString();
+        $since     = ( new DateTimeImmutable( 'today' ) )->modify( '-' . $this->days . ' days' )->format( 'Y-m-d H:i:s' );
         $done      = (int) Task::COMPLETE;
 
         // phpcs:disable WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table names are prefixed constants; every value is a placeholder.
@@ -157,8 +157,8 @@ class Team_Workload {
      * window) or later (after it, or no due date).
      */
     public function bucket( array $item ) {
-        $today = Carbon::today()->toDateString();
-        $until = Carbon::today()->addDays( $this->days )->toDateString();
+        $today = ( new DateTimeImmutable( 'today' ) )->format( 'Y-m-d' );
+        $until = ( new DateTimeImmutable( 'today' ) )->modify( '+' . $this->days . ' days' )->format( 'Y-m-d' );
 
         if ( '' === $item['due_date'] ) {
             return 'later';

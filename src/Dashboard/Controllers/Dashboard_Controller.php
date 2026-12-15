@@ -3,7 +3,7 @@
 namespace WeDevs\PM\Dashboard\Controllers;
 
 use WP_REST_Request;
-use Carbon\Carbon;
+use DateTimeImmutable;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Project\DataStore\Project_Store;
@@ -319,7 +319,7 @@ class Dashboard_Controller extends RestController {
     }
 
     protected function kpis( $days = 7 ) {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
         global $wpdb;
 
@@ -329,14 +329,14 @@ class Dashboard_Controller extends RestController {
         $completed   = $this->count_tasks( $done );
         $in_progress = $this->count_tasks( $wpdb->prepare( ' AND t.status = %d', Task::INCOMPLETE ) );
         $pending     = $this->count_tasks( $wpdb->prepare( ' AND t.status = %d', Task::PENDING ) );
-        $overdue     = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND t.due_date < %s', $today->toDateString() ) );
+        $overdue     = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND t.due_date < %s', $today->format( 'Y-m-d' ) ) );
         // Open = not done and not past due, so Completed + Open + Overdue = Total
         // (the same split as My Tasks' Current and Outstanding tabs).
-        $open        = $this->count_tasks( $not_done . $wpdb->prepare( ' AND ( t.due_date IS NULL OR t.due_date >= %s )', $today->toDateString() ) );
+        $open        = $this->count_tasks( $not_done . $wpdb->prepare( ' AND ( t.due_date IS NULL OR t.due_date >= %s )', $today->format( 'Y-m-d' ) ) );
 
         // Trend: this window vs the window immediately before it.
-        $this_period = $this->count_tasks( $done . $wpdb->prepare( ' AND DATE( t.completed_at ) >= %s', $today->copy()->subDays( $days )->format( 'Y-m-d' ) ) );
-        $last_period = $this->count_tasks( $done . $wpdb->prepare( ' AND DATE( t.completed_at ) >= %s AND DATE( t.completed_at ) < %s', $today->copy()->subDays( $days * 2 )->format( 'Y-m-d' ), $today->copy()->subDays( $days )->format( 'Y-m-d' ) ) );
+        $this_period = $this->count_tasks( $done . $wpdb->prepare( ' AND DATE( t.completed_at ) >= %s', $today->modify( '-' . $days . ' days' )->format( 'Y-m-d' ) ) );
+        $last_period = $this->count_tasks( $done . $wpdb->prepare( ' AND DATE( t.completed_at ) >= %s AND DATE( t.completed_at ) < %s', $today->modify( '-' . ( $days * 2 ) . ' days' )->format( 'Y-m-d' ), $today->modify( '-' . $days . ' days' )->format( 'Y-m-d' ) ) );
 
         return [
             'total_tasks'     => $total,
@@ -356,7 +356,7 @@ class Dashboard_Controller extends RestController {
     protected function projects_status() {
         global $wpdb;
 
-        $today    = Carbon::today();
+        $today    = new DateTimeImmutable( 'today' );
         $projects = $this->projects( [ $this->project_task_count( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, $today->format( 'Y-m-d' ) ), 'overdue_count' ) ] );
 
         $total = count( $projects );
@@ -417,8 +417,8 @@ class Dashboard_Controller extends RestController {
         $bucket  = $days > 30 ? 7 : 1;
         $buckets = (int) ceil( $days / $bucket );
         $label   = $days > 7 ? 'M j' : 'D';
-        $first   = Carbon::today()->subDays( $buckets * $bucket - 1 )->startOfDay();
-        $last    = Carbon::today()->endOfDay();
+        $first   = ( new DateTimeImmutable( 'today' ) )->modify( '-' . ( $buckets * $bucket - 1 ) . ' days' );
+        $last    = ( new DateTimeImmutable( 'today' ) )->setTime( 23, 59, 59 );
 
         global $wpdb;
 
@@ -428,12 +428,12 @@ class Dashboard_Controller extends RestController {
 
         $sum = function ( $series, $from, $to ) {
             $n      = 0;
-            $cursor = $from->copy();
+            $cursor = $from;
 
-            while ( $cursor->lte( $to ) ) {
+            while ( $cursor <= $to ) {
                 $key     = $cursor->format( 'Y-m-d' );
                 $n      += isset( $series[ $key ] ) ? (int) $series[ $key ] : 0;
-                $cursor->addDay();
+                $cursor  = $cursor->modify( '+1 day' );
             }
 
             return $n;
@@ -442,8 +442,8 @@ class Dashboard_Controller extends RestController {
         $rows = [];
 
         for ( $i = $buckets - 1; $i >= 0; $i-- ) {
-            $day   = Carbon::today()->subDays( $i * $bucket );
-            $start = $day->copy()->subDays( $bucket - 1 );
+            $day   = ( new DateTimeImmutable( 'today' ) )->modify( '-' . ( $i * $bucket ) . ' days' );
+            $start = $day->modify( '-' . ( $bucket - 1 ) . ' days' );
 
             $rows[] = [
                 'label'     => $day->format( $label ),
@@ -464,7 +464,7 @@ class Dashboard_Controller extends RestController {
         $tasks  = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
         $column = 'completed_at' === $column ? 'completed_at' : 'created_at';
         $sql    = "SELECT DATE(t.{$column}) as d, COUNT(*) as n FROM {$tasks} t WHERE t.parent_id = 0" . $this->task_scope() . $where
-            . $wpdb->prepare( " AND t.{$column} BETWEEN %s AND %s GROUP BY d", $first->toDateTimeString(), $last->toDateTimeString() ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- column from code.
+            . $wpdb->prepare( " AND t.{$column} BETWEEN %s AND %s GROUP BY d", $first->format( 'Y-m-d H:i:s' ), $last->format( 'Y-m-d H:i:s' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- column from code.
 
         return wp_list_pluck( (array) $wpdb->get_results( $sql ), 'n', 'd' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table escaped, conditions prepared.
     }
@@ -484,7 +484,7 @@ class Dashboard_Controller extends RestController {
             JOIN {$tasks} t ON t.id = a.task_id
             WHERE t.parent_id = 0
             AND COALESCE(a.assigned_at, t.created_at) BETWEEN %s AND %s";
-        $args  = [ $first->toDateTimeString(), $last->toDateTimeString() ];
+        $args  = [ $first->format( 'Y-m-d H:i:s' ), $last->format( 'Y-m-d H:i:s' ) ];
 
         if ( 'self' === $mode ) {
             $sql   .= ' AND a.assigned_to = %d';
@@ -515,7 +515,7 @@ class Dashboard_Controller extends RestController {
      * Past-due, not-complete tasks (actionable priority list).
      */
     protected function overdue_tasks() {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
         global $wpdb;
 
@@ -527,8 +527,8 @@ class Dashboard_Controller extends RestController {
         $titles = $this->project_titles( wp_list_pluck( $tasks, 'project_id' ) );
 
         return array_map( function ( $t ) use ( $today, $titles ) {
-            $due       = Carbon::parse( $t->due_date )->startOfDay();
-            $days_over = $due->diffInDays( $today );
+            $due       = ( new DateTimeImmutable( $t->due_date ) )->setTime( 0, 0 );
+            $days_over = (int) $due->diff( $today )->format( '%a' );
 
             return [
                 'id'            => absint( $t->id ),
@@ -545,14 +545,14 @@ class Dashboard_Controller extends RestController {
     protected function overdue_total() {
         global $wpdb;
 
-        return $this->count_tasks( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, Carbon::today()->format( 'Y-m-d' ) ) );
+        return $this->count_tasks( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, ( new DateTimeImmutable( 'today' ) )->format( 'Y-m-d' ) ) );
     }
 
     /** Total upcoming tasks in scope — the list above is capped. */
     protected function upcoming_total() {
         global $wpdb;
 
-        return $this->count_tasks( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) >= %s', Task::COMPLETE, Carbon::today()->format( 'Y-m-d' ) ) );
+        return $this->count_tasks( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) >= %s', Task::COMPLETE, ( new DateTimeImmutable( 'today' ) )->format( 'Y-m-d' ) ) );
     }
 
     /**
@@ -579,11 +579,11 @@ class Dashboard_Controller extends RestController {
     protected function heatmap( $year = null ) {
         if ( $year ) {
             // Full calendar year — future days render as empty cells.
-            $start = Carbon::create( $year, 1, 1 )->startOfDay();
-            $end   = Carbon::create( $year, 12, 31 )->startOfDay();
+            $start = ( new DateTimeImmutable( 'today' ) )->setDate( $year, 1, 1 );
+            $end   = ( new DateTimeImmutable( 'today' ) )->setDate( $year, 12, 31 );
         } else {
-            $end   = Carbon::today();
-            $start = $end->copy()->subDays( 7 * 53 - 1 )->startOfDay();
+            $end   = new DateTimeImmutable( 'today' );
+            $start = $end->modify( '-' . ( 7 * 53 - 1 ) . ' days' );
         }
 
         if ( 'client' === $this->tier ) {
@@ -597,16 +597,16 @@ class Dashboard_Controller extends RestController {
             ];
         }
 
-        $from      = $start->copy()->startOfDay()->toDateTimeString();
-        $to        = $end->copy()->endOfDay()->toDateTimeString();
+        $from      = $start->format( 'Y-m-d 00:00:00' );
+        $to        = $end->format( 'Y-m-d 23:59:59' );
         $created   = $this->contributions( 'created', $from, $to );
         $completed = $this->contributions( 'completed', $from, $to );
         $comments  = $this->contributions( 'comments', $from, $to );
 
         $days   = [];
         $total  = 0;
-        $cursor = $start->copy();
-        while ( $cursor->lte( $end ) ) {
+        $cursor = $start;
+        while ( $cursor <= $end ) {
             $d  = $cursor->format( 'Y-m-d' );
             $cr = isset( $created[ $d ] ) ? (int) $created[ $d ] : 0;
             $co = isset( $completed[ $d ] ) ? (int) $completed[ $d ] : 0;
@@ -624,7 +624,7 @@ class Dashboard_Controller extends RestController {
             if ( $c > 0 ) {
                 $total++;
             }
-            $cursor->addDay();
+            $cursor = $cursor->modify( '+1 day' );
         }
 
         return [
@@ -712,8 +712,8 @@ class Dashboard_Controller extends RestController {
         }
 
         $earliest = $wpdb->get_var( "SELECT MIN(created_at) FROM {$tasks}{$where}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, condition prepared or ints.
-        $current  = (int) Carbon::today()->format( 'Y' );
-        $first    = $earliest ? (int) Carbon::parse( $earliest )->format( 'Y' ) : $current;
+        $current  = (int) ( new DateTimeImmutable( 'today' ) )->format( 'Y' );
+        $first    = $earliest ? (int) ( new DateTimeImmutable( $earliest ) )->format( 'Y' ) : $current;
 
         $years = [];
         for ( $y = $current; $y >= $first; $y-- ) {
@@ -726,7 +726,7 @@ class Dashboard_Controller extends RestController {
     protected function task_distribution() {
         global $wpdb;
 
-        $today    = Carbon::today()->toDateString();
+        $today    = ( new DateTimeImmutable( 'today' ) )->format( 'Y-m-d' );
         $not_done = $wpdb->prepare( ' AND t.status != %d', Task::COMPLETE );
         $overdue  = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND t.due_date < %s', $today ) );
         $open     = $this->count_tasks( $not_done ) - $overdue;
@@ -742,7 +742,7 @@ class Dashboard_Controller extends RestController {
     }
 
     protected function upcoming_tasks() {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
         global $wpdb;
 
@@ -773,23 +773,23 @@ class Dashboard_Controller extends RestController {
      * overdue marker so the widget can colour past-due days.
      */
     protected function calendar_month() {
-        $today       = Carbon::today();
-        $month_start = $today->copy()->startOfMonth();
-        $month_end   = $today->copy()->endOfMonth();
+        $today       = new DateTimeImmutable( 'today' );
+        $month_start = $today->modify( 'first day of this month' );
+        $month_end   = $today->modify( 'last day of this month' );
 
         global $wpdb;
 
         $tasks = $this->task_rows( 't.id, t.due_date', $wpdb->prepare(
             ' AND t.status != %d AND t.due_date IS NOT NULL AND t.due_date BETWEEN %s AND %s',
             Task::COMPLETE,
-            $month_start->toDateTimeString(),
-            $month_end->copy()->endOfDay()->toDateTimeString()
+            $month_start->format( 'Y-m-d H:i:s' ),
+            $month_end->format( 'Y-m-d 23:59:59' )
         ) );
 
         $days = [];
 
         foreach ( $tasks as $t ) {
-            $date = Carbon::parse( $t->due_date )->format( 'Y-m-d' );
+            $date = ( new DateTimeImmutable( $t->due_date ) )->format( 'Y-m-d' );
 
             if ( ! isset( $days[ $date ] ) ) {
                 $days[ $date ] = [ 'total' => 0, 'overdue' => false ];
@@ -797,7 +797,7 @@ class Dashboard_Controller extends RestController {
 
             $days[ $date ]['total']++;
 
-            if ( Carbon::parse( $date )->lt( $today ) ) {
+            if ( new DateTimeImmutable( $date ) < $today ) {
                 $days[ $date ]['overdue'] = true;
             }
         }
@@ -822,7 +822,7 @@ class Dashboard_Controller extends RestController {
      * Scoped projects with completion progress + risk flag (Critical Projects).
      */
     protected function active_projects() {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
         global $wpdb;
 
@@ -906,12 +906,12 @@ class Dashboard_Controller extends RestController {
      * Upcoming ones (and undated) sort soonest first; overdue ones most overdue first.
      */
     protected function milestone_rows( $overdue, $limit = 5 ) {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
         $rows = [];
         foreach ( $this->scoped_milestones() as $m ) {
             $achieve = wedevs_pm_make_carbon_date( wedevs_pm_safe_unserialize( $m->achieve_date ) );
-            $is_late = $achieve && $achieve->copy()->startOfDay()->lt( $today );
+            $is_late = $achieve && $achieve->setTime( 0, 0 ) < $today;
 
             if ( $is_late !== (bool) $overdue ) {
                 continue;
@@ -926,8 +926,8 @@ class Dashboard_Controller extends RestController {
                 'project'      => null !== $m->project_title ? $m->project_title : '',
                 'project_id'   => absint( $m->project_id ),
                 'due_date'     => $achieve ? $achieve->format( 'M j, Y' ) : null,
-                'days_overdue' => $is_late ? $achieve->copy()->startOfDay()->diffInDays( $today ) : 0,
-                'ts'           => $achieve ? $achieve->timestamp : PHP_INT_MAX,
+                'days_overdue' => $is_late ? (int) $achieve->setTime( 0, 0 )->diff( $today->setTimezone( $achieve->getTimezone() ) )->format( '%a' ) : 0,
+                'ts'           => $achieve ? $achieve->getTimestamp() : PHP_INT_MAX,
                 'progress'     => $total > 0 ? (int) round( ( $done / $total ) * 100 ) : 0,
             ];
         }
@@ -983,7 +983,7 @@ class Dashboard_Controller extends RestController {
     protected function my_workload( $days = 7 ) {
         global $wpdb;
 
-        $today    = Carbon::today();
+        $today    = new DateTimeImmutable( 'today' );
         $mine     = ' AND ' . $this->assigned_to_me();
         $not_done = $mine . $wpdb->prepare( ' AND t.status != %d', Task::COMPLETE );
 
@@ -991,9 +991,9 @@ class Dashboard_Controller extends RestController {
 
         $overdue = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', $today->format( 'Y-m-d' ) ) );
 
-        $due_soon = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND DATE( t.due_date ) >= %s AND DATE( t.due_date ) <= %s', $today->format( 'Y-m-d' ), $today->copy()->addDays( $days )->format( 'Y-m-d' ) ) );
+        $due_soon = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND DATE( t.due_date ) >= %s AND DATE( t.due_date ) <= %s', $today->format( 'Y-m-d' ), $today->modify( '+' . $days . ' days' )->format( 'Y-m-d' ) ) );
 
-        $completed = $this->count_tasks( $mine . $wpdb->prepare( ' AND t.status = %d AND DATE( t.completed_at ) >= %s', Task::COMPLETE, $today->copy()->subDays( $days )->format( 'Y-m-d' ) ) );
+        $completed = $this->count_tasks( $mine . $wpdb->prepare( ' AND t.status = %d AND DATE( t.completed_at ) >= %s', Task::COMPLETE, $today->modify( '-' . $days . ' days' )->format( 'Y-m-d' ) ) );
 
         return [
             'open'      => $open,
