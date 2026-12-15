@@ -7,6 +7,8 @@ use WeDevs\PM\Comment\Models\Comment;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Discussion_Board\Models\Discussion_Board as Board;
