@@ -446,6 +446,17 @@ export default function MyTasksPage() {
     fetchReport();
   }, [activeTab, userId, reportStart, reportEnd, fetchReport]);
 
+  // A row's quick action saved: apply the server's fields, and drop the row
+  // when the viewed user is no longer assigned (it is no longer "their" task).
+  const handleTaskPatched = useCallback((taskId, patch) => {
+    setTasks((prev) => prev.flatMap((t) => {
+      if (t.id !== taskId) return [t];
+      const next = { ...t, ...patch };
+      const list = Array.isArray(next.assignees) ? next.assignees : (next.assignees?.data ?? []);
+      return userId && !list.some((a) => String(a.id) === String(userId)) ? [] : [next];
+    }));
+  }, [userId]);
+
   const handleOpenTask = useCallback(
     (task) => {
       dispatch(setProjectId(task.project_id));
@@ -1195,6 +1206,7 @@ export default function MyTasksPage() {
                       <CalendarIcon className="h-3.5 w-3.5" />
                       {activeTab === "complete" ? __("Completed", 'wedevs-project-manager') : __("Due Date", 'wedevs-project-manager')}
                     </div>
+                    <div aria-hidden="true" />
                   </div>
                   {tasks.map((task) => (
                     <MyTaskRow
@@ -1203,6 +1215,8 @@ export default function MyTasksPage() {
                       projectTitle={task.project?.data?.title || ""}
                       onToggle={handleToggleTask}
                       onOpen={() => handleOpenTask(task)}
+                      onPatched={handleTaskPatched}
+                      viewUser={userId ? { id: userId } : null}
                     />
                   ))}
                 </div>

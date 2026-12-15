@@ -365,6 +365,7 @@ export const Unlock = /*#__PURE__*/ make(Hi_SquareUnlock01Icon);
 export const Upload = /*#__PURE__*/ make(Hi_Upload01Icon);
 export const User = /*#__PURE__*/ make(Hi_UserIcon);
 export const UserPlus = /*#__PURE__*/ make(Hi_UserAdd01Icon);
+export const UserMinus = /*#__PURE__*/ make(Hi_UserRemove01Icon);
 export const UserX = /*#__PURE__*/ make(Hi_UserRemove01Icon);
 export const Users = /*#__PURE__*/ make(Hi_UserMultiple02Icon);
 export const Users2 = /*#__PURE__*/ make(Hi_UserGroupIcon);

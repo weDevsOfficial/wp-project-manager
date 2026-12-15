@@ -1,7 +1,7 @@
 import { __ } from '@wordpress/i18n';
 import React, { useCallback, useState } from 'react'
 import { useAppDispatch } from '@store/index'
-import { changeTaskStatus, deleteTask, duplicateTask, openTaskSheet, focusTaskSheet } from '@store/tasksSlice'
+import { changeTaskStatus, deleteTask, duplicateTask, openTaskSheet } from '@store/tasksSlice'
 import { toggleTaskInList, removeTaskFromList, addTaskToList, updateTaskPrivacy, patchTaskInList } from '@store/taskListsSlice'
 import { cn } from '@lib/utils'
 import { isPrivate as checkPrivate } from '@lib/pm-utils'
@@ -23,17 +23,15 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@components/ui/dropdown-menu'
 import { Badge } from '@components/ui/badge'
 import { Progress } from '@components/ui/progress'
 import TaskLabelBadges from '@components/tasks/TaskLabelBadges'
 import TaskStatusCircle from '@components/common/TaskStatusCircle'
-import { CheckCircle2, RotateCcw, Link, UserPlus, Calendar, MessageSquare, MoreHorizontal, Lock, Copy, Trash2, Flag, ArrowRightLeft, GripVertical, Pencil, Lock as LockIcon, Unlock, Crown, Github, Layers } from 'lucide-react'
+import { Calendar, MoreHorizontal, Lock, Copy, Trash2, Flag, ArrowRightLeft, GripVertical, Pencil, Lock as LockIcon, Unlock, Crown, Github, Layers } from 'lucide-react'
 import MoveTaskDialog from './MoveTaskDialog'
+import { useTaskQuickActions, TaskQuickActionItems } from './TaskQuickActions'
 import {
   isTaskComplete,
   formatPmDate,
@@ -141,58 +139,12 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
     dispatch(removeTaskFromList({ listId: fromListId, taskId }))
   }, [dispatch])
 
-  // ── Quick actions (row menu) ──
-  const handleOpenComments = useCallback(() => {
-    dispatch(openTaskSheet(task))
-    dispatch(focusTaskSheet('comments'))
-  }, [dispatch, task])
-
-  const handleCopyLink = useCallback(async () => {
-    const hashPath = listId
-      ? `#/projects/${projectId}/task-lists/${listId}/tasks/${task.id}`
-      : `#/projects/${projectId}/task-lists/tasks/${task.id}`
-    const url = `${window.location.origin}${window.location.pathname}${window.location.search}${hashPath}`
-    try {
-      await navigator.clipboard.writeText(url)
-      toast.success(__('Link copied', 'wedevs-project-manager'))
-    } catch {
-      toast.error(__('Could not copy the link', 'wedevs-project-manager'))
-    }
-  }, [listId, projectId, task.id, toast])
-
-  // Saves only the given fields: the update endpoint keeps assignees,
-  // privacy and description when they are not sent.
-  const quickUpdate = useCallback(async (data, message) => {
-    if (acting) return
-    setActing(true)
-    try {
-      const res = await api.post(`projects/${projectId}/tasks/${task.id}/update`, {
-        project_id: projectId,
-        title: task.title,
-        ...data,
-      })
-      const saved = res?.data ?? {}
-      dispatch(patchTaskInList({
-        taskId: task.id,
-        patch: { due_date: saved.due_date, start_at: saved.start_at, priority: saved.priority, assignees: saved.assignees },
-      }))
-      toast.success(message)
-    } catch (err) {
-      toast.error(__('Failed to update task', 'wedevs-project-manager'), typeof err === 'string' ? err : err?.message)
-    } finally {
-      setActing(false)
-    }
-  }, [acting, api, projectId, task.id, task.title, dispatch, toast])
-
-  const dayFromToday = (days) => {
-    const d = new Date()
-    d.setDate(d.getDate() + days)
-    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-  }
-
-  const currentUserId = Number((typeof PM_Vars !== 'undefined' && PM_Vars.current_user?.ID) || 0)
-  const assigneeIds = assignees.map((a) => Number(a.id)).filter(Boolean)
-  const assignedToMe = currentUserId > 0 && assigneeIds.includes(currentUserId)
+  // Quick actions (Comments, complete, link, assign, due date, priority) are shared with My Tasks.
+  const quickActions = useTaskQuickActions({
+    task,
+    projectId,
+    onSaved: (taskId, patch) => dispatch(patchTaskInList({ taskId, patch })),
+  })
 
   const priority = taskPriority(task.priority)
   const priorityPill = priority === 'urgent'
@@ -390,88 +342,17 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
               <Pencil className="h-4 w-4 mr-2" />
               {__('Edit', 'wedevs-project-manager')}
             </DropdownMenuItem>
-            <DropdownMenuItem data-testid="pm-task-menu-comments" onClick={handleOpenComments}>
-              <MessageSquare className="h-4 w-4 mr-2" />
-              {__('Comments', 'wedevs-project-manager')}
-            </DropdownMenuItem>
-            {mayComplete && (
-              <DropdownMenuItem data-testid="pm-task-menu-complete" onClick={handleToggle} disabled={toggling}>
-                {isComplete
-                  ? <><RotateCcw className="h-4 w-4 mr-2" />{__('Reopen', 'wedevs-project-manager')}</>
-                  : <><CheckCircle2 className="h-4 w-4 mr-2" />{__('Mark complete', 'wedevs-project-manager')}</>}
-              </DropdownMenuItem>
-            )}
-            <DropdownMenuItem data-testid="pm-task-menu-copy-link" onClick={handleCopyLink}>
-              <Link className="h-4 w-4 mr-2" />
-              {__('Copy link', 'wedevs-project-manager')}
-            </DropdownMenuItem>
-            {mayEdit && (
-              <>
-                <DropdownMenuSeparator />
-                {currentUserId > 0 && !assignedToMe && (
-                  <DropdownMenuItem
-                    data-testid="pm-task-menu-assign-me"
-                    disabled={acting}
-                    onClick={() => quickUpdate({ assignees: [...assigneeIds, currentUserId] }, __('Assigned to you', 'wedevs-project-manager'))}
-                  >
-                    <UserPlus className="h-4 w-4 mr-2" />
-                    {__('Assign to me', 'wedevs-project-manager')}
-                  </DropdownMenuItem>
-                )}
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger data-testid="pm-task-menu-due" disabled={acting}>
-                    <Calendar className="h-4 w-4 mr-2" />
-                    {__('Due date', 'wedevs-project-manager')}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    {[
-                      { key: 'today', label: __('Today', 'wedevs-project-manager'), value: dayFromToday(0) },
-                      { key: 'tomorrow', label: __('Tomorrow', 'wedevs-project-manager'), value: dayFromToday(1) },
-                      { key: 'next-week', label: __('Next week', 'wedevs-project-manager'), value: dayFromToday(7) },
-                    ].map((opt) => (
-                      <DropdownMenuItem
-                        key={opt.key}
-                        data-testid={`pm-task-menu-due-${opt.key}`}
-                        onClick={() => quickUpdate({ due_date: opt.value }, __('Due date updated', 'wedevs-project-manager'))}
-                      >
-                        {opt.label}
-                      </DropdownMenuItem>
-                    ))}
-                    {dueDateStr && (
-                      <DropdownMenuItem
-                        data-testid="pm-task-menu-due-clear"
-                        onClick={() => quickUpdate({ due_date: '' }, __('Due date cleared', 'wedevs-project-manager'))}
-                      >
-                        {__('Clear', 'wedevs-project-manager')}
-                      </DropdownMenuItem>
-                    )}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger data-testid="pm-task-menu-priority" disabled={acting}>
-                    <Flag className="h-4 w-4 mr-2" />
-                    {__('Priority', 'wedevs-project-manager')}
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    {[
-                      { value: 'low', label: __('Low', 'wedevs-project-manager') },
-                      { value: 'medium', label: __('Medium', 'wedevs-project-manager') },
-                      { value: 'high', label: __('High', 'wedevs-project-manager') },
-                    ].map((opt) => (
-                      <DropdownMenuItem
-                        key={opt.value}
-                        data-testid={`pm-task-menu-priority-${opt.value}`}
-                        disabled={priority === opt.value}
-                        onClick={() => quickUpdate({ priority: opt.value }, __('Priority updated', 'wedevs-project-manager'))}
-                      >
-                        {opt.label}
-                      </DropdownMenuItem>
-                    ))}
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuSeparator />
-              </>
-            )}
+            <TaskQuickActionItems
+              task={task}
+              actions={quickActions}
+              listId={listId}
+              mayEdit={mayEdit}
+              mayComplete={mayComplete}
+              isComplete={isComplete}
+              toggling={toggling}
+              onToggleComplete={handleToggle}
+            />
+            {mayEdit && <DropdownMenuSeparator />}
             {mayEdit && (
               <DropdownMenuItem data-testid="pm-task-menu-duplicate" onClick={handleDuplicate} disabled={acting}>
                 <Copy className="h-4 w-4 mr-2" />
