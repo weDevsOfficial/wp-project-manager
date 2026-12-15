@@ -2,7 +2,6 @@
 
 use WeDevs\PM\Core\Textdomain\Textdomain;
 use WeDevs\PM\Core\Notifications\Email;
-use League\Fractal;
 use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Task_List\DataStore\Task_List_Store;
 use WeDevs\PM\Task\Controllers\Task_Controller;
@@ -296,25 +295,9 @@ function wedevs_pm_delete_meta( $id, $project_id, $type, $key = false ) {
     }
 }
 
+// The only caller passes no resource; Fractal resources no longer exist.
 function wedevs_pm_get_response( $resource, $extra = [] ) {
-    $manager = new \League\Fractal\Manager();
-    $data_serialize = new \League\Fractal\Serializer\DataArraySerializer();
-    $manager->setSerializer( $data_serialize );
-
-    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified at REST API layer via register_rest_route() in WP_Router.
-    if ( isset( $_GET['with'] ) ) {
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified at REST API layer via register_rest_route() in WP_Router.
-        $manager->parseIncludes( sanitize_text_field( wp_unslash( $_GET['with'] ) ) );
-    }
-
-    if ($resource) {
-        $response = $manager->createData( $resource )->toArray();
-
-    } else {
-        $response = [];
-    }
-
-    return array_merge( $extra, $response );
+    return $extra;
 }
 
 /**

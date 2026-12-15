@@ -86,8 +86,8 @@ class Manager {
     }
 
     /**
-     * Hand the current plugin request (pm/v2, pm-pro/v2) to Transformer_Manager, which reads
-     * ?with= includes from WP_Router::$request.
+     * Keep the current plugin request (pm/v2, pm-pro/v2) in WP_Router::$request,
+     * where the ?with= includes are read.
      *
      * @param mixed            $response Response so far (passed through).
      * @param array            $handler  Route handler.

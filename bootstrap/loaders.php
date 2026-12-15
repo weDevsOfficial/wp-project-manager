@@ -1,7 +1,5 @@
 <?php
 
-use Illuminate\Database\Capsule\Manager as Capsule;
-use WeDevs\PM\Core\Database\Migrater;
 use WeDevs\PM\Core\WP\Frontend;
 use enshrined\svgSanitize\Sanitizer;
 
@@ -42,46 +40,6 @@ function wedevs_pm_load_libs() {
 
     unset( $file );
     unset( $files );
-}
-
-function wedevs_pm_load_orm() {
-    $capsule = new Capsule;
-    $config_db = wedevs_pm_config('db');
-    $status = $capsule->addConnection( $config_db );
-
-    // Setup eloquent model events
-    $capsule->setEventDispatcher(new \Illuminate\Events\Dispatcher());
-
-    // Make this Capsule instance available globally via static methods... (optional)
-    $capsule->setAsGlobal();
-
-    // Setup the Eloquent ORM... (optional; unless you've used setEventDispatcher())
-    $capsule->bootEloquent();
-}
-
-function wedevs_pm_load_schema() {
-    $contents = [];
-    $files = glob( __DIR__ . "/../db/migrations/*.php" );
-
-    if ( $files === false ) {
-        throw new RuntimeException( "Failed to glob for migration files" );
-    }
-
-    foreach ( $files as $file ) {
-        $contents[basename( $file, '.php' )] = file_get_contents( $file );
-    }
-
-    unset( $file );
-    unset( $files );
-
-    return $contents;
-}
-
-function wedevs_pm_migrate_db() {
-    $migrater = new Migrater();
-
-    $migrater->create_migrations_table();
-    $migrater->build_schema();
 }
 
 function wedevs_pm_seed_db() {

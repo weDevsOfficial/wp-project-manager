@@ -5,7 +5,6 @@ namespace WeDevs\PM\REST;
 use WP_Error;
 use WP_REST_Controller;
 use WP_REST_Request;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
 use WeDevs\PM\Core\Router\WP_Router;
 use WeDevs\PM\Core\Router\Uri_Parser;
 
@@ -22,8 +21,6 @@ if ( ! defined( 'ABSPATH' ) ) {
  * permission callbacks that answer 401/403 like the old router did.
  */
 abstract class RestController extends WP_REST_Controller {
-
-    use Transformer_Manager;
 
     /**
      * Set the pm/v2 namespace.
@@ -133,8 +130,7 @@ abstract class RestController extends WP_REST_Controller {
     }
 
     /**
-     * Top-level include names asked for with ?with=a,b.c, read the way
-     * Transformer_Manager::get_response() handed them to Fractal.
+     * Top-level include names asked for with ?with=a,b.c.
      *
      * @return string[]
      */
@@ -174,31 +170,6 @@ abstract class RestController extends WP_REST_Controller {
         }
 
         return array_values( array_unique( $includes ) );
-    }
-
-    /**
-     * Serialize a Fractal resource nested at $scope (a still-ORM include such
-     * as a milestone's task lists), with the ?with= paths under that scope.
-     *
-     * @param \League\Fractal\Resource\ResourceInterface $resource Resource.
-     * @param string                                     $scope    Include path, e.g. 'task_lists.'.
-     *
-     * @return array
-     */
-    public static function fractal( $resource, $scope ) {
-        $manager  = new \League\Fractal\Manager();
-        $includes = [];
-
-        foreach ( self::include_paths() as $path ) {
-            if ( 0 === strpos( $path, $scope ) && strlen( $path ) > strlen( $scope ) ) {
-                $includes[] = substr( $path, strlen( $scope ) );
-            }
-        }
-
-        $manager->setSerializer( new \League\Fractal\Serializer\DataArraySerializer() );
-        $manager->parseIncludes( $includes );
-
-        return $manager->createData( $resource )->toArray();
     }
 
     /**
