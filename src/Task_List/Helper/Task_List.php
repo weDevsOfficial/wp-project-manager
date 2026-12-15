@@ -521,7 +521,11 @@ class Task_List {
 	}
 
 	private function meta() {
-		
+		// No list matched: the counters below need at least one list id.
+		if ( empty( $this->list_ids ) ) {
+			return $this;
+		}
+
 			$this->get_meta_tb_data()
 				->total_tasks_count()
 				->total_complete_tasks_count()

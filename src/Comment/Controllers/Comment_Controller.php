@@ -37,29 +37,24 @@ class Comment_Controller {
         $id = intval( $request->get_param( 'id' ) );
         $by = $request->get_param( 'by' );
 
+        // Start from the project; `id` or `by` without `on` used to hit an undefined $query (500).
+        $query = Comment::where( 'project_id', $project_id );
+
         if ( $on ) {
-            $query = Comment::where( 'commentable_type', $on );
+            $query->where( 'commentable_type', $on );
         }
 
         if ( $id ) {
-            $query = $query->where( 'commentable_id', $id );
+            $query->where( 'commentable_id', $id );
         }
 
         if ( $by ) {
-            $query = $query->where( 'created_by', $by );
+            $query->where( 'created_by', $by );
         }
 
-        if ( $query ) {
-            $comments = $query->where( 'project_id', $project_id )
-                ->with( Comment::thread_relations() )
-                ->orderBy( 'created_at', 'ASC' )
-                ->paginate( $per_page, ['*'], 'page', $page );
-        } else {
-            $comments = Comment::where( 'project_id', $project_id )
-                ->with( Comment::thread_relations() )
-                ->orderBy( 'created_at', 'ASC' )
-                ->paginate( $per_page, ['*'], 'page', $page );
-        }
+        $comments = $query->with( Comment::thread_relations() )
+            ->orderBy( 'created_at', 'ASC' )
+            ->paginate( $per_page, ['*'], 'page', $page );
 
         $comment_collection = $comments->getCollection();
 
