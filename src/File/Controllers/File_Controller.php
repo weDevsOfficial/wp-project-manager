@@ -53,7 +53,8 @@ class File_Controller extends RestController {
         // view_private_file (the uploader always sees their own).
         $private_ids = $this->store->private_ids( $project_id );
         $extra       = $private_ids ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', $private_ids ) ) . ')' : '';
-        $files       = $this->store->paginate( [ 'project_id' => $project_id ], $per_page, $page, '', $extra );
+        // Newest first, as the Files screen lists them, so page 1 holds the latest uploads.
+        $files       = $this->store->paginate( [ 'project_id' => $project_id ], $per_page, $page, 'id DESC', $extra );
 
         $response = $this->collection_response( array_map( [ __CLASS__, 'prepare_file' ], $files['items'] ), $files['total'], $per_page, $page );
 
