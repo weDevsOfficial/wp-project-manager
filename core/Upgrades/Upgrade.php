@@ -15,6 +15,7 @@ class Upgrade {
         '2.3'   => 'Upgrade_2_3',
         '2.4.1' => 'Upgrade_2_4_1',
         '2.5'   => 'Upgrade_2_4_4',
+        '2.6'   => 'Upgrade_2_6',
     ];
 
     public static $instance = null;
@@ -42,6 +43,8 @@ class Upgrade {
         add_action( 'admin_init', array( $this, 'do_updates' ) );
         add_action( 'wp_ajax_do_updates', array( $this, 'do_updates' ) );
         add_filter( 'heartbeat_received', array( $this, 'receive_heartbeat' ), 10, 2 );
+
+        Upgrade_2_6::register();
     }
 
     public static function create_tables() {

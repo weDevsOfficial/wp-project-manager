@@ -111,8 +111,8 @@ class File_Store extends Base_Store {
     }
 
     /**
-     * A project's file by its id or by its attachment id, whichever row the
-     * table gives first.
+     * A project's file by its id or by its attachment id; a row with that id
+     * wins over another row whose attachment id matches.
      *
      * @param int $project_id Project id.
      * @param int $id         File id or attachment id.
@@ -123,7 +123,7 @@ class File_Store extends Base_Store {
         global $wpdb;
 
         $table = esc_sql( File::table() );
-        $row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE project_id = %d AND ( id = %d OR attachment_id = %d ) LIMIT 1", $project_id, $id, $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+        $row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE project_id = %d AND ( id = %d OR attachment_id = %d ) ORDER BY id = %d DESC LIMIT 1", $project_id, $id, $id, $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
 
         return $row ? new File( $row ) : null;
     }

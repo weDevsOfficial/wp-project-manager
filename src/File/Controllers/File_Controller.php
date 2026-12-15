@@ -76,7 +76,7 @@ class File_Controller extends RestController {
         $file       = isset( $media_data['file'] ) ? $media_data['file'] : null;
         $upload_error = '';
 
-        $attachment_id = $file ? File_System::upload( $file, $upload_error ) : 0;
+        $attachment_id = $file ? File_System::upload( $file, $upload_error, true ) : 0;
 
         if ( ! $attachment_id ) {
             return new \WP_Error( 'pm_file_upload', $upload_error ? $upload_error : __( 'The file could not be saved.', 'wedevs-project-manager' ), [ 'status' => 400 ] );
@@ -145,46 +145,42 @@ class File_Controller extends RestController {
         }
 
         $attachment_id = intval( $file_row->attachment_id );
+        $path          = get_attached_file( $attachment_id );
+        $size          = $request->get_param( 'size' );
 
-        //get file path
-        $file = File_System::get_file( $attachment_id );
-        $path = get_attached_file( $attachment_id );
+        // Previews ask for a generated size of an image (thumbnail).
+        if ( $path && is_string( $size ) && '' !== $size && wp_attachment_is_image( $attachment_id ) ) {
+            $meta = wp_get_attachment_metadata( $attachment_id );
+            $size = sanitize_key( $size );
 
-        // Initialize WP_Filesystem
-        global $wp_filesystem;
-        if ( empty( $wp_filesystem ) ) {
-            require_once ABSPATH . 'wp-admin/includes/file.php';
-            WP_Filesystem();
+            if ( ! empty( $meta['sizes'][ $size ]['file'] ) ) {
+                $path = path_join( dirname( $path ), wp_basename( $meta['sizes'][ $size ]['file'] ) );
+            }
         }
 
-        if ( ! $wp_filesystem->exists( $path ) ) {
-            header( "Status: 404 Not Found" );
+        if ( ! $path || ! is_file( $path ) || ! is_readable( $path ) ) {
+            status_header( 404 );
             die( esc_html__( 'file not found', 'wedevs-project-manager' ) );
         }
 
-        $file_name = basename( $path );
+        $type   = wp_check_filetype( $path );
+        $mime   = $type['type'] ? $type['type'] : 'application/octet-stream';
+        // Only types a browser shows without running script open inline (previews); the rest download.
+        $inline = in_array( $mime, [ 'image/jpeg', 'image/png', 'image/gif', 'image/webp', 'image/avif', 'application/pdf' ], true )
+            || 1 === preg_match( '#^(video|audio)/#', $mime );
 
-        $mime_type = empty( $file['mime_type'] ) ? 'application/force-download' : $file['mime_type'];
-
-        // serve the file with right header
-        if ( $wp_filesystem->is_readable( $path ) ) {
-            // header("Pragma: public");
-            // header("Expires: 0");
-            // header("Cache-Control: must-revalidate, post-check=0, pre-check=0");
-            // header("Content-Type: application/force-download");
-            // header("Content-Type: application/octet-stream");
-            // header("Content-Type: application/download");
-            // header("Content-Disposition: attachment; filename=$file_name");
-            // header("Content-Transfer-Encoding: binary ");
-            // readfile( $path );
-
-            header( 'Content-Type: ' . $mime_type );
-            header( 'Content-Transfer-Encoding: binary' );
-            header( 'Content-Disposition: inline; filename=' . basename( $path ) );
-
-            // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Binary file content for download must not be escaped
-            echo $wp_filesystem->get_contents( $path );
+        while ( ob_get_level() ) {
+            ob_end_clean();
         }
+
+        nocache_headers();
+        header( 'Content-Type: ' . $mime );
+        header( 'X-Content-Type-Options: nosniff' );
+        header( 'Content-Length: ' . filesize( $path ) );
+        header( sprintf( 'Content-Disposition: %s; filename="%s"', $inline ? 'inline' : 'attachment', str_replace( [ '"', "\r", "\n" ], '', wp_basename( $path ) ) ) );
+
+        // Streamed, not read into memory: project files can be large.
+        readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_readfile
 
         exit;
     }
@@ -227,7 +223,7 @@ class File_Controller extends RestController {
      */
     public static function prepare_file( File $file ) {
         $store      = new File_Store();
-        $attachment = File_System::get_file( $file->attachment_id );
+        $attachment = File_System::get_file( $file->attachment_id, $file );
 
         $data = array_merge( [
             'id'            => $file->get_id(),
