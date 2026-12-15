@@ -83,16 +83,17 @@ class Prefetch {
      *
      * @param string   $group   Group name.
      * @param int      $id      Id.
-     * @param callable $load    Gets int[] ids, returns id => value for those it found.
+     * @param \Closure $load    Gets int[] ids, returns id => value for those it found
+     *                          (a closure from code, never a callable name).
      * @param mixed    $default Value for ids $load did not return.
      *
      * @return mixed
      */
-    public static function get( $group, $id, callable $load, $default = null ) {
+    public static function get( $group, $id, \Closure $load, $default = null ) {
         $id = (int) $id;
 
         if ( ! self::$depth ) {
-            $found = $load( [ $id ] );
+            $found = $load->__invoke( [ $id ] );
 
             return array_key_exists( $id, $found ) ? $found[ $id ] : $default;
         }
@@ -104,7 +105,7 @@ class Prefetch {
         $ids   = isset( self::$wanted[ $group ] ) ? array_keys( self::$wanted[ $group ] ) : [];
         $ids[] = $id;
         $ids   = array_values( array_unique( $ids ) );
-        $found = $load( $ids );
+        $found = $load->__invoke( $ids );
 
         unset( self::$wanted[ $group ] );
 
