@@ -138,7 +138,8 @@ class File_Controller extends RestController {
         // row in THIS project (prevents streaming any attachment on the site).
         $file_row = $this->store->by_id_or_attachment( $project_id, $file_id );
 
-        if ( ! $file_row ) {
+        // Private files stay hidden from roles without view_private_file, as in show().
+        if ( ! $file_row || in_array( $file_row->get_id(), $this->store->private_ids( $project_id ), true ) ) {
             status_header( 404 );
             die( esc_html__( 'file not found', 'wedevs-project-manager' ) );
         }
