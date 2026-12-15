@@ -57,7 +57,8 @@ export function pmGetRole(project, user) {
 }
 
 export function pmGetRoleCaps(project, role) {
-  const caps = project?.capabilities || {}
+  // The projects list sends the per-role settings as role_capabilities.
+  const caps = project?.capabilities || project?.role_capabilities || {}
   return caps[role] || {}
 }
 

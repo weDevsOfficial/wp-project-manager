@@ -64,13 +64,13 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
   const toast = useToast()
   const expanded = useAppSelector(s => s.taskLists.expandedIds.includes(list.id))
   const project = useCurrentProject(projectId)
-  const { isPro, userCan, isManager } = usePermissions(project)
+  const { isPro, userCan, isManager, canEditTask } = usePermissions(project)
   const { setOpen: openProModal } = useProModal()
   const canCreateTask = isManager || userCan('create_task')
-  // No edit_task_list/delete_task_list capability exists — list edit/delete is
-  // manager-only (Vue parity). Bogus userCan() keys always returned false here.
-  const canEditTaskList = isManager
-  const canDeleteTaskList = isManager
+  // Server pm_edit_list (rename, privacy, delete): the project's manager or the
+  // list's creator, the same rule as tasks.
+  const canEditTaskList = canEditTask(list)
+  const canDeleteTaskList = canEditTaskList
 
   const api = useApi()
   const [ConfirmDialog, confirm] = useConfirm()
@@ -539,7 +539,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                 projectId={projectId}
                 listId={list.id}
                 showLabels={showLabels}
-                draggable={!sortKey}
+                draggable={!sortKey && canCreateTask}
                 onDragStart={() => handleTaskDragStart(idx)}
                 onDragOver={(e) => handleTaskDragOver(e, idx)}
                 onDrop={(e) => handleTaskDrop(e, idx)}

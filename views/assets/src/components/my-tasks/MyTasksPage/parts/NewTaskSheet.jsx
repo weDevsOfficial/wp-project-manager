@@ -2,6 +2,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import React, { useEffect, useState, useCallback } from "react";
 import { useApi } from "@hooks/useApi";
 import { useToast } from "@hooks/useToast";
+import { pmUserCan } from "@hooks/usePermissions";
 import { Button } from "@components/ui/button";
 import { Input } from "@components/ui/input";
 import { DatePicker } from "@components/ui/date-picker";
@@ -73,7 +74,8 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
         per_page: 100,
       })
       .then((res) => {
-        const p = res.data ?? [];
+        // Only projects where this user may create tasks (server pm_create_task).
+        const p = (res.data ?? []).filter((x) => pmUserCan("create_task", x));
         setProjects(p);
         // A project calendar opens the sheet on its own project.
         const preferred = defaultProjectId && p.find(x => String(x.id) === String(defaultProjectId));
@@ -158,8 +160,10 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
       toast.success(__("Task created", 'wedevs-project-manager'));
       onOpenChange(false);
       onCreated?.();
-    } catch {
-      toast.error(__("Failed to create task", 'wedevs-project-manager'));
+    } catch (e) {
+      toast.error(e?.status === 403
+        ? __("You can't create tasks in this project", 'wedevs-project-manager')
+        : __("Failed to create task", 'wedevs-project-manager'));
     }
     setSaving(false);
   };

@@ -14,7 +14,7 @@ const currentUser = typeof PM_Vars !== 'undefined' ? PM_Vars.current_user : {}
 
 // Navigation items for frontend. Admins additionally get Categories.
 // Settings/Tools/Modules stay wp-admin-only.
-function getNavItems(isPro, isAdmin) {
+function getNavItems(isPro, isAdmin, canManage) {
   const items = [
     { path: '/projects', label: __('Projects', 'wedevs-project-manager'), icon: FolderKanban },
     { path: '/my-tasks', label: __('My Tasks', 'wedevs-project-manager'), icon: CheckSquare },
@@ -22,8 +22,11 @@ function getNavItems(isPro, isAdmin) {
   if (isPro) {
     items.push(
       { path: '/calendar', label: __('Calendar', 'wedevs-project-manager'), icon: Calendar },
-      { path: '/reports',  label: __('Reports',  'wedevs-project-manager'), icon: BarChart3 },
     )
+  }
+  // Server Reports_Page_Access: site-level PM managers only.
+  if (isPro && canManage) {
+    items.push({ path: '/reports',  label: __('Reports',  'wedevs-project-manager'), icon: BarChart3 })
   }
   if (isAdmin) {
     items.push({ path: '/categories', label: __('Categories', 'wedevs-project-manager'), icon: Tag })
@@ -38,7 +41,7 @@ export function FrontendLayout() {
   const { isPro, isAdmin, canManage } = usePermissions()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
-  const navItems = getNavItems(isPro, isAdmin || canManage).filter(item => !(item.hideWhenPro && isPro))
+  const navItems = getNavItems(isPro, isAdmin || canManage, canManage).filter(item => !(item.hideWhenPro && isPro))
   const userName = currentUser?.data?.display_name || currentUser?.display_name || 'User'
   const userAvatar = currentUser?.data?.avatar_url || currentUser?.avatar_url || ''
 

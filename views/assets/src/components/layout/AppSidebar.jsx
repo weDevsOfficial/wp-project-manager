@@ -3,7 +3,7 @@ import { useState, useMemo, useEffect, useRef, useCallback } from 'react'
 import { useLocation, useNavigate, Link } from 'react-router-dom'
 import { useSelector } from 'react-redux'
 import { useApi } from '@hooks/useApi'
-import { usePermissions, pmCanSeeUpgrade } from '@hooks/usePermissions'
+import { usePermissions, pmCanSeeUpgrade, pmIsManager } from '@hooks/usePermissions'
 import { useActiveProModules, isProModuleActive, isProPluginInstalled } from '@hooks/useActiveProModules'
 import ProBadge from '@components/common/ProBadge'
 import { FolderKanban, CheckSquare, Calendar, BarChart3, Settings, ArrowLeft, PanelLeftClose, PanelLeftOpen, ChevronDown, Star, LayoutList, Layout, MessageSquare, Milestone, FileText, Activity, Tag, Crown, Layers, Columns3, GitBranch, Receipt, Timer, Shield, Wrench, LayoutTemplate, Sparkles, LayoutDashboard } from 'lucide-react'
@@ -64,11 +64,10 @@ export function AppSidebar() {
     items.push({ key: 'activities', label: __('Activities', 'wedevs-project-manager'),    icon: Activity,   path: (pid) => `/projects/${pid}/activities` })
     items.push({ key: 'calendar',   label: __('Calendar', 'wedevs-project-manager'),      icon: Calendar,   path: (pid) => `/projects/${pid}/calendar` })
     if (isActive('Gantt'))     items.push({ key: 'gantt',    label: __('Gantt Chart', 'wedevs-project-manager'),  icon: GitBranch,  path: (pid) => `/projects/${pid}/gantt` })
-    const canSeeManagerItems = canManage || isManagerAnywhere
-    if (isActive('Invoice') && canSeeManagerItems) items.push({ key: 'invoices', label: __('Invoices', 'wedevs-project-manager'),     icon: Receipt,    path: (pid) => `/projects/${pid}/invoices` })
-    if (canSeeManagerItems) items.push({ key: 'settings', label: __('Settings', 'wedevs-project-manager'), icon: Settings, path: (pid) => `/projects/${pid}/settings` })
+    if (isActive('Invoice')) items.push({ key: 'invoices', label: __('Invoices', 'wedevs-project-manager'),     icon: Receipt,    path: (pid) => `/projects/${pid}/invoices`, managerOnly: true })
+    items.push({ key: 'settings', label: __('Settings', 'wedevs-project-manager'), icon: Settings, path: (pid) => `/projects/${pid}/settings`, managerOnly: true })
     return items
-  }, [__, canManage, isManagerAnywhere])
+  }, [__])
   const location = useLocation()
   const navigate = useNavigate()
   const api      = useApi()
@@ -84,12 +83,10 @@ export function AppSidebar() {
       { key: 'calendar',   label: __('Calendar', 'wedevs-project-manager'),      icon: Calendar,   path: (pid) => `/projects/${pid}/calendar`,   proPreview: true },
       { key: 'gantt',    label: __('Gantt Chart', 'wedevs-project-manager'),  icon: GitBranch,  path: (pid) => `/projects/${pid}/gantt`,    proPreview: true },
     ]
-    if (canManage || isManagerAnywhere) {
-      proItems.push({ key: 'invoices', label: __('Invoices', 'wedevs-project-manager'),     icon: Receipt,    path: (pid) => `/projects/${pid}/invoices`, proPreview: true })
-      proItems.push({ key: 'settings', label: __('Settings', 'wedevs-project-manager'),     icon: Settings,   path: (pid) => `/projects/${pid}/settings`, proPreview: true })
-    }
+    proItems.push({ key: 'invoices', label: __('Invoices', 'wedevs-project-manager'),     icon: Receipt,    path: (pid) => `/projects/${pid}/invoices`, proPreview: true, managerOnly: true })
+    proItems.push({ key: 'settings', label: __('Settings', 'wedevs-project-manager'),     icon: Settings,   path: (pid) => `/projects/${pid}/settings`, proPreview: true, managerOnly: true })
     return [...projectSubNav_FREE, ...proItems]
-  }, [isPro, activeModulePaths, canManage, isManagerAnywhere])
+  }, [isPro, activeModulePaths])
 
   // Sidebar keeps its own project list — independent of ProjectsPage Redux filters
   const [sidebarProjects, setSidebarProjects] = useState([])
@@ -256,8 +253,11 @@ export function AppSidebar() {
     const isModuleActive = (dir) => isProModuleActive(activeModulePaths, dir)
     const items = [
       { key: 'calendar', label: __('Calendar', 'wedevs-project-manager'), short: __('Cal', 'wedevs-project-manager'),     icon: Calendar,      route: '/calendar', pro: !isPro },
-      { key: 'progress', label: __('Progress', 'wedevs-project-manager'), short: __('Prog', 'wedevs-project-manager'),    icon: Activity,      route: '/progress', pro: !isPro },
-      { key: 'reports',  label: __('Reports', 'wedevs-project-manager'),  short: __('Rep', 'wedevs-project-manager'),     icon: BarChart3,     route: '/reports',  pro: !isPro },
+      // Server Reports/Progress_Page_Access: site-level PM managers only.
+      ...(canManage ? [
+        { key: 'progress', label: __('Progress', 'wedevs-project-manager'), short: __('Prog', 'wedevs-project-manager'),    icon: Activity,      route: '/progress', pro: !isPro },
+        { key: 'reports',  label: __('Reports', 'wedevs-project-manager'),  short: __('Rep', 'wedevs-project-manager'),     icon: BarChart3,     route: '/reports',  pro: !isPro },
+      ] : []),
     ]
     // Non-pro: show as upgrade preview only to users who could use it (managers/admins).
     // Pro: only show when the Sprint module is active, and only to managers/admins.
@@ -409,7 +409,7 @@ export function AppSidebar() {
         {/* Sub-nav (expanded, not collapsed) */}
         {isExpanded && !collapsed && (
           <div className="ml-5 mt-0.5 mb-1">
-            {projectSubNav.map(sub => {
+            {projectSubNav.filter(sub => !sub.managerOnly || pmIsManager(project)).map(sub => {
               const SubIcon = sub.icon
               const subActive = isActive && activeSubKey === sub.key
 
