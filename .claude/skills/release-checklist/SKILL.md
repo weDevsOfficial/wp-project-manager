@@ -40,8 +40,9 @@ Both must exit 0. Fix or document any new warnings.
 ## 4. Tests
 
 ```bash
-vendor/bin/codecept run unit
-vendor/bin/codecept run functional
+node tests/contract/run.mjs compare            # vs the last release's snapshots: only intended differences, 0 access failures
+python3 tests/contract/tools/class-case-lint.py .
+wp eval 'require dirname( PM_FILE ) . "/tests/contract/tools/route-lint.php";'
 cd tests/e2e-playwright && npx playwright test
 ```
 
@@ -66,7 +67,7 @@ pnpm build
 - Exits clean.
 - `views/assets/dist/pm.js` and `pm.css` regenerated.
 - No source maps in production (`.gitignore` excludes `*.map`).
-- Bundle size sanity check — flag if `pm.js` jumped by >20% vs previous release.
+- Bundle size sanity check: flag if `pm.js` jumped by >20% vs previous release.
 
 ## 7. Distignore audit
 
@@ -90,6 +91,8 @@ If `.claude/` or `CLAUDE.md` is NOT in `.distignore`, ADD them before release.
   git diff <last-tag> -- views/assets/src/index.jsx | grep -E "(registerSlot|registerFilter|injectReducer|window\.PM)"
   ```
 - New fields are additive only. Renames or removals require coordinating with Pro repo (`../pm-pro/`).
+- Pro's `PM_PRO_MIN_FREE` (`cpm-pro.php`, now `4.2.0`, to be confirmed at release) must name the Free release that ships what Pro needs. Pro stays off (admin notice) without Free's `REST\RestController` and `Core\Caps`.
+- PHP classes Pro calls (`RestController`, `Caps`, permission classes, `Base_Store` and the shared stores) keep their names and method signatures.
 
 ## 9. Smoke test
 
@@ -99,7 +102,7 @@ If `.claude/` or `CLAUDE.md` is NOT in `.distignore`, ADD them before release.
   - Project Manager → Projects page renders
   - Create a project → create a task → comment → all CRUD works
   - With Pro installed alongside: Pro tabs/slots still load
-- Check `error_log` after smoke test — no warnings/notices.
+- Check `error_log` after smoke test: no warnings/notices.
 
 ## 10. Tag + push
 
@@ -115,7 +118,7 @@ User runs `git push origin vX.Y.Z` themselves (pushes are denied in `.claude/set
 ## 11. wp.org SVN
 
 - `.github/workflows/assets-deploy.yml` pushes `.wordpress-org/` assets on push to `master`.
-- The plugin code release to SVN trunk is a separate manual step — confirm with team.
+- The plugin code release to SVN trunk is a separate manual step: confirm with team.
 
 ## Stop signals
 
