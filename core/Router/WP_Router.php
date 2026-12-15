@@ -195,6 +195,12 @@ class WP_Router {
 			);
 		}
 
+		// Route ids must win: on GET, WordPress lets ?project_id= or ?id= override the URL value,
+		// so a permission check could pass for one object while the controller loads another.
+		foreach ( $request->get_url_params() as $key => $value ) {
+			$request->set_param( $key, $value );
+		}
+
 		foreach ( $permissions as $permission ) {
 			$permission_obj = new $permission( $request );
 			$has_permission = $permission_obj->check();
