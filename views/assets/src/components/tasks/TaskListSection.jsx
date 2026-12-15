@@ -1,13 +1,13 @@
 import { __ } from '@wordpress/i18n';
 import React, { useState, useCallback, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@store/index'
 import { toggleExpand, addTaskToList, reorderTasksLocal, updateTaskList, deleteTaskList, updateTaskPrivacy, updateListPrivacy } from '@store/taskListsSlice'
 import { sortTasks } from '@store/tasksSlice'
 import { createTask } from '@store/tasksSlice'
 import { useApi } from '@hooks/useApi'
 import { cn } from '@lib/utils'
-import { isPrivate } from '@lib/pm-utils'
+import { isPrivate, sortTaskList, TASK_SORTS } from '@lib/pm-utils'
 import { useToast } from '@hooks/useToast'
 import { useConfirm } from '@hooks/useConfirm'
 import { Milestone as MilestoneIcon, Loader2 } from 'lucide-react'
@@ -149,8 +149,13 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
     setSelectedMilestone('')
   }, [])
 
+  const [searchParams] = useSearchParams()
+  const sortKey = TASK_SORTS.includes(searchParams.get('sort')) ? searchParams.get('sort') : ''
   const incompleteTasks = list.incomplete_tasks?.data ?? []
   const completeTasks = list.complete_tasks?.data ?? []
+  // Display order only; the store keeps the custom order drag-and-drop saves.
+  const shownIncomplete = sortKey ? sortTaskList(incompleteTasks, sortKey) : incompleteTasks
+  const shownComplete = sortKey ? sortTaskList(completeTasks, sortKey) : completeTasks
   const totalIncomplete = list.meta?.total_incomplete_tasks ?? incompleteTasks.length
   const totalComplete = list.meta?.total_complete_tasks ?? completeTasks.length
   const total = totalIncomplete + totalComplete
@@ -527,14 +532,14 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
           )}
           {/* Incomplete tasks */}
           {incompleteTasks.length > 0 ? (
-            incompleteTasks.map((task, idx) => (
+            shownIncomplete.map((task, idx) => (
               <TaskRow
                 key={task.id}
                 task={task}
                 projectId={projectId}
                 listId={list.id}
                 showLabels={showLabels}
-                draggable
+                draggable={!sortKey}
                 onDragStart={() => handleTaskDragStart(idx)}
                 onDragOver={(e) => handleTaskDragOver(e, idx)}
                 onDrop={(e) => handleTaskDrop(e, idx)}
@@ -780,7 +785,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
               </button>
               {showCompleted && (
                 <>
-                  {completeTasks.map(task => (
+                  {shownComplete.map(task => (
                     <TaskRow key={task.id} task={task} projectId={projectId} listId={list.id} showLabels={showLabels} />
                   ))}
                   {hasMoreComplete && (

@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import React, { useEffect, useState, useCallback, useRef } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useSearchParams } from "react-router-dom";
 import { useAppDispatch, useAppSelector, resetProjectState } from "@store/index";
 import {
   fetchTaskLists,
@@ -24,7 +24,16 @@ import { Skeleton } from "@components/ui/skeleton";
 import { LoadFailed } from "@components/common/LoadFailed";
 import { EmptyState } from "@components/common/EmptyState";
 import { PaginationNav } from "@components/ui/pagination";
-import { Plus, ChevronsUpDown, ListTodo, Filter, X } from "lucide-react";
+import { Plus, ChevronsUpDown, ListTodo, Filter, X, ArrowUpDown } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@components/ui/dropdown-menu";
+import { TASK_SORTS } from "@lib/pm-utils";
 import ProBadge from "@components/common/ProBadge";
 import { Badge } from "@components/ui/badge";
 import BackButton from '@components/common/BackButton';
@@ -38,6 +47,17 @@ export default function TaskListsPage() {
   const { projectId: pidParam } = useParams();
   const projectId = parseInt(pidParam ?? "0", 10);
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const sortKey = TASK_SORTS.includes(searchParams.get('sort')) ? searchParams.get('sort') : '';
+  const setSortKey = useCallback((value) => {
+    const next = new URLSearchParams(searchParams);
+    if (!value || value === 'custom') {
+      next.delete('sort');
+    } else {
+      next.set('sort', value);
+    }
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
   const dispatch = useAppDispatch();
   const toast = useToast();
   const api = useApi();
@@ -245,6 +265,34 @@ export default function TaskListsPage() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Sort tasks inside every list (kept in the URL as ?sort=) */}
+          {lists.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  data-testid="pm-tasklists-sort"
+                  aria-label={__("Sort tasks", 'wedevs-project-manager')}
+                  title={__("Sort tasks", 'wedevs-project-manager')}
+                  className={cn("h-11 w-11 px-0", sortKey && "border-pm-accent text-pm-accent")}
+                >
+                  <ArrowUpDown className="h-4 w-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuLabel>{__("Sort tasks by", 'wedevs-project-manager')}</DropdownMenuLabel>
+                <DropdownMenuRadioGroup value={sortKey || 'custom'} onValueChange={setSortKey}>
+                  <DropdownMenuRadioItem value="custom" data-testid="pm-tasklists-sort-custom">{__("Custom order", 'wedevs-project-manager')}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="due" data-testid="pm-tasklists-sort-due">{__("Due date", 'wedevs-project-manager')}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="priority" data-testid="pm-tasklists-sort-priority">{__("Priority", 'wedevs-project-manager')}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="title" data-testid="pm-tasklists-sort-title">{__("Title (A-Z)", 'wedevs-project-manager')}</DropdownMenuRadioItem>
+                  <DropdownMenuRadioItem value="newest" data-testid="pm-tasklists-sort-newest">{__("Newest first", 'wedevs-project-manager')}</DropdownMenuRadioItem>
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
           {/* Expand/Collapse all */}
           {lists.length > 0 && (
             <Button
