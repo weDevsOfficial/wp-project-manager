@@ -1,8 +1,8 @@
 # WP Project Manager: Free Plugin
 
-WordPress project management plugin by weDevs (`wedevs-project-manager`). Teams manage projects, task lists, tasks, discussions, milestones, files, activities. Current `PM_VERSION` 4.1.3. Free plugin in this repo. Pro plugin lives at `../pm-pro/` and extends this one via a `window.PM` bridge and Free's PHP base classes.
+WordPress project management plugin by weDevs (`wedevs-project-manager`). Teams manage projects, task lists, tasks, discussions, milestones, files, activities. Current `PM_VERSION` 4.2.0. Free plugin in this repo. Pro plugin lives at `../pm-pro/` and extends this one via a `window.PM` bridge and Free's PHP base classes.
 
-Branch `refactor/backend-architecture-security` moves the backend to the FlyHR-style architecture (ADR `docs/adr/0001-flyhr-style-backend.md`). The move is mid-way: follow the target pattern for new code, and see `.claude/rules/php-backend.md` for what is still on the old one.
+Branch `refactor/backend-architecture-security` moves the backend to the FlyHR-style architecture (ADR `docs/adr/0001-flyhr-style-backend.md`). The move is done in Free and Pro: no ORM, no Fractal, no Carbon, no vendor patch. Follow the pattern in `.claude/rules/php-backend.md`.
 
 ---
 
@@ -21,9 +21,9 @@ Branch `refactor/backend-architecture-security` moves the backend to the FlyHR-s
 - Linting: PHPCS (`phpcs.xml.dist`, Plugin Check rulesets)
 
 **Frontend (React)**
-- React 18.3, Redux Toolkit 2.2, React Router 6.23 (hash-based for WP admin)
-- Tailwind 3.4 (preflight OFF, `important: true`), shadcn/ui (Radix primitives)
-- Tiptap 2.11 (rich text), @dnd-kit, lucide-react, sonner, recharts
+- React from WordPress (18.3), Redux Toolkit 2, React Router 7 (hash-based for WP admin)
+- Tailwind 4 with the JS config (preflight OFF, `important: true`), shadcn/ui (Radix primitives)
+- Tiptap 3 (rich text), @dnd-kit, Hugeicons via lib/lucide-shim, sonner 2, recharts 3
 - Build: `@wordpress/scripts` (Webpack 5 + PostCSS)
 - Node 22, pnpm 9. Single-chunk bundle (`splitChunks: false`, `LimitChunkCountPlugin({maxChunks: 1})`)
 - Entry: `views/assets/src/index.jsx` → mounts `#wedevs-pm`
@@ -73,7 +73,7 @@ cd tests/e2e-playwright && npx playwright test
 .
 ├── cpm.php                      : plugin entry, defines PM_VERSION
 ├── bootstrap/
-│   ├── loaders.php              : config/lib/ORM loaders, SVG sanitizer
+│   ├── loaders.php              : config/lib loaders, SVG sanitizer
 │   └── start.php                : boot sequence (Caps::register, REST\Manager::register), fires `wedevs_pm_loaded`
 ├── core/                        : framework layer (WeDevs\PM\Core)
 │   ├── Caps.php                 : pm_* meta capabilities (map_meta_cap)
@@ -237,7 +237,7 @@ A new controller goes into `src/REST/Manager.php :: CONTROLLERS`. Always pass pe
 
 See `.claude/rules/`:
 - `code-style.md`: PHP/JS naming, formatting, imports
-- `php-backend.md`: controller routes, Caps and permissions, Privacy, stores, `prepare_*()` responses, security, what is still on Eloquent/Fractal
+- `php-backend.md`: controller routes, Caps and permissions, Privacy, stores, `prepare_*()` responses, security, dates without Carbon
 - `react-frontend.md`: components, Redux, hooks, useApi, owner UI rules, CSS isolation
 - `free-pro-bridge.md`: window.PM contract, Slots, injectReducer, externals
 - `api-conventions.md`: REST endpoint design, nonce, params, response shape
