@@ -14,13 +14,10 @@ use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM_Pro\User\Models\User;
-use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\Common\Models\Meta;
 use WeDevs\PM\Common\Models\Board;
 use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Assignee;
-use WeDevs\PM\File\Models\File;
-use WeDevs\PM\Comment\Models\Comment;
 use WeDevs\PM\Activity\Models\Activity;
 
 use WeDevs\PM\Tools\Library\PM_ActiveCol;

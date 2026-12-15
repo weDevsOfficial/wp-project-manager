@@ -4,6 +4,7 @@ namespace WeDevs\PM\Comment\Observers;
 
 use WeDevs\PM\Core\Database\Model_Observer;
 use WeDevs\PM\Comment\Models\Comment;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task_List\Models\Task_List;
@@ -11,6 +12,9 @@ use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Discussion_Board\Models\Discussion_Board as Board;
 use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\File\Models\File;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\Core\File_System\File_System;
 use Reflection;
 
@@ -26,8 +30,8 @@ class Comment_Observer extends Model_Observer {
         $this->log_activity( $comment, $action_type );
     }
 
-    public function updated( $resource ) {
-        $this->call_attribute_methods( $resource );
+    public function updated( $resource, $old = null ) {
+        $this->call_attribute_methods( $resource, $old );
     }
 
     protected function content( Comment $comment, $old_value ) {
@@ -36,7 +40,7 @@ class Comment_Observer extends Model_Observer {
     }
 
     private function log_activity( Comment $comment, $action_type ) {
-        $parent_comment = Comment::parent_comment( $comment->id );
+        $parent_comment = ( new Comment_Store() )->parent_comment( $comment->id );
         if ( ! $parent_comment ) {
             return; // can't resolve the thread root — skip activity logging
         }
@@ -296,11 +300,11 @@ class Comment_Observer extends Model_Observer {
                 break;
 
             case 'discussion_board':
-                $commentable = Board::find( $comment->commentable_id );
+                $commentable = ( new Discussion_Board_Store() )->read( $comment->commentable_id );
                 break;
 
             case 'milestone':
-                $commentable = Milestone::find( $comment->commentable_id );
+                $commentable = ( new Milestone_Store() )->read( $comment->commentable_id );
                 break;
 
             case 'project':
@@ -308,7 +312,7 @@ class Comment_Observer extends Model_Observer {
                 break;
 
             case 'file':
-                $commentable = File::find( $comment->commentable_id );
+                $commentable = ( new File_Store() )->read( $comment->commentable_id );
                 break;
         }
 

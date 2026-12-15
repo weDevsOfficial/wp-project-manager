@@ -19,6 +19,9 @@ use WeDevs\PM\Task\Transformers\Task_Transformer;
 use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\Milestone\Models\Milestone;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\DataStore\File_Store;
 use Illuminate\Pagination\Paginator;
 use WeDevs\PM\Common\Models\Board;
 use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
@@ -322,7 +325,7 @@ class Task_List_Controller extends RestController {
         $is_private         = $data[ 'privacy' ];
         $data['is_private'] = $is_private == 'true' || $is_private === true ? 1 : 0;
 
-        $milestone     = Milestone::find( $milestone_id );
+        $milestone     = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );
         $latest_order  = Task_List::latest_order( $project_id );
         $data['order'] = $latest_order + 1;
         $task_list     = Task_List::create( $data );
@@ -350,7 +353,7 @@ class Task_List_Controller extends RestController {
         $is_private         = sanitize_text_field($request->get_param( 'privacy' ) );
         $data['is_private'] = $is_private == 'true' || $is_private === true ? 1 : 0;
 
-        $milestone     = Milestone::find( $milestone_id );
+        $milestone     = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );
         $latest_order  = Task_List::latest_order($project_id);
         $data['order'] = $latest_order + 1;
         $task_list     = Task_List::create( $data );
@@ -381,7 +384,7 @@ class Task_List_Controller extends RestController {
         $is_private          = $request->get_param( 'privacy' );
         $data['is_private']  = $is_private == 'true' || $is_private === true ? 1 : 0;
         
-        $milestone = Milestone::find( $milestone_id );
+        $milestone = ( new Milestone_Store() )->in_project( $milestone_id, $project_id );
         $task_list = Task_List::where( 'id', $task_list_id )
             ->where( 'project_id', $project_id )
             ->first();
@@ -391,7 +394,7 @@ class Task_List_Controller extends RestController {
         if ( $milestone ) {
             $this->attach_milestone( $task_list, $milestone );
         } else {
-            $task_list->milestones()->detach();
+            $this->detach_milestone( $task_list );
         }
 
         do_action( 'wedevs_pm_update_task_list_before_response', $task_list, $request->get_params() );
@@ -481,26 +484,34 @@ class Task_List_Controller extends RestController {
         }
     }
 
+    /**
+     * Take a list out of its milestone.
+     */
+    private function detach_milestone( Task_List $task_list ) {
+        Boardable::where( 'boardable_id', $task_list->id )
+            ->where( 'boardable_type', 'task_list' )
+            ->where( 'board_type', 'milestone' )
+            ->delete();
+    }
+
     private function detach_all_relations( Task_List $task_list ) {
-        $comments = $task_list->comments;
-        foreach ( $comments as $comment ) {
-            $comment->replies()->delete();
-            $comment->files()->delete();
-        }
-        $task_list->comments()->delete();
+        $comments = new Comment_Store();
+        $files    = new File_Store();
+
+        $comments->delete_on( 'task_list', $task_list->id );
 
         $tasks = $task_list->tasks;
         foreach ( $tasks as $task ) {
-            $task->files()->delete();
-            $task->comments()->delete();
+            $files->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
+            $comments->delete_on( 'task', $task->id, false );
             $task->assignees()->delete();
             $task->metas()->delete();
             Task::where('parent_id', $task->id)->delete();
             $task->delete();
         }
         $task_list->metas()->delete();
-        $task_list->files()->delete();
-        $task_list->milestones()->detach();
+        $files->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
+        $this->detach_milestone( $task_list );
     }
 
     public function attach_users( WP_REST_Request $request ) {
@@ -786,27 +797,7 @@ class Task_List_Controller extends RestController {
     }
 
     public function get_milestone_by_list_ids( $list_ids ) {
-        $tb_boardable = wedevs_pm_tb_prefix() . 'pm_boardables';
-        $tb_milestone = wedevs_pm_tb_prefix() . 'pm_boards';
-
-        $milestones = Milestone::select($tb_milestone. '.*', $tb_boardable . '.boardable_id as list_id')
-
-        ->leftJoin($tb_boardable, function($join) use($tb_boardable, $tb_milestone) {
-            $join->on( $tb_milestone . '.id', $tb_boardable . '.board_id' );
-        })
-        ->where( $tb_boardable . '.board_type', 'milestone' )
-        ->whereIn( $tb_boardable . '.boardable_id', $list_ids )
-        ->where( $tb_boardable . '.boardable_type', 'task_list' );
-
-        $milestones = $milestones->get()->toArray();
-        $milestones = empty( $milestones ) ? [] : $milestones;
-        $returns = [];
-
-        foreach ( $milestones as $key => $milestone ) {
-            $returns[$milestone['list_id']] = $milestone;
-        }
-
-        return $returns;
+        return ( new Milestone_Store() )->for_lists( (array) $list_ids );
     }
 
 }

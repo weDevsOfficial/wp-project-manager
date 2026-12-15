@@ -3,6 +3,7 @@
 namespace WeDevs\PM\Core\Abstracts;
 
 use WeDevs\PM\Core\Contracts\Data_Store;
+use WeDevs\PM\Activity\Activity_Log;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -23,37 +24,65 @@ abstract class Base_Store implements Data_Store {
     protected $model;
 
     /**
+     * Column => value every row of this store has, such as the pm_boards type.
+     * Reads and queries filter on it, inserts write it.
+     *
+     * @var array
+     */
+    protected $scope = [];
+
+    /**
      * @param array $data Column values; only the model's FIELDS are written.
      *
      * @return int New id, or 0 on failure.
      */
     public function create( array $data ) {
+        $item = $this->create_item( $data );
+
+        return $item ? $item->get_id() : 0;
+    }
+
+    /**
+     * Insert a row and return it as written. The table's defaults are not in
+     * it, as with the ORM's create(), so responses built from it keep their
+     * old shape.
+     *
+     * @param array $data   Column values; only the model's FIELDS are written.
+     * @param bool  $events False writes created_by/updated_by and any given
+     *                      created_at/updated_at as they are, and fires no hooks.
+     *
+     * @return Base_Model|null
+     */
+    public function create_item( array $data, $events = true ) {
         global $wpdb;
 
         $model   = $this->model;
         $now     = current_time( 'mysql' );
         $user_id = get_current_user_id();
-        $row     = $this->only_fields( $data );
+        $row     = array_merge( $this->only_fields( $data ), $this->scope );
 
-        if ( in_array( 'created_by', $model::FIELDS, true ) ) {
+        if ( $events && in_array( 'created_by', $model::FIELDS, true ) ) {
             $row['created_by'] = $user_id;
             $row['updated_by'] = $user_id;
         }
 
         if ( $model::TIMESTAMPS ) {
-            $row['created_at'] = $now;
-            $row['updated_at'] = $now;
+            $row['created_at'] = ! $events && ! empty( $data['created_at'] ) ? $data['created_at'] : $now;
+            $row['updated_at'] = ! $events && ! empty( $data['updated_at'] ) ? $data['updated_at'] : $now;
         }
 
         if ( ! $wpdb->insert( $model::table(), $row ) ) {
-            return 0;
+            return null;
         }
 
-        $id = (int) $wpdb->insert_id;
+        $item = new $model( array_merge( $row, [ 'id' => (int) $wpdb->insert_id ] ) );
 
-        do_action( 'wedevs_pm_created', $this->read( $id ) );
+        if ( $events ) {
+            do_action( 'wedevs_pm_created', $item );
+            Activity_Log::entry( $item, 'created' );
+        }
 
-        return $id;
+        return $item;
     }
 
     /**
@@ -72,9 +101,25 @@ abstract class Base_Store implements Data_Store {
 
         $model = $this->model;
         $table = esc_sql( $model::table() );
-        $row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+        $row   = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ) . $this->scope_sql( ' AND ' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, scope prepared.
 
         return $row ? new $model( $row ) : null;
+    }
+
+    /**
+     * A row only when it belongs to the project: ids from a route are bound to
+     * the route's project this way (IDOR guard).
+     *
+     * @param int $id         Row id.
+     * @param int $project_id Project id.
+     *
+     * @return Base_Model|null
+     */
+    public function in_project( $id, $project_id ) {
+        $project_id = is_scalar( $project_id ) ? absint( $project_id ) : 0;
+        $item       = $project_id ? $this->read( $id ) : null;
+
+        return $item && (int) $item->project_id === $project_id ? $item : null;
     }
 
     /**
@@ -107,6 +152,48 @@ abstract class Base_Store implements Data_Store {
     }
 
     /**
+     * Write changed values the way the ORM's update() did: only columns whose
+     * value changed are written, and only then are updated_by/updated_at
+     * stamped and the update hooks fired.
+     *
+     * @param Base_Model $item Stored row.
+     * @param array      $data New column values.
+     *
+     * @return Base_Model The stored row with the new values over it.
+     */
+    public function update_item( Base_Model $item, array $data ) {
+        global $wpdb;
+
+        $model   = $this->model;
+        $old     = $item->to_array();
+        $fields  = $this->only_fields( $data );
+        $changes = array_filter( $fields, function ( $value, $key ) use ( $old ) {
+            return ! array_key_exists( $key, $old ) || ! self::same_value( $value, $old[ $key ] );
+        }, ARRAY_FILTER_USE_BOTH );
+
+        if ( ! $changes ) {
+            return new $model( array_merge( $old, $fields ) );
+        }
+
+        if ( in_array( 'updated_by', $model::FIELDS, true ) ) {
+            $fields['updated_by'] = $changes['updated_by'] = get_current_user_id();
+        }
+
+        if ( $model::TIMESTAMPS ) {
+            $fields['updated_at'] = $changes['updated_at'] = current_time( 'mysql' );
+        }
+
+        $new = new $model( array_merge( $old, $fields ) );
+
+        if ( false !== $wpdb->update( $model::table(), $changes, [ 'id' => $item->get_id() ] ) ) {
+            do_action( 'wedevs_pm_updated', $new );
+            Activity_Log::entry( $new, 'updated', $item );
+        }
+
+        return $new;
+    }
+
+    /**
      * @param int $id Row id.
      *
      * @return bool
@@ -123,6 +210,7 @@ abstract class Base_Store implements Data_Store {
         $model = $this->model;
 
         do_action( 'wedevs_pm_deleting', $item );
+        Activity_Log::entry( $item, 'deleting' );
 
         $deleted = (bool) $wpdb->delete( $model::table(), [ 'id' => $item->get_id() ], [ '%d' ] );
 
@@ -153,11 +241,68 @@ abstract class Base_Store implements Data_Store {
             $orderby = 'id';
         }
 
-        $rows = $wpdb->get_results( "SELECT * FROM {$table}" . $this->where( $args ) . " ORDER BY `{$orderby}` {$order}" . $limit ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, where/limit prepared, orderby allow-listed.
+        $rows = $wpdb->get_results( "SELECT * FROM {$table}" . $this->where( $args ) . " ORDER BY `{$orderby}` {$order}" . $limit ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, where/limit prepared, orderby allow-listed.
 
         return array_map( function ( $row ) use ( $model ) {
             return new $model( $row );
         }, (array) $rows );
+    }
+
+    /**
+     * Delete the rows matching $where (as query()'s where) without hooks, as
+     * the ORM's query-builder deletes did. An empty $where deletes nothing.
+     *
+     * @param array $where Column => value.
+     *
+     * @return void
+     */
+    public function delete_where( array $where ) {
+        global $wpdb;
+
+        $model = $this->model;
+        $table = esc_sql( $model::table() );
+        $sql   = $this->where( [ 'where' => $where ] );
+
+        if ( ! $where || '' === $sql ) {
+            return;
+        }
+
+        $wpdb->query( "DELETE FROM {$table}{$sql}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, where prepared.
+    }
+
+    /**
+     * A page of rows with the total, counted first as the ORM's paginate() did.
+     *
+     * @param array  $where    Column => value, as query()'s where.
+     * @param int    $per_page Page size, 0 or less for all.
+     * @param int    $page     1-based page.
+     * @param string $order    ORDER BY clause from code, or '' for none.
+     * @param string $extra    Prepared condition from code (" AND ..."), or ''.
+     *
+     * @return array { items: Base_Model[], total: int }
+     */
+    public function paginate( array $where, $per_page = 0, $page = 1, $order = '', $extra = '' ) {
+        global $wpdb;
+
+        $model = $this->model;
+        $table = esc_sql( $model::table() );
+        $sql   = $this->where( [ 'where' => $where, 'extra' => $extra ] );
+        $total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}{$sql}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, conditions prepared.
+
+        if ( ! $total ) {
+            return [ 'items' => [], 'total' => 0 ];
+        }
+
+        $order = '' === $order ? '' : ' ORDER BY ' . $order;
+        $limit = $per_page > 0 ? $wpdb->prepare( ' LIMIT %d OFFSET %d', $per_page, ( max( 1, (int) $page ) - 1 ) * $per_page ) : '';
+        $rows  = $wpdb->get_results( "SELECT * FROM {$table}{$sql}{$order}{$limit}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, conditions and limit prepared, order from code.
+
+        return [
+            'items' => array_map( function ( $row ) use ( $model ) {
+                return new $model( $row );
+            }, (array) $rows ),
+            'total' => $total,
+        ];
     }
 
     /**
@@ -171,12 +316,13 @@ abstract class Base_Store implements Data_Store {
         $model = $this->model;
         $table = esc_sql( $model::table() );
 
-        return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" . $this->where( $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, where prepared.
+        return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" . $this->where( $args ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, where prepared.
     }
 
     /**
      * Prepared WHERE from $args['where']: column => scalar (=), array (IN)
      * or null (IS NULL). Columns that are not the model's are ignored.
+     * $args['extra'] is a prepared condition from code (" AND ...") added to it.
      *
      * @param array $args Query args.
      *
@@ -204,7 +350,72 @@ abstract class Base_Store implements Data_Store {
             }
         }
 
-        return $parts ? ' WHERE ' . implode( ' AND ', $parts ) : '';
+        if ( $this->scope ) {
+            $parts[] = $this->scope_sql( '' );
+        }
+
+        $extra = isset( $args['extra'] ) ? (string) $args['extra'] : '';
+
+        return $parts || '' !== $extra ? ' WHERE ' . ( $parts ? implode( ' AND ', $parts ) : '1 = 1' ) . $extra : '';
+    }
+
+    /**
+     * Prepared condition on the store's scope columns, or '' without a scope.
+     *
+     * @param string $glue Text put before the condition.
+     *
+     * @return string
+     */
+    protected function scope_sql( $glue ) {
+        global $wpdb;
+
+        $parts = [];
+
+        foreach ( $this->scope as $column => $value ) {
+            $parts[] = $wpdb->prepare( '`' . sanitize_key( $column ) . '` = %s', $value ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- column from code.
+        }
+
+        return $parts ? $glue . implode( ' AND ', $parts ) : '';
+    }
+
+    /**
+     * pm_meta of one item as meta_key => value, values unserialized as the
+     * Meta model read them; a later row wins a repeated key.
+     *
+     * @param string $entity_type Entity type.
+     * @param int    $entity_id   Entity id.
+     *
+     * @return array
+     */
+    public function meta_values( $entity_type, $entity_id ) {
+        global $wpdb;
+
+        $table  = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+        $values = [];
+        $rows   = $wpdb->get_results( $wpdb->prepare( "SELECT meta_key, meta_value FROM {$table} WHERE entity_id = %d AND entity_type = %s ORDER BY id", $entity_id, $entity_type ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+
+        foreach ( (array) $rows as $row ) {
+            $values[ $row->meta_key ] = wedevs_pm_safe_unserialize( $row->meta_value );
+        }
+
+        return $values;
+    }
+
+    /**
+     * Same value as stored, by the ORM's rule: identical, or both numeric and
+     * equal as strings.
+     *
+     * @param mixed $value  New value.
+     * @param mixed $stored Stored value.
+     *
+     * @return bool
+     */
+    private static function same_value( $value, $stored ) {
+        if ( $value === $stored ) {
+            return true;
+        }
+
+        return null !== $value && is_numeric( $value ) && is_numeric( $stored ) && 0 === strcmp( (string) $value, (string) $stored );
     }
 
     /**

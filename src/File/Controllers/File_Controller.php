@@ -4,21 +4,27 @@ namespace WeDevs\PM\File\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\File\Models\File;
-use League\Fractal;
-use League\Fractal\Resource\Item as Item;
-use League\Fractal\Resource\Collection as Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
+use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Common\Traits\Transformer_Manager;
-use WeDevs\PM\File\Transformers\File_Transformer;
 use WeDevs\PM\Core\File_System\File_System;
 use WeDevs\PM\Common\Traits\Request_Filter;
-use Illuminate\Pagination\Paginator;
 use WeDevs\PM\Common\Models\Meta;
 use WeDevs\PM\REST\RestController;
+use WeDevs\PM\User\Helper\User_Response;
 
 class File_Controller extends RestController {
 
     use Transformer_Manager, Request_Filter;
+
+    /**
+     * @var File_Store
+     */
+    private $store;
+
+    public function __construct() {
+        parent::__construct();
+        $this->store = new File_Store();
+    }
 
     /**
      * Register this controller's REST routes (pm/v2).
@@ -37,102 +43,40 @@ class File_Controller extends RestController {
 
 
     public function index( WP_REST_Request $request ) {
-        $project_id = intval( $request->get_param( 'project_id' ) );
-        $per_page = intval( $request->get_param( 'per_page' ) );
-        $per_page = $per_page ? $per_page : 200;
-
-        $page = intval( $request->get_param( 'page' ) );
-        $page = $page ? $page : 1;
-
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        }); 
-
-        $files = File::with(['meta'])->where( 'project_id', $project_id );
+        $project_id = intval( $this->url_param( $request, 'project_id' ) );
+        $per_page   = intval( $request->get_param( 'per_page' ) );
+        $per_page   = $per_page ? $per_page : 200;
+        $page       = intval( $request->get_param( 'page' ) );
+        $page       = $page ? $page : 1;
 
         // Files flagged private are only visible to roles holding
-        // view_private_file. This listing previously returned every file in the
-        // project, so a client saw private uploads.
-        $private_ids = self::private_file_ids( $project_id );
+        // view_private_file (the uploader always sees their own).
+        $private_ids = $this->store->private_ids( $project_id );
+        $extra       = $private_ids ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', $private_ids ) ) . ')' : '';
+        $files       = $this->store->paginate( [ 'project_id' => $project_id ], $per_page, $page, '', $extra );
 
-        if ( ! empty( $private_ids ) ) {
-            $files = $files->whereNotIn( 'id', $private_ids );
-        }
+        $response = $this->collection_response( array_map( [ __CLASS__, 'prepare_file' ], $files['items'] ), $files['total'], $per_page, $page );
 
-        $files = $files->paginate( $per_page );
-
-
-        $file_collection = $files->getCollection();
-
-        $resource = new Collection( $file_collection, new File_Transformer );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $files ) );
-
-        $response = $this->get_response( $resource );
-
-        return apply_filters( 'wedevs_pm_after_get_files', $response, $files, $resource, $request->get_params() );
-    }
-
-    /**
-     * Ids of files the current user may not see. Empty when the user holds
-     * view_private_file, so managers and co-workers are unaffected.
-     *
-     * @param int $project_id
-     * @return array
-     */
-    private static function private_file_ids( $project_id ) {
-        if ( wedevs_pm_user_can( 'view_private_file', $project_id ) ) {
-            return [];
-        }
-
-        // array_map, not Collection::map: the latter passes (value, key), and
-        // intval()'s second argument is the numeric base, so every element after
-        // the first would be reparsed in a bogus base and come back 0.
-        // Same rule as pm-pro's File::scopePrivate: any non-zero flag is private,
-        // and the uploader always sees their own file.
-        $private_ids = array_map( 'intval', Meta::where( 'project_id', $project_id )
-            ->where( 'entity_type', 'file' )
-            ->where( 'meta_key', 'private' )
-            ->whereNotIn( 'meta_value', [ '0', '', 'false' ] )
-            ->pluck( 'entity_id' )
-            ->all() );
-
-        if ( empty( $private_ids ) ) {
-            return [];
-        }
-
-        $own_ids = array_map( 'intval', File::whereIn( 'id', $private_ids )
-            ->where( 'created_by', get_current_user_id() )
-            ->pluck( 'id' )
-            ->all() );
-
-        return array_values( array_diff( $private_ids, $own_ids ) );
+        return apply_filters( 'wedevs_pm_after_get_files', $response, $files['items'], null, $request->get_params() );
     }
 
     public function show( WP_REST_Request $request ) {
-        $file_id    = intval( $request->get_param( 'file_id' ) );
-        $project_id = intval( $request->get_param( 'project_id' ) );
+        $project_id = intval( $this->url_param( $request, 'project_id' ) );
+        $file       = $this->store->in_project( $this->url_param( $request, 'file_id' ), $project_id );
 
-        // Bind the file to the gated project (IDOR guard).
-        $file = File::where( 'id', $file_id )->where( 'project_id', $project_id )->first();
-
-        if ( ! $file ) {
+        if ( ! $file || in_array( $file->get_id(), $this->store->private_ids( $project_id ), true ) ) {
             return new \WP_Error( 'pm_file', __( 'File not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        if ( in_array( intval( $file->id ), self::private_file_ids( $project_id ), true ) ) {
-            return new \WP_Error( 'pm_file', __( 'File not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
-        }
-
-        $resource = new Item( $file, new File_Transformer );
-
-        return $this->get_response( $resource );
+        return $this->item_response( self::prepare_file( $file ) );
     }
 
     public function store( WP_REST_Request $request ) {
         $media_data = $request->get_file_params();
-        $file = $media_data['file'];
+        $file       = isset( $media_data['file'] ) ? $media_data['file'] : null;
+        $upload_error = '';
 
-        $attachment_id = File_System::upload( $file, $upload_error );
+        $attachment_id = $file ? File_System::upload( $file, $upload_error ) : 0;
 
         if ( ! $attachment_id ) {
             return new \WP_Error( 'pm_file_upload', $upload_error ? $upload_error : __( 'The file could not be saved.', 'wedevs-project-manager' ), [ 'status' => 400 ] );
@@ -140,39 +84,32 @@ class File_Controller extends RestController {
 
         $request->set_param( 'attachment_id', $attachment_id );
 
-        $data = $this->extract_non_empty_values( $request );
-        $file = File::create( $data );
+        $data               = $this->extract_non_empty_values( $request );
+        $data['project_id'] = intval( $this->url_param( $request, 'project_id' ) );
+        $file               = $this->store->create_item( $data );
 
-        $resource = new Item( $file, new File_Transformer );
+        if ( ! $file ) {
+            return new \WP_Error( 'pm_file_upload', __( 'The file could not be saved.', 'wedevs-project-manager' ), [ 'status' => 500 ] );
+        }
 
-        return $this->get_response( $resource );
+        return $this->item_response( self::prepare_file( $file ) );
     }
 
     public function rename( WP_REST_Request $request ) {
-        $file_id    = intval( $request->get_param( 'file_id' ) );
-        $project_id = intval( $request->get_param( 'project_id' ) );
-        $file_name  = sanitize_file_name( $request->get_param( 'name' ) );
-
-        // Bind the file to the gated project (IDOR guard).
-        $file = File::where( 'id', $file_id )->where( 'project_id', $project_id )->first();
+        $file = $this->store->in_project( $this->url_param( $request, 'file_id' ), $this->url_param( $request, 'project_id' ) );
 
         if ( ! $file ) {
             return new \WP_Error( 'pm_file', __( 'File not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        File_System::update( $file->attachment_id, array( 'name' => $file_name ) );
+        File_System::update( $file->attachment_id, array( 'name' => sanitize_file_name( (string) $request->get_param( 'name' ) ) ) );
 
-        $resource = new Item( $file, new File_Transformer );
-
-        return $this->get_response( $resource );
+        return $this->item_response( self::prepare_file( $file ) );
     }
 
     public function destroy( WP_REST_Request $request ) {
-        $file_id    = intval( $request->get_param( 'file_id' ) );
-        $project_id = intval( $request->get_param( 'project_id' ) );
-
-        // Bind the file to the gated project (IDOR guard).
-        $file = File::where( 'id', $file_id )->where( 'project_id', $project_id )->first();
+        $project_id = intval( $this->url_param( $request, 'project_id' ) );
+        $file       = $this->store->in_project( $this->url_param( $request, 'file_id' ), $project_id );
 
         if ( ! $file ) {
             wp_send_json_error( [ 'message' => __( 'File not found in this project.', 'wedevs-project-manager' ) ], 404 );
@@ -181,33 +118,28 @@ class File_Controller extends RestController {
         // A folder's children pointed at a row that no longer exists, so every
         // file inside a deleted folder became unreachable in the UI while its
         // blob and rows stayed behind. Move them up to the folder's own parent.
-        File::where( 'parent', $file->id )
-            ->where( 'project_id', $project_id )
-            ->update( [ 'parent' => intval( $file->parent ) ] );
+        $this->store->reparent( $project_id, $file->get_id(), intval( $file->parent ) );
 
         // Privacy/title/description rows outlived the file they described.
-        Meta::where( 'entity_id', $file->id )
+        Meta::where( 'entity_id', $file->get_id() )
             ->where( 'project_id', $project_id )
             ->where( 'entity_type', 'file' )
             ->delete();
 
         File_System::delete( $file->attachment_id );
-        $file->delete();
+        $this->store->delete( $file->get_id() );
 
         wp_send_json_success();
     }
 
     public function download( WP_REST_Request $request ) {
-        $file_id    = intval( $request->get_param('file_id') );
-        $project_id = intval( $request->get_param( 'project_id' ) );
+        $file_id    = intval( $this->url_param( $request, 'file_id' ) );
+        $project_id = intval( $this->url_param( $request, 'project_id' ) );
 
         // Bind the requested id to a file in the gated project. The param may be
         // the pm_files id or the WP attachment id; either way it must resolve to a
         // row in THIS project (prevents streaming any attachment on the site).
-        $file_row = File::where( 'project_id', $project_id )
-            ->where( function( $query ) use ( $file_id ) {
-                $query->where( 'id', $file_id )->orWhere( 'attachment_id', $file_id );
-            } )->first();
+        $file_row = $this->store->by_id_or_attachment( $project_id, $file_id );
 
         if ( ! $file_row ) {
             status_header( 404 );
@@ -265,6 +197,60 @@ class File_Controller extends RestController {
         wp_send_json_success([
             'icon' => wp_mime_type_icon( $type )
         ]);
+    }
+
+    /**
+     * One page of an item's files as an include: { data, meta.pagination }.
+     *
+     * @param string $fileable_type Item type.
+     * @param int    $fileable_id   Item id.
+     * @param int    $per_page      Page size.
+     * @param mixed  $page          Requested page.
+     *
+     * @return array
+     */
+    public static function attached_page( $fileable_type, $fileable_id, $per_page, $page ) {
+        $page  = max( 1, is_scalar( $page ) ? (int) $page : 1 );
+        $files = ( new File_Store() )->paginate( [ 'fileable_type' => $fileable_type, 'fileable_id' => $fileable_id ], $per_page, $page );
+
+        return [
+            'data' => array_map( [ __CLASS__, 'prepare_file' ], $files['items'] ),
+            'meta' => [ 'pagination' => self::pagination( $files['total'], count( $files['items'] ), $per_page, $page ) ],
+        ];
+    }
+
+    /**
+     * A file as the screens read it, also nested in comments, discussions,
+     * tasks and lists.
+     *
+     * @param File $file File row.
+     *
+     * @return array
+     */
+    public static function prepare_file( File $file ) {
+        $store      = new File_Store();
+        $attachment = File_System::get_file( $file->attachment_id );
+
+        $data = array_merge( [
+            'id'            => $file->get_id(),
+            'fileable_id'   => $file->fileable_id,
+            'fileable_type' => $file->fileable_type,
+            'directory'     => $file->directory,
+            'attachment_id' => $file->attachment_id,
+            'attached_at'   => wedevs_pm_format_date( $file->created_at ),
+            'fileable'      => 'comment' === $file->fileable_type ? $store->comment_row( $file->fileable_id ) : null,
+            'meta'          => $store->meta_values( 'file', $file->get_id() ),
+        ], is_array( $attachment ) ? $attachment : [] );
+
+        $includes = self::includes( 'wedevs_pm_file_transformer_default_includes', [ 'creator', 'updater' ], [] );
+
+        foreach ( [ 'creator' => 'created_by', 'updater' => 'updated_by' ] as $key => $column ) {
+            if ( in_array( $key, $includes, true ) ) {
+                $data[ $key ] = User_Response::item( $file->{$column} );
+            }
+        }
+
+        return $data;
     }
 }
 

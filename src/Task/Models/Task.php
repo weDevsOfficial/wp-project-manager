@@ -8,8 +8,6 @@ use WeDevs\PM\Task\Task_Model_Trait;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Common\Models\Board;
 use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\File\Models\File;
-use WeDevs\PM\Comment\Models\Comment;
 use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Common\Models\Meta;
@@ -90,14 +88,6 @@ class Task extends Eloquent {
 
     public function sub_boardables() {
         return $this->hasMany( 'WeDevs\PM\Common\Models\Boardable', 'boardable_id' )->where( 'boardable_type', 'sub_task' );
-    }
-
-    public function files() {
-        return $this->hasMany( 'WeDevs\PM\File\Models\File', 'fileable_id' )->where( 'fileable_type', 'task' );
-    }
-
-    public function comments() {
-        return $this->hasMany( 'WeDevs\PM\Comment\Models\Comment', 'commentable_id' )->whereIn( 'commentable_type', ['task'] );
     }
 
     public function assignees() {

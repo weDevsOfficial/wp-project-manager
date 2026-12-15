@@ -6,10 +6,7 @@ use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
 use WeDevs\PM\Common\Traits\Model_Events;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\File\Models\File;
 use WeDevs\PM\User\Models\User;
-use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\Common\Models\Meta;
 use WeDevs\PM\Common\Traits\Board_Status;
 
@@ -58,24 +55,10 @@ class Task_List extends Eloquent {
         return $tasks;
     }
 
-    public function comments() {
-        return $this->hasMany( 'WeDevs\PM\Comment\Models\Comment', 'commentable_id' )->where( 'commentable_type', 'task_list' );
-    }
-
     public function assignees() {
         return $this->belongsToMany( 'WeDevs\PM\User\Models\User', wedevs_pm_tb_prefix() . 'pm_boardables', 'board_id', 'boardable_id')
             ->where( 'board_type', 'task_list' )
             ->where( 'boardable_type', 'user' );
-    }
-
-    public function files() {
-        return $this->hasMany( 'WeDevs\PM\File\Models\File', 'fileable_id' )->where( 'fileable_type', 'task_list' );
-    }
-
-    public function milestones() {
-        return $this->belongsToMany( 'WeDevs\PM\Milestone\Models\Milestone', wedevs_pm_tb_prefix() . 'pm_boardables', 'boardable_id', 'board_id' )
-            ->where( 'board_type', 'milestone' )
-            ->where( 'boardable_type', 'task_list' );
     }
 
     public function metas() {

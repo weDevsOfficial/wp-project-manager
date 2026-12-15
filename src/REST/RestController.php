@@ -100,25 +100,26 @@ abstract class RestController extends WP_REST_Controller {
     /**
      * Pagination meta in the shape the screens read.
      *
-     * @param int $total    Rows across all pages.
-     * @param int $count    Rows on this page.
-     * @param int $per_page Page size.
-     * @param int $page     1-based page.
+     * @param int    $total     Rows across all pages.
+     * @param int    $count     Rows on this page.
+     * @param int    $per_page  Page size.
+     * @param int    $page      1-based page.
+     * @param string $page_name Query key in the previous/next links.
      *
      * @return array
      */
-    public static function pagination( $total, $count, $per_page, $page ) {
+    public static function pagination( $total, $count, $per_page, $page, $page_name = 'page' ) {
         $per_page    = max( 1, (int) $per_page );
         $page        = max( 1, (int) $page );
         $total_pages = max( 1, (int) ceil( $total / $per_page ) );
         $links       = [];
 
         if ( $page > 1 ) {
-            $links['previous'] = '/?page=' . ( $page - 1 );
+            $links['previous'] = '/?' . $page_name . '=' . ( $page - 1 );
         }
 
         if ( $page < $total_pages ) {
-            $links['next'] = '/?page=' . ( $page + 1 );
+            $links['next'] = '/?' . $page_name . '=' . ( $page + 1 );
         }
 
         return [
@@ -148,6 +149,82 @@ abstract class RestController extends WP_REST_Controller {
         return array_values( array_unique( array_map( function ( $include ) {
             return explode( '.', explode( ':', $include, 2 )[0] )[0];
         }, explode( ',', $with ) ) ) );
+    }
+
+    /**
+     * Includes a resource at $scope gets: its default includes (through their
+     * filter) and those of $available asked for with ?with= at that path, as
+     * Fractal picked them.
+     *
+     * @param string   $filter    The *_transformer_default_includes filter.
+     * @param string[] $defaults  Default includes.
+     * @param string[] $available Includes given only on request.
+     * @param string   $scope     Include path of the resource, e.g. 'comments.' inside a task.
+     *
+     * @return string[]
+     */
+    public static function includes( $filter, array $defaults, array $available, $scope = '' ) {
+        $includes = (array) apply_filters( $filter, $defaults ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.DynamicHooknameFound -- the old transformer filter names.
+        $paths    = self::include_paths();
+
+        foreach ( $available as $include ) {
+            if ( in_array( $scope . $include, $paths, true ) ) {
+                $includes[] = $include;
+            }
+        }
+
+        return array_values( array_unique( $includes ) );
+    }
+
+    /**
+     * Serialize a Fractal resource nested at $scope (a still-ORM include such
+     * as a milestone's task lists), with the ?with= paths under that scope.
+     *
+     * @param \League\Fractal\Resource\ResourceInterface $resource Resource.
+     * @param string                                     $scope    Include path, e.g. 'task_lists.'.
+     *
+     * @return array
+     */
+    public static function fractal( $resource, $scope ) {
+        $manager  = new \League\Fractal\Manager();
+        $includes = [];
+
+        foreach ( self::include_paths() as $path ) {
+            if ( 0 === strpos( $path, $scope ) && strlen( $path ) > strlen( $scope ) ) {
+                $includes[] = substr( $path, strlen( $scope ) );
+            }
+        }
+
+        $manager->setSerializer( new \League\Fractal\Serializer\DataArraySerializer() );
+        $manager->parseIncludes( $includes );
+
+        return $manager->createData( $resource )->toArray();
+    }
+
+    /**
+     * Every include path asked for with ?with=, parents included ('a.b' gives
+     * 'a' and 'a.b'), parsed the way Fractal's Manager::parseIncludes() did.
+     *
+     * @return string[]
+     */
+    public static function include_paths() {
+        $query = WP_Router::$request ? WP_Router::$request->get_query_params() : [];
+        $with  = isset( $query['with'] ) ? sanitize_text_field( wp_unslash( $query['with'] ) ) : '';
+        $paths = [];
+
+        if ( '' === $with ) {
+            return $paths;
+        }
+
+        foreach ( explode( ',', $with ) as $include ) {
+            $parts = array_slice( explode( '.', explode( ':', $include, 2 )[0] ), 0, 10 );
+
+            for ( $i = 1; $i <= count( $parts ); $i++ ) {
+                $paths[] = implode( '.', array_slice( $parts, 0, $i ) );
+            }
+        }
+
+        return array_values( array_unique( $paths ) );
     }
 
     /**

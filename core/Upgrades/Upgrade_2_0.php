@@ -6,13 +6,12 @@ use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Role\DataStore\Role_Store;
 use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\Common\Models\Meta;
 use WeDevs\PM\Common\Models\Board;
 use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Assignee;
-use WeDevs\PM\File\Models\File;
-use WeDevs\PM\Comment\Models\Comment;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\Category\DataStore\Category_Store;
 use WeDevs\PM\Activity\Models\Activity;
@@ -992,7 +991,7 @@ class Upgrade_2_0 extends WP_Background_Process
         if ( isset( $comment['comment_type'] ) && $comment['comment_type'] == 'cpm_activity' ) {
             $commentable_type = 'task_activity';
         }
-        $newComment = $this->save_object( new Comment, [
+        $newComment = ( new Comment_Store() )->create_item( [
             'content'          => $comment['comment_content'],
             'mentioned_users'  => null,
             'commentable_id'   => $commentable_id,
@@ -1004,7 +1003,7 @@ class Upgrade_2_0 extends WP_Background_Process
             'updated_by'       => $comment['user_id'],
             'created_at'       => $comment['comment_date'],
             'updated_at'       => $comment['comment_date'],
-        ] );
+        ], false );
 
         $files = get_comment_meta( $comment['comment_ID'], '_files', true );
         if ( !empty( $files ) ) {
@@ -1619,7 +1618,7 @@ class Upgrade_2_0 extends WP_Background_Process
     }
 
     function add_file( $arr ) {
-        return $this->save_object( new File, $arr );
+        return ( new File_Store() )->create_item( $arr, false );
     }
 
     function add_board( $post , $board_type, $newProjectID ) {

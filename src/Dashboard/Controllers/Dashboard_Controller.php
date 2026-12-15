@@ -855,23 +855,12 @@ class Dashboard_Controller extends RestController {
             return $this->milestones_cache;
         }
 
-        $query = \WeDevs\PM\Milestone\Models\Milestone::with( [ 'achieve_date_field', 'project' ] )
-            ->where( 'status', '!=', \WeDevs\PM\Milestone\Models\Milestone::COMPLETE )
-            ->withCount( [
-                'tasks as total_tasks',
-                'tasks as completed_tasks' => function ( $q ) {
-                    $q->where( 'status', Task::COMPLETE );
-                },
-            ] );
+        $milestones = ( new \WeDevs\PM\Milestone\DataStore\Milestone_Store() )->open_milestones( $this->is_admin ? null : $this->scope_ids() );
 
-        if ( ! $this->is_admin ) {
-            $query->whereIn( 'project_id', $this->scope_ids() );
-        }
-
-        $milestones = $query->get();
-
-        if ( ! $this->is_admin && $milestones->count() ) {
-            $private_meta = array_flip( array_map( 'intval', \WeDevs\PM\Common\Models\Meta::whereIn( 'entity_id', $milestones->pluck( 'id' )->all() )
+        if ( ! $this->is_admin && $milestones ) {
+            $private_meta = array_flip( array_map( 'intval', \WeDevs\PM\Common\Models\Meta::whereIn( 'entity_id', array_map( function ( $m ) {
+                    return $m->get_id();
+                }, $milestones ) )
                 ->where( 'entity_type', 'milestone' )
                 ->where( 'meta_key', 'privacy' )
                 ->where( 'meta_value', 1 )
@@ -879,7 +868,7 @@ class Dashboard_Controller extends RestController {
                 ->all() ) );
 
             $can_private = [];
-            $milestones  = $milestones->filter( function ( $m ) use ( $private_meta, &$can_private ) {
+            $milestones  = array_filter( $milestones, function ( $m ) use ( $private_meta, &$can_private ) {
                 if ( 1 !== (int) $m->is_private && ! isset( $private_meta[ (int) $m->id ] ) ) {
                     return true;
                 }
@@ -905,7 +894,7 @@ class Dashboard_Controller extends RestController {
 
         $rows = [];
         foreach ( $this->scoped_milestones() as $m ) {
-            $achieve = $m->achieve_date; // Carbon|null via accessor
+            $achieve = wedevs_pm_make_carbon_date( wedevs_pm_safe_unserialize( $m->achieve_date ) );
             $is_late = $achieve && $achieve->copy()->startOfDay()->lt( $today );
 
             if ( $is_late !== (bool) $overdue ) {
@@ -918,7 +907,7 @@ class Dashboard_Controller extends RestController {
             $rows[] = [
                 'id'           => absint( $m->id ),
                 'title'        => $m->title,
-                'project'      => $m->project ? $m->project->title : '',
+                'project'      => null !== $m->project_title ? $m->project_title : '',
                 'project_id'   => absint( $m->project_id ),
                 'due_date'     => $achieve ? $achieve->format( 'M j, Y' ) : null,
                 'days_overdue' => $is_late ? $achieve->copy()->startOfDay()->diffInDays( $today ) : 0,

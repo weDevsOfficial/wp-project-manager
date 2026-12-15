@@ -14,7 +14,10 @@ use WeDevs\PM\Common\Traits\Request_Filter;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM\Category\DataStore\Category_Store;
-use WeDevs\PM\Common\Traits\File_Attachment;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use Illuminate\Pagination\Paginator;
 use WeDevs\PM\Common\Models\Meta;
 use WeDevs\PM\Common\Models\Board;
@@ -29,7 +32,7 @@ use WeDevs\PM\REST\RestController;
 
 class Project_Controller extends RestController {
 
-	use Transformer_Manager, Request_Filter, File_Attachment;
+	use Transformer_Manager, Request_Filter;
 
     /**
      * Register this controller's REST routes (pm/v2).
@@ -397,7 +400,7 @@ class Project_Controller extends RestController {
 
 			$tasks = $project->tasks;
 	        foreach ( $tasks as $task ) {
-	            $task->files()->delete();
+	            ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
 	            $task->assignees()->delete();
 	            $task->metas()->delete();
 	        }
@@ -407,15 +410,15 @@ class Project_Controller extends RestController {
 			foreach ( $task_lists as $task_list ) {
 				$task_list->boardables()->delete();
 		        $task_list->metas()->delete();
-		        $task_list->files()->delete();
+		        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
 			}
 			$project->task_lists()->delete();
 
-			$project->discussion_boards()->delete();
-			$project->milestones()->delete();
-			$project->comments()->delete();
+			( new Discussion_Board_Store() )->delete_where( [ 'project_id' => $project->id ] );
+			( new Milestone_Store() )->delete_where( [ 'project_id' => $project->id ] );
+			( new Comment_Store() )->delete_where( [ 'project_id' => $project->id ] );
 			$project->assignees()->detach();
-			$this->detach_files( $project );
+			( new File_Store() )->delete_for_project( $project->id );
 			( new Settings_Store() )->delete_for_project( $project->id );
 			$project->activities()->delete();
 			$project->meta()->delete();
@@ -444,7 +447,7 @@ class Project_Controller extends RestController {
 
 		$tasks = $project->tasks;
         foreach ( $tasks as $task ) {
-            $task->files()->delete();
+            ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
             $task->assignees()->delete();
             $task->metas()->delete();
         }
@@ -454,12 +457,12 @@ class Project_Controller extends RestController {
 		foreach ( $task_lists as $task_list ) {
 			$task_list->boardables()->delete();
 	        $task_list->metas()->delete();
-	        $task_list->files()->delete();
+	        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
 		}
 		$project->task_lists()->delete();
 
-		$project->discussion_boards()->delete();
-		$project->milestones()->delete();
+		( new Discussion_Board_Store() )->delete_where( [ 'project_id' => $project->id ] );
+		( new Milestone_Store() )->delete_where( [ 'project_id' => $project->id ] );
 
 		// task_lists/discussion_boards/milestones above cover three of the four
 		// board types; kanboard columns share wp_pm_boards and were surviving the
@@ -470,9 +473,9 @@ class Project_Controller extends RestController {
 			Board::whereIn( 'id', $board_ids )->delete();
 		}
 
-		$project->comments()->delete();
+		( new Comment_Store() )->delete_where( [ 'project_id' => $project->id ] );
 		$project->assignees()->detach();
-		$this->detach_files( $project );
+		( new File_Store() )->delete_for_project( $project->id );
 		( new Settings_Store() )->delete_for_project( $project->id );
 		$project->activities()->delete();
 		$project->meta()->delete();

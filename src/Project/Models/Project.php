@@ -7,10 +7,6 @@ use WeDevs\PM\Project\Project_Status;
 use WeDevs\PM\Common\Traits\Model_Events;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
-use WeDevs\PM\Milestone\Models\Milestone;
-use WeDevs\PM\File\Models\File;
-use WeDevs\PM\Comment\Models\Comment;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Common\Models\Meta;
@@ -69,27 +65,6 @@ class Project extends Eloquent {
 
     public function tasks() {
         return $this->hasMany( 'WeDevs\PM\Task\Models\Task', 'project_id' );
-    }
-
-    public function discussion_boards() {
-        return $this->hasMany( 'WeDevs\PM\Discussion_Board\Models\Discussion_Board', 'project_id' );
-    }
-
-    public function milestones() {
-        return $this->hasMany( 'WeDevs\PM\Milestone\Models\Milestone', 'project_id' );
-    }
-
-    public function count_milestones() {
-        return $this->hasMany( 'WeDevs\PM\Milestone\Models\Milestone', 'project_id' )
-                    ->count();
-    }
-
-    public function files() {
-        return $this->hasMany( 'WeDevs\PM\File\Models\File', 'project_id' );
-    }
-
-    public function comments() {
-        return $this->hasMany( 'WeDevs\PM\Comment\Models\Comment', 'project_id' );
     }
 
     public function activities() {

@@ -5,9 +5,9 @@ use WP_REST_Request;
 use WeDevs\PM\Google_Workspace\Google_Service;
 use WeDevs\PM\Google_Workspace\Models\Google_Drive_File;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
-use WeDevs\PM\File\Models\File;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
+use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Activity\Models\Activity;
 use Carbon\Carbon;
 use WeDevs\PM\REST\RestController;
@@ -106,15 +106,15 @@ class Drive_Controller extends RestController {
                 return $model ? (int) $model->project_id : 0;
 
             case 'comment':
-                $model = Comment::find( $id );
+                $model = ( new Comment_Store() )->read( $id );
                 return $model ? (int) $model->project_id : 0;
 
             case 'discussion':
-                $model = Discussion_Board::find( $id );
+                $model = ( new Discussion_Board_Store() )->read( $id );
                 return $model ? (int) $model->project_id : 0;
 
             case 'file':
-                $model = File::find( $id );
+                $model = ( new File_Store() )->read( $id );
                 return $model ? (int) $model->project_id : 0;
 
             case 'project':

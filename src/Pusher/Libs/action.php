@@ -4,7 +4,7 @@ use WeDevs\PM\Pusher\Core\Pusher\Pusher;
 use WeDevs\PM\task\Helper\Task;
 use WeDevs\PM\Task_List\Helper\Task_List;
 use WeDevs\PM\Project\Helper\Project;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 
 /**
  * Whether Pusher notification links should target the WP admin backend.
@@ -254,7 +254,7 @@ function wedevs_pm_pusher_after_new_comment( $comment, $params ) {
 
     // A reply points at its thread's task, list, file or discussion.
     if ( 'comment' === $type ) {
-        $root = \WeDevs\PM\Comment\Models\Comment::parent_comment( intval( $params['commentable_id'] ) );
+        $root = ( new \WeDevs\PM\Comment\DataStore\Comment_Store() )->parent_comment( intval( $params['commentable_id'] ) );
 
         if ( ! $root ) {
             return;
@@ -288,8 +288,8 @@ function wedevs_pm_pusher_after_new_comment( $comment, $params ) {
             break;
 
         case 'discussion_board':
-            $discuss = Discussion_Board::find( $params['commentable_id'] );
-            $title     = $discuss->title;
+            $discuss = ( new Discussion_Board_Store() )->read( $params['commentable_id'] );
+            $title     = $discuss ? $discuss->title : '';
 
             $url = wedevs_pm_pusher_message_url( $params['project_id'], $params['commentable_id'] );
             $on = __( 'discussion board', 'wedevs-project-manager' );
@@ -373,8 +373,8 @@ function wedevs_pm_pusher_after_update_comment( $comment, $params ) {
 
         case 'discussion_board':
 
-            $discuss = Discussion_Board::find( $params['commentable_id'] );
-            $title   = $discuss->title;
+            $discuss = ( new Discussion_Board_Store() )->read( $params['commentable_id'] );
+            $title   = $discuss ? $discuss->title : '';
             $url     = wedevs_pm_pusher_message_url( $params['project_id'], $params['commentable_id'] );
             $on      = __( 'discussion board', 'wedevs-project-manager' );
             break;

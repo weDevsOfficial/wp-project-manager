@@ -95,10 +95,10 @@ abstract class Base_Model {
     /**
      * @param string $key Column.
      *
-     * @return mixed
+     * @return mixed id as an int, as the ORM cast its key; other columns as stored.
      */
     public function __get( $key ) {
-        return $this->get_prop( $key );
+        return 'id' === $key ? $this->get_id() : $this->get_prop( $key );
     }
 
     /**

@@ -24,8 +24,8 @@ class Milestone_Observer extends Model_Observer {
         $this->log_activity( $resource, 'delete_milestone', 'delete', $meta );
     }
 
-    public function updated( $resource ) {
-        $this->call_attribute_methods( $resource );
+    public function updated( $resource, $old = null ) {
+        $this->call_attribute_methods( $resource, $old );
     }
 
     public function title( Milestone $item, $old_value ) {

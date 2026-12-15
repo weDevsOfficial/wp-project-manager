@@ -26,8 +26,8 @@ class Discussion_Board_Observer extends Model_Observer {
         $this->log_activity( $resource, 'delete_discussion_board', 'delete', $meta );
     }
 
-    public function updated( $resource ) {
-        $this->call_attribute_methods( $resource );
+    public function updated( $resource, $old = null ) {
+        $this->call_attribute_methods( $resource, $old );
     }
 
     public function title( Discussion_Board $item, $old_value ) {

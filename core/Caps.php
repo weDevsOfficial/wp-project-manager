@@ -4,10 +4,11 @@ namespace WeDevs\PM\Core;
 
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Milestone\Models\Milestone;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\File\Models\File;
+use WeDevs\PM\Core\Abstracts\Base_Store;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\DataStore\File_Store;
 
 if ( ! defined( 'ABSPATH' ) ) {
     exit;
@@ -148,7 +149,7 @@ class Caps {
      *
      * Public so add-ons (Pro) bind their own objects the same way.
      *
-     * @param string $model      Eloquent model class with id and project_id.
+     * @param string|Base_Store $model Eloquent model class with id and project_id, or a data store.
      * @param int    $id         Object id.
      * @param int    $project_id Project id from the route.
      *
@@ -157,6 +158,10 @@ class Caps {
     public static function in_project( $model, $id, $project_id ) {
         if ( ! $id || ! $project_id ) {
             return null;
+        }
+
+        if ( $model instanceof Base_Store ) {
+            return $model->in_project( $id, $project_id );
         }
 
         return $model::where( 'id', $id )->where( 'project_id', $project_id )->first();
@@ -201,19 +206,19 @@ class Caps {
     }
 
     private static function edit_milestone( $user_id, $id, $project_id ) {
-        return self::edit_object( Milestone::class, $user_id, $id, $project_id );
+        return self::edit_object( new Milestone_Store(), $user_id, $id, $project_id );
     }
 
     private static function edit_discussion( $user_id, $id, $project_id ) {
-        return self::edit_object( Discussion_Board::class, $user_id, $id, $project_id );
+        return self::edit_object( new Discussion_Board_Store(), $user_id, $id, $project_id );
     }
 
     private static function edit_comment( $user_id, $id, $project_id ) {
-        return self::edit_object( Comment::class, $user_id, $id, $project_id );
+        return self::edit_object( new Comment_Store(), $user_id, $id, $project_id );
     }
 
     private static function edit_file( $user_id, $id, $project_id ) {
-        return self::edit_object( File::class, $user_id, $id, $project_id );
+        return self::edit_object( new File_Store(), $user_id, $id, $project_id );
     }
 
     // ---------------------------------------------------------------- users

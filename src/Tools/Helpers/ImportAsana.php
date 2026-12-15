@@ -16,7 +16,6 @@ use WeDevs\PM\User\Models\User_Role;
 use WeDevs\PM\Common\Models\Board;
 use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Assignee;
-use WeDevs\PM\Comment\Models\Comment;
 
 
 class ImportAsana extends WP_Background_Process

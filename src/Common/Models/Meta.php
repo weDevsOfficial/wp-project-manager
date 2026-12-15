@@ -4,7 +4,6 @@ namespace WeDevs\PM\Common\Models;
 
 use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
 use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\Milestone\Models\Milestone;
 
 class Meta extends Eloquent {
 
@@ -23,10 +22,6 @@ class Meta extends Eloquent {
         'updated_by',
     ];
     // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
-
-    public function milestone() {
-        return $this->belongsTo( 'WeDevs\PM\Milestone\Models\Milestone', 'entity_id' );
-    }
 
     public function getMetaValueAttribute( $value ) {
         return wedevs_pm_safe_unserialize( $value );

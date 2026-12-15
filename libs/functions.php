@@ -7,8 +7,8 @@ use League\Fractal\Resource\Item as Item;
 use WeDevs\PM\Task\Transformers\Task_Transformer;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Milestone\Models\Milestone;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use Illuminate\Database\Eloquent\Collection;
 use WeDevs\PM\Project\Models\Project;
 
@@ -853,12 +853,12 @@ function wedevs_pm_total_task_list() {
 }
 
 function wedevs_pm_total_milestone() {
-    $milestone = Milestone::count();
+    $milestone = ( new Milestone_Store() )->count();
     return $milestone;
 }
 
 function wedevs_pm_total_message() {
-    $message = Discussion_Board::count();
+    $message = ( new Discussion_Board_Store() )->count();
     return $message;
 }
 /**

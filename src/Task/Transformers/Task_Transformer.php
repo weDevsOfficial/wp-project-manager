@@ -6,9 +6,11 @@ use WeDevs\PM\Task\Models\Task;
 use League\Fractal\TransformerAbstract;
 use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
 use WeDevs\PM\Common\Transformers\Board_Transformer;
-use WeDevs\PM\Comment\Transformers\Comment_Transformer;
+use WeDevs\PM\Comment\Controllers\Comment_Controller;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\Common\Transformers\Assignee_Transformer;
-use WeDevs\PM\File\Transformers\File_Transformer;
+use WeDevs\PM\File\Controllers\File_Controller;
+use WeDevs\PM\File\DataStore\File_Store;
 use League\Fractal\Pagination\IlluminatePaginatorAdapter;
 use WeDevs\PM\User\Models\User;
 use WeDevs\PM\User\Transformers\User_Transformer;
@@ -121,8 +123,8 @@ class Task_Transformer extends TransformerAbstract {
         $meta = wp_list_pluck( $meta, 'meta_value', 'meta_key' );
 
         $metas = array_merge( $meta, [
-            'total_comment'     => $item->comments->count(),
-            'total_files'       => $item->files->count(),
+            'total_comment'     => ( new Comment_Store() )->count( [ 'where' => [ 'commentable_type' => 'task', 'commentable_id' => $item->id ] ] ),
+            'total_files'       => ( new File_Store() )->count( [ 'where' => [ 'fileable_type' => 'task', 'fileable_id' => $item->id ] ] ),
             'total_board'       => $item->boards->count(),
             'total_assignee'    => $item->assignees->count(),
             'total_sub_task'    => 0,
@@ -187,22 +189,9 @@ class Task_Transformer extends TransformerAbstract {
     public function includeComments( Task $item ) {
         $request = WP_Router::$request;
         $page    = $request ? ( $request->get_param( 'comment_page' ) ?? 1 ) : 1;
+        $scope   = $this->getCurrentScope()->getIdentifier( 'comments' ) . '.';
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        }); 
-
-        $comments = $item->comments()
-            ->with( \WeDevs\PM\Comment\Models\Comment::thread_relations() )
-            ->orderBy( 'created_at', 'ASC' )
-            ->paginate( wedevs_pm_config('app.comment_per_page') );
-
-        $comment_collection = $comments->getCollection();
-        $resource = $this->collection( $comment_collection, new Comment_Transformer );
-
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $comments ) );
-
-        return $resource;
+        return $this->primitive( Comment_Controller::thread( 'task', $item->id, $scope, (int) wedevs_pm_config( 'app.comment_per_page' ), is_scalar( $page ) ? $page : 1 ) );
     }
 
     public function includeAssignees( Task $item ) {
@@ -227,18 +216,7 @@ class Task_Transformer extends TransformerAbstract {
         $request = WP_Router::$request;
         $page    = $request ? ( $request->get_param( 'file_page' ) ?? 1 ) : 1;
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        }); 
-
-        $files = $item->files()->paginate( 10 );
-
-        $file_collection = $files->getCollection();
-        $resource = $this->collection( $file_collection, new File_Transformer );
-
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $files ) );
-
-        return $resource;
+        return $this->primitive( File_Controller::attached_page( 'task', $item->id, 10, $page ) );
     }
 
     public function includeCompleter( $item ) {

@@ -6,9 +6,12 @@ use WeDevs\PM\Task_List\Models\Task_List;
 use League\Fractal\TransformerAbstract;
 use WeDevs\PM\User\Transformers\User_Transformer;
 use WeDevs\PM\Task\Transformers\Task_Transformer;
-use WeDevs\PM\Comment\Transformers\Comment_Transformer;
-use WeDevs\PM\File\Transformers\File_Transformer;
-use WeDevs\PM\Milestone\Transformers\Milestone_Transformer;
+use WeDevs\PM\Comment\Controllers\Comment_Controller;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\Controllers\File_Controller;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Milestone\Controllers\Milestone_Controller;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use League\Fractal\Pagination\IlluminatePaginatorAdapter;
 use WeDevs\PM\Common\Traits\Resource_Editors;
 use WeDevs\PM\Task\Models\Task;
@@ -70,8 +73,8 @@ class Task_List_Transformer extends TransformerAbstract {
             'total_tasks'            => $item->tasks( $item->project_id )->count(),
             'total_complete_tasks'   => $item->tasks( $item->project_id )->where( 'status', Task::COMPLETE )->count(),
             'total_incomplete_tasks' => $item->tasks( $item->project_id )->where( 'status', Task::INCOMPLETE )->count(),
-            'total_comments'         => $item->comments()->count(),
-            'totla_files'            => $item->files()->count(),
+            'total_comments'         => ( new Comment_Store() )->count( [ 'where' => [ 'commentable_type' => 'task_list', 'commentable_id' => $item->id ] ] ),
+            'totla_files'            => ( new File_Store() )->count( [ 'where' => [ 'fileable_type' => 'task_list', 'fileable_id' => $item->id ] ] ),
             'total_assignees'        => $item->assignees()->count(),
         ] );
     }
@@ -85,47 +88,23 @@ class Task_List_Transformer extends TransformerAbstract {
     public function includeComments( Task_List $item ) {
         $request = WP_Router::$request;
         $page    = $request ? ( $request->get_param( 'comment_page' ) ?? 1 ) : 1;
+        $scope   = $this->getCurrentScope()->getIdentifier( 'comments' ) . '.';
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        }); 
-
-        $comments = $item->comments()
-            ->with( \WeDevs\PM\Comment\Models\Comment::thread_relations() )
-            ->orderBy( 'created_at', 'ASC' )
-            ->paginate( wedevs_pm_config('app.comment_per_page') );
-
-        $comment_collection = $comments->getCollection();
-        $resource = $this->collection( $comment_collection, new Comment_Transformer );
-
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $comments ) );
-
-        return $resource;
+        return $this->primitive( Comment_Controller::thread( 'task_list', $item->id, $scope, (int) wedevs_pm_config( 'app.comment_per_page' ), is_scalar( $page ) ? $page : 1 ) );
     }
 
     public function includeFiles( Task_List $item ) {
         $request = WP_Router::$request;
         $page    = $request ? ( $request->get_param( 'file_page' ) ?? 1 ) : 1;
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        }); 
-
-        $files = $item->files()->paginate( 10 );
-
-        $file_collection = $files->getCollection();
-        $resource = $this->collection( $file_collection, new File_Transformer );
-
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $files ) );
-
-        return $resource;
+        return $this->primitive( File_Controller::attached_page( 'task_list', $item->id, 10, $page ) );
     }
 
     public function includeMilestone( Task_List $item ) {
-        $milestone = $item->milestones->first();
+        $milestone = ( new Milestone_Store() )->for_item( 'task_list', $item->id );
 
         if ( $milestone ) {
-            return $this->item( $milestone, new Milestone_Transformer );
+            return $this->primitive( [ 'data' => Milestone_Controller::prepare_milestone( $milestone, $this->getCurrentScope()->getIdentifier( 'milestone' ) . '.' ) ] );
         }
 
         return null;

@@ -12,6 +12,12 @@ use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
 use WeDevs\PM\Task\Transformers\Task_Transformer;
 use Carbon\Carbon;
 use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Milestone\Controllers\Milestone_Controller;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
+use WeDevs\PM\Discussion_Board\Controllers\Discussion_Board_Controller;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 
 class Project_Transformer extends TransformerAbstract {
 
@@ -75,12 +81,8 @@ class Project_Transformer extends TransformerAbstract {
             $incomplete_tasks_count = $task->where( 'status', Task::INCOMPLETE)->count();
             $subtask                = $item->tasks()->where( 'parent_id', '!=', 0 );
             $subtask_count          = $subtask->count();
-            $discussion             = $item->discussion_boards();
-            $discussion             = apply_filters( 'wedevs_pm_discuss_query', $discussion, $item->id);
-            $milestones             = $item->milestones();
-            $milestones             = apply_filters( 'wedevs_pm_milestone_index_query', $milestones, $item->id );
-            $files                  = $item->files();
-            $files                  = apply_filters( 'wedevs_pm_file_query', $files, $item->id );
+            // Private discussions, milestones and files the user may not see are not counted.
+            $private_files          = ( new File_Store() )->private_ids( $item->id );
 
             return[
                 'total_task_lists'        => $list->count(),
@@ -88,10 +90,10 @@ class Project_Transformer extends TransformerAbstract {
                 'total_complete_tasks'    => $complete_tasks_count,
                 'total_incomplete_tasks'  => $incomplete_tasks_count,
                 'total_subtasks'          => $subtask_count,
-                'total_discussion_boards' => $discussion->count(),
-                'total_milestones'        => $milestones->count(),
-                'total_comments'          => $item->comments()->where('commentable_type', '!=', 'task_activity')->count(),
-                'total_files'             => $files->count(),
+                'total_discussion_boards' => ( new Discussion_Board_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Discussion_Board_Controller::privacy_sql() ] ),
+                'total_milestones'        => ( new Milestone_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Milestone_Controller::privacy_sql() ] ),
+                'total_comments'          => ( new Comment_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => " AND commentable_type != 'task_activity'" ] ),
+                'total_files'             => ( new File_Store() )->count( [ 'where' => [ 'project_id' => $item->id ], 'extra' => $private_files ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', $private_files ) ) . ')' : '' ] ),
                 'total_activities'        => $item->activities()->count(),
             ];
         });

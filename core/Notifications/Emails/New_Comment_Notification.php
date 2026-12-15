@@ -9,10 +9,10 @@ use WeDevs\PM\Core\Notifications\Email;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\File\Models\File;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\DataStore\File_Store;
 
 class New_Comment_Notification extends Email {
     
@@ -27,8 +27,9 @@ class New_Comment_Notification extends Email {
         $notify_users = is_array( $notify_users ) ? $notify_users : explode( ',', (string) $notify_users );
 
         if ( isset( $request['commentable_type'] ) && 'comment' === $request['commentable_type'] ) {
-            $parent = Comment::find( intval( $request['commentable_id'] ) );
-            $root   = $parent ? Comment::parent_comment( $parent->id ) : null;
+            $comments = new Comment_Store();
+            $parent   = $comments->read( intval( $request['commentable_id'] ) );
+            $root     = $parent ? $comments->parent_comment( $parent->id ) : null;
 
             if ( ! $root ) {
                 return;
@@ -82,7 +83,8 @@ class New_Comment_Notification extends Email {
         if ( $request['commentable_type'] == 'discussion_board' ) {
             $type = __( 'Message', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/'.$project->id.'/discussions/'.$request['commentable_id'];
-            $title = Discussion_Board::find( $request['commentable_id'] )->title;
+            $board = ( new Discussion_Board_Store() )->read( $request['commentable_id'] );
+            $title = $board ? $board->title : '';
 
         } else if ( $request['commentable_type'] == 'task_list' ) {
             $type = __( 'Task List', 'wedevs-project-manager' );
@@ -96,7 +98,7 @@ class New_Comment_Notification extends Email {
 
         } else if ( $request['commentable_type'] == 'file' ) {
             $type        = __( 'File', 'wedevs-project-manager' );
-            $file = File::find($request['commentable_id']);
+            $file = ( new File_Store() )->read( $request['commentable_id'] );
             $comment_link = $this->pm_link() . '#/projects/'. $project->id .'/files/'. $file->parent .'/'. $file->type .'/'. $request['commentable_id'];
             $filemeta = Meta::where( 'project_id', $request['project_id'] )
                             ->where( 'entity_type', 'file' )

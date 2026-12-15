@@ -3,8 +3,9 @@
 namespace WeDevs\PM\Common\Traits;
 
 use ReflectionClass;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 use WeDevs\PM\Core\File_System\File_System;
-use WeDevs\PM\File\Models\File;
+use WeDevs\PM\File\DataStore\File_Store;
 
 trait File_Attachment {
 
@@ -16,9 +17,10 @@ trait File_Attachment {
         $parent = isset( $entity->parent_id ) ? $entity->parent_id : 0; 
         
         $attachment_ids = File_System::multiple_upload( $files );
+        $store          = new File_Store();
 
         foreach ( $attachment_ids as $attachment_id ) {
-            File::create([
+            $store->create([
                 'fileable_id'   => $entity->id,
                 'fileable_type' => $entity_type,
                 'attachment_id' => $attachment_id,
@@ -30,6 +32,15 @@ trait File_Attachment {
     }
 
     private function detach_files( $entity, $file_ids = [] ) {
+        if ( $entity instanceof Base_Model ) {
+            $type = strtolower( ( new ReflectionClass( $entity ) )->getShortName() );
+
+            ( new File_Store() )->detach( $type, $entity->get_id(), array_map( 'intval', (array) $file_ids ) );
+
+            return;
+        }
+
+        // Other models (Pro's file manager) bring their own files() relation.
         if ( empty( $file_ids ) ) {
             $attachment_ids = empty($entity->files) ? [] : $entity->files->toArray(); //pluck('attachment_id')->all();
         } else {

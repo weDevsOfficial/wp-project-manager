@@ -21,7 +21,8 @@ use WeDevs\PM\Common\Traits\Last_activity;
 use Carbon\Carbon;
 use WeDevs\PM\Common\Models\Assignee;
 use Illuminate\Pagination\Paginator;
-use WeDevs\PM\Comment\Models\Comment;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
 use WeDevs\PM\Task_List\Transformers\New_Task_List_Transformer;
 use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
@@ -542,15 +543,19 @@ class Task_Controller extends RestController {
     private function task_activity_comment ($task, $status) {
         $activity = ( (bool) $status) ? __( 'Task marked as done', 'wedevs-project-manager' ) : __( 'Task reopened', 'wedevs-project-manager' );
         $user_id = get_current_user_id();
-        $comment                   = new Comment;
-        $comment->content          = $activity;
-        $comment->commentable_id   = $task->id;
-        $comment->commentable_type = 'task_activity';
-        $comment->project_id       = $task->project_id;
-        $comment->created_by       = $user_id;
-        $comment->updated_by       = $user_id;
-        $comment->unsetEventDispatcher();
-        $comment->save();
+
+        ( new Comment_Store() )->create_item( [
+            'content'          => $activity,
+            'commentable_id'   => $task->id,
+            'commentable_type' => 'task_activity',
+            'project_id'       => $task->project_id,
+            'created_by'       => $user_id,
+            'updated_by'       => $user_id,
+        ], false );
+
+        // The ORM call this replaced switched model events off for the rest of
+        // the request (a static flag); keep that so no extra activity is logged.
+        Task::unsetEventDispatcher();
     }
 
     public static function delete_task( $data ) {
@@ -572,18 +577,12 @@ class Task_Controller extends RestController {
 
         // Delete relations assoicated with the task
         $task->boardables()->delete();
-        $task->files()->delete();
-        $comments = $task->comments;
-
-        foreach ($comments as $comment) {
-            $comment->replies()->delete();
-            $comment->files()->delete();
-        }
+        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
+        ( new Comment_Store() )->delete_on( 'task', $task->id );
 
         //remove task type
         Task_Type_Store::unlink_tasks( $task->id );
 
-        $task->comments()->delete();
         $task->assignees()->delete();
         $task->metas()->delete();
 
@@ -628,18 +627,12 @@ class Task_Controller extends RestController {
 
         // Delete relations assoicated with the task
         $task->boardables()->delete();
-        $task->files()->delete();
-        $comments = $task->comments;
-
-        foreach ($comments as $comment) {
-            $comment->replies()->delete();
-            $comment->files()->delete();
-        }
+        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
+        ( new Comment_Store() )->delete_on( 'task', $task->id );
 
         //remove task type
         Task_Type_Store::unlink_tasks( $task->id );
 
-        $task->comments()->delete();
         $task->assignees()->delete();
         $task->metas()->delete();
         Task::where('parent_id', $task->id)->delete();
@@ -1212,9 +1205,10 @@ class Task_Controller extends RestController {
 
         $tasks = Task::select( 'id' )
             ->with( 'assignees' )
-            ->withCount( 'comments' )
             ->whereIn( 'id', $tasks_ids )
             ->get();
+
+        $comment_counts = ( new Comment_Store() )->count_on( 'task', $tasks_ids );
 
         $fields  = [ 'assigned_to', 'assigned_at', 'completed_at', 'started_at', 'status' ];
         $returns = [];
@@ -1236,7 +1230,7 @@ class Task_Controller extends RestController {
             $returns[ $task->id ] = (object) [
                 'id'            => (string) $task->id,
                 'assignees'     => array_values( $users ),
-                'total_comment' => (string) $task->comments_count,
+                'total_comment' => (string) ( isset( $comment_counts[ $task->id ] ) ? $comment_counts[ $task->id ] : 0 ),
             ];
         }
 

@@ -7,7 +7,7 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 */
 use WeDevs\PM\Core\Notifications\Email;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Comment\Models\Comment;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
 
 class Update_Comment_Notification extends Email {
     
@@ -24,7 +24,7 @@ class Update_Comment_Notification extends Email {
 
         // The edit request carries no commentable_type, so read it from the stored
         // comment; a reply takes the task, list or discussion of its thread.
-        $thread = Comment::parent_comment( intval( $commentData['data']['id'] ) );
+        $thread = ( new Comment_Store() )->parent_comment( intval( $commentData['data']['id'] ) );
 
         if ( ! $thread ) {
             return;

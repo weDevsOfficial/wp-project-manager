@@ -11,7 +11,7 @@ use WeDevs\PM\Activity\Models\Activity;
 use WeDevs\PM\Common\Models\Board;
 use WeDevs\PM\Common\Models\Boardable;
 use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\File\Models\File;
+use WeDevs\PM\File\DataStore\File_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\User\Helper\Avatar;
 
@@ -274,8 +274,8 @@ class Activity_Feed {
         $file_ids = array_diff( array_unique( $ids['file'] ), array_keys( $this->files ) );
 
         if ( $file_ids ) {
-            foreach ( File::whereIn( 'id', $file_ids )->pluck( 'id' )->all() as $file_id ) {
-                $this->files[ (int) $file_id ] = true;
+            foreach ( ( new File_Store() )->paginate( [ 'id' => array_values( $file_ids ) ] )['items'] as $file ) {
+                $this->files[ $file->get_id() ] = true;
             }
 
             $this->prime_private( 'file', $file_ids, [ 'file' ], 'private' );
