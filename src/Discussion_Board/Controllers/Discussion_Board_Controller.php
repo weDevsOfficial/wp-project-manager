@@ -278,7 +278,13 @@ class Discussion_Board_Controller {
         $discussion_board_id = intval($request->get_param( 'discussion_board_id' ) );
         $privacy = intval( $request->get_param( 'is_private' ) );
         
-        $discuss = Discussion_Board::find( $discussion_board_id );
+        // Bind the discussion to the gated project (IDOR guard).
+        $discuss = Discussion_Board::where( 'id', $discussion_board_id )->where( 'project_id', $project_id )->first();
+
+        if ( ! $discuss ) {
+            return new \WP_Error( 'pm_discussion_board', __( 'Discussion not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
         $discuss->update_model( [
             'is_private' => $privacy
         ] );

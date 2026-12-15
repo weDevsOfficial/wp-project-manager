@@ -331,6 +331,7 @@ class Activity {
 			->where_actor_id()
 			->where_project_id()
 			->where_membership()
+			->where_privacy()
 			->where_resource_id()
 			->where_resource_type()
 			->where_updated_at();
@@ -547,6 +548,76 @@ class Activity {
 
 		$format = implode( ',', array_fill( 0, count( $project_ids ), '%d' ) );
 		$this->where .= $wpdb->prepare( " AND {$this->tb_activity}.project_id IN ($format)", $project_ids );
+
+		return $this;
+	}
+
+	/**
+	 * Drop activities about private items (tasks, lists, milestones, discussions,
+	 * and comments on private tasks) in the projects where the caller lacks the
+	 * matching view_private_* capability. Their titles live in the activity meta.
+	 *
+	 * @return self
+	 */
+	private function where_privacy() {
+		if ( wedevs_pm_has_manage_capability() ) {
+			return $this;
+		}
+
+		global $wpdb;
+		$user_id      = get_current_user_id();
+		$tb_role_user = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
+		$tb_tasks     = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+		$tb_boards    = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+		$tb_comments  = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
+		$tb_meta      = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+
+		$project_ids = array_map( 'absint', (array) $wpdb->get_col( $wpdb->prepare(
+			"SELECT DISTINCT project_id FROM {$tb_role_user} WHERE user_id = %d",
+			$user_id
+		) ) );
+
+		// resource_type => [ capability, table holding is_private ].
+		$rules = [
+			'task'             => [ 'view_private_task', $tb_tasks ],
+			'task_list'        => [ 'view_private_list', $tb_boards ],
+			'milestone'        => [ 'view_private_milestone', $tb_boards ],
+			'discussion_board' => [ 'view_private_message', $tb_boards ],
+		];
+
+		foreach ( $rules as $type => $rule ) {
+			$hidden = array_values( array_filter( $project_ids, function ( $project_id ) use ( $rule, $user_id ) {
+				return ! wedevs_pm_user_can( $rule[0], $project_id, $user_id );
+			} ) );
+
+			if ( ! $hidden ) {
+				continue;
+			}
+
+			$format = implode( ',', array_fill( 0, count( $hidden ), '%d' ) );
+			$args   = array_merge( [ $type ], $hidden, [ $type ] );
+
+			// Private when the column says so, or the older pm_meta privacy flag does.
+			$this->where .= $wpdb->prepare(
+				" AND NOT ( {$this->tb_activity}.resource_type = %s AND {$this->tb_activity}.project_id IN ($format)
+					AND ( {$this->tb_activity}.resource_id IN ( SELECT id FROM {$rule[1]} WHERE is_private = 1 )
+						OR {$this->tb_activity}.resource_id IN (
+							SELECT entity_id FROM {$tb_meta} WHERE entity_type = %s AND meta_key = 'privacy' AND meta_value = '1'
+						) ) )",
+				$args
+			);
+
+			if ( 'task' === $type ) {
+				$this->where .= $wpdb->prepare(
+					" AND NOT ( {$this->tb_activity}.resource_type = 'comment' AND {$this->tb_activity}.project_id IN ($format)
+						AND {$this->tb_activity}.resource_id IN (
+							SELECT c.id FROM {$tb_comments} c INNER JOIN {$tb_tasks} t ON t.id = c.commentable_id
+							WHERE c.commentable_type = 'task' AND t.is_private = 1
+						) )",
+					$hidden
+				);
+			}
+		}
 
 		return $this;
 	}

@@ -1288,6 +1288,7 @@ class Task {
 			->where_created_at()
 			->where_project_id()
 			->where_membership()
+			->where_privacy()
 			->where_users()
 			->where_lists()
 			->where_milestone()
@@ -1490,6 +1491,72 @@ class Task {
 
 		$format = implode( ',', array_fill( 0, count( $project_ids ), '%d' ) );
 		$this->where .= $wpdb->prepare( " AND {$this->tb_tasks}.project_id IN ($format)", $project_ids );
+
+		return $this;
+	}
+
+	/**
+	 * Hide private tasks, and tasks in private lists, in the projects where the
+	 * caller lacks view_private_task / view_private_list (clients by default).
+	 * The creator and the assignees of a task still see it. Without this the
+	 * free plugin returned private tasks to every project member.
+	 *
+	 * @return self
+	 */
+	private function where_privacy() {
+		if ( wedevs_pm_has_manage_capability() ) {
+			return $this;
+		}
+
+		global $wpdb;
+		$user_id      = get_current_user_id();
+		$tb_role_user = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
+		$tb_assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+		$tb_boardable = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+		$tb_boards    = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+		$tb_meta      = esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' );
+
+		$project_ids = array_map( 'absint', (array) $wpdb->get_col( $wpdb->prepare(
+			"SELECT DISTINCT project_id FROM {$tb_role_user} WHERE user_id = %d",
+			$user_id
+		) ) );
+
+		$no_private_task = array_values( array_filter( $project_ids, function ( $project_id ) use ( $user_id ) {
+			return ! wedevs_pm_user_can( 'view_private_task', $project_id, $user_id );
+		} ) );
+		$no_private_list = array_values( array_filter( $project_ids, function ( $project_id ) use ( $user_id ) {
+			return ! wedevs_pm_user_can( 'view_private_list', $project_id, $user_id );
+		} ) );
+
+		$own = $wpdb->prepare(
+			"{$this->tb_tasks}.created_by = %d OR {$this->tb_tasks}.id IN ( SELECT task_id FROM {$tb_assignees} WHERE assigned_to = %d )",
+			$user_id,
+			$user_id
+		);
+
+		if ( $no_private_task ) {
+			$format       = implode( ',', array_fill( 0, count( $no_private_task ), '%d' ) );
+			$this->where .= $wpdb->prepare(
+				" AND ( {$this->tb_tasks}.is_private = 0 OR {$this->tb_tasks}.project_id NOT IN ($format) OR {$own} )",
+				$no_private_task
+			);
+		}
+
+		if ( $no_private_list ) {
+			$format       = implode( ',', array_fill( 0, count( $no_private_list ), '%d' ) );
+			$this->where .= $wpdb->prepare(
+				" AND ( {$own} OR NOT EXISTS (
+					SELECT 1 FROM {$tb_boardable} pb
+					INNER JOIN {$tb_boards} pl ON pl.id = pb.board_id
+					WHERE pb.boardable_id = {$this->tb_tasks}.id AND pb.boardable_type = 'task' AND pb.board_type = 'task_list'
+					AND pl.project_id IN ($format)
+					AND ( pl.is_private = 1 OR pl.id IN (
+						SELECT entity_id FROM {$tb_meta} WHERE entity_type = 'task_list' AND meta_key = 'privacy' AND meta_value = '1'
+					) )
+				) )",
+				$no_private_list
+			);
+		}
 
 		return $this;
 	}

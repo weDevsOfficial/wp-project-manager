@@ -528,7 +528,17 @@ class Task_List_Controller {
     public function privacy( WP_REST_Request $request ) {
         $project_id = intval( $request->get_param( 'project_id' ) );
         $task_list_id = intval( $request->get_param( 'task_list_id' ) );
-        $privacy = filter_var($request->get_param('is_private'), FILTER_VALIDATE_BOOLEAN);
+        $privacy = (int) filter_var( $request->get_param( 'is_private' ), FILTER_VALIDATE_BOOLEAN );
+
+        // Bind the list to the gated project (IDOR guard).
+        $task_list = Task_List::where( 'id', $task_list_id )->where( 'project_id', $project_id )->first();
+
+        if ( ! $task_list ) {
+            return new \WP_Error( 'pm_task_list', __( 'Task list not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
+        // The column is what list and task queries filter on; the meta stays for older readers.
+        $task_list->update_model( [ 'is_private' => $privacy ] );
         wedevs_pm_update_meta( $task_list_id, $project_id, 'task_list', 'privacy', $privacy );
         return $this->get_response( NULL);
     }
@@ -567,18 +577,19 @@ class Task_List_Controller {
         $title       = sanitize_text_field( $request->get_param( 'title' ) ); 
         $is_archive  = $request->get_param( 'is_archive' );
 
-        $task_lists = Task_List::where( function($q) use( $title, $project_id, $is_archive ) {
-            if ( !empty( $title ) ) {
-                $q->where('title', 'like', '%'.$title.'%')
-                    ->where( 'project_id', $project_id );
+        // Always scoped to the route's project: without a title the old closure
+        // added no condition and the query failed (or listed every project's lists).
+        $query = Task_List::where( 'project_id', $project_id );
 
-                if ( ! empty( $is_archive ) ) {
-                    $status = $is_archive == 'yes' ? 0 : 1;
-                    $q->where( 'status', $status );
-                }
+        if ( ! empty( $title ) ) {
+            $query->where( 'title', 'like', '%' . $title . '%' );
+
+            if ( ! empty( $is_archive ) ) {
+                $query->where( 'status', $is_archive == 'yes' ? 0 : 1 );
             }
-        })
-        ->get();
+        }
+
+        $task_lists = $query->get();
 
         $resource = new Collection( $task_lists, new Task_List_Transformer );
 
