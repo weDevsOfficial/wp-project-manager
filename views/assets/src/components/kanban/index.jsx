@@ -76,11 +76,11 @@ export const KanbanBoard = ({ id, children, className }) => {
     listeners,
     setNodeRef: setSortableRef,
     transform,
+    transition,
     isDragging,
   } = useSortable({
     id,
     data: { type: "column" },
-    transition: null,
   });
   const { isOver, setNodeRef: setDroppableRef } = useDroppable({ id });
   const { activeColumnId } = useContext(KanbanContext);
@@ -88,8 +88,10 @@ export const KanbanBoard = ({ id, children, className }) => {
   // A column is being dragged over this column (not a card)
   const isColumnOver = activeColumnId && isOver && activeColumnId !== id;
 
+  // dnd-kit's own sorting motion: cards and columns glide into place while dragging.
   const style = {
     transform: CSS.Transform.toString(transform),
+    transition,
   };
 
   return (
@@ -129,16 +131,18 @@ export const KanbanCard = ({
     listeners,
     setNodeRef,
     transform,
+    transition,
     isDragging,
   } = useSortable({
     id,
     data: { type: "card" },
-    transition: null,
   });
   const { activeCardId } = useContext(KanbanContext);
 
+  // dnd-kit's own sorting motion: cards and columns glide into place while dragging.
   const style = {
     transform: CSS.Transform.toString(transform),
+    transition,
   };
 
   return (
