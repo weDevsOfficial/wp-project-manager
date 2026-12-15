@@ -679,12 +679,11 @@ class MyTask_Controller extends RestController {
 
         $response = [ 'data' => Users_Controller::prepare_users( ( new User_Store() )->existing( $roles->pluck( 'user_id', $where ) ) ) ];
 
-        // Co-members' addresses are for PM managers; the key stays for the mobile app.
+        // Emails follow the one rule (own, PM managers, managers of the user's projects);
+        // the key stays for the mobile app.
         if ( ! $is_manager && ! empty( $response['data'] ) ) {
             foreach ( $response['data'] as &$user ) {
-                if ( (int) $user['id'] !== $current_user ) {
-                    $user['email'] = '';
-                }
+                $user['email'] = \WeDevs\PM\User\Helper\User_Response::visible_email( $user['id'], $user['email'] );
             }
             unset( $user );
         }
