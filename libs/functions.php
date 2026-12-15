@@ -144,10 +144,11 @@ function wedevs_pm_get_setting( $key = null, $project_id = false ) {
         return $settings ? $settings->value : null;
     }
 
-    // Every row, project rows included, later rows winning a key; hidden keys left out.
+    // Global rows only, later rows winning a key; hidden keys left out. Project
+    // rows (webhooks, tokens) must not reach every user's PM_Vars.
     $all = [];
 
-    foreach ( $store->query() as $setting ) {
+    foreach ( $store->lookup( 0, '' ) as $setting ) {
         if ( ! in_array( $setting->key, \WeDevs\PM\Settings\Models\Settings::$hideSettings, true ) ) {
             $all[ $setting->key ] = $setting->value;
         }

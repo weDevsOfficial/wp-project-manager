@@ -15,6 +15,11 @@ if ( ! defined( 'ABSPATH' ) ) {
 class Settings_Store extends Base_Store {
 
     /**
+     * Global rows: no project. Older saves stored 0 instead of NULL.
+     */
+    const GLOBAL_ROWS = ' AND ( `project_id` IS NULL OR `project_id` = 0 )';
+
+    /**
      * @var string
      */
     protected $model = Settings::class;
@@ -52,11 +57,11 @@ class Settings_Store extends Base_Store {
             return $this->first( [ 'project_id' => $project_id, 'key' => $key ] );
         }
 
-        if ( $key ) {
-            return $this->query( [ 'where' => [ 'key' => $key ] ] );
+        if ( $project_id ) {
+            return $this->query( [ 'where' => [ 'project_id' => $project_id ] ] );
         }
 
-        return $this->query( [ 'where' => [ 'project_id' => $project_id ? $project_id : null ] ] );
+        return $this->query( [ 'where' => $key ? [ 'key' => $key ] : [], 'extra' => self::GLOBAL_ROWS ] );
     }
 
     /**
@@ -70,7 +75,11 @@ class Settings_Store extends Base_Store {
     public function find_in_scope( $id, $project_id ) {
         $id = is_scalar( $id ) ? absint( $id ) : 0;
 
-        return $id ? $this->first( [ 'id' => $id, 'project_id' => $project_id ? absint( $project_id ) : null ] ) : null;
+        if ( ! $id ) {
+            return null;
+        }
+
+        return $project_id ? $this->first( [ 'id' => $id, 'project_id' => absint( $project_id ) ] ) : $this->first( [ 'id' => $id ], self::GLOBAL_ROWS );
     }
 
     /**
@@ -81,22 +90,22 @@ class Settings_Store extends Base_Store {
      * @return Settings|null
      */
     public function find_global( $key ) {
-        return $this->first( [ 'key' => (string) $key, 'project_id' => null ] );
+        return $this->first( [ 'key' => (string) $key ], self::GLOBAL_ROWS );
     }
 
     /**
-     * The first row with this key, global or not.
+     * The global row with this key. Project rows never answer a global read.
      *
      * @param string $key Setting key.
      *
      * @return Settings|null
      */
     public function find_by_key( $key ) {
-        return $this->first( [ 'key' => (string) $key ] );
+        return $this->find_global( $key );
     }
 
     /**
-     * Rows with these keys, by key; a later row wins a duplicate key.
+     * Global rows with these keys, by key; a later row wins a duplicate key.
      *
      * @param string[] $keys Setting keys.
      *
@@ -105,7 +114,7 @@ class Settings_Store extends Base_Store {
     public function by_keys( array $keys ) {
         $rows = [];
 
-        foreach ( $this->query( [ 'where' => [ 'key' => array_values( $keys ) ] ] ) as $row ) {
+        foreach ( $this->query( [ 'where' => [ 'key' => array_values( $keys ) ], 'extra' => self::GLOBAL_ROWS ] ) as $row ) {
             $rows[ $row->key ] = $row;
         }
 
@@ -181,17 +190,22 @@ class Settings_Store extends Base_Store {
             ] ) );
         }
 
+        // Only the key and value are the caller's; the row's scope comes from the route.
+        $data  = array_intersect_key( (array) $data, [ 'key' => 1, 'value' => 1 ] );
+        $scope = $project_id ? '' : self::GLOBAL_ROWS;
+
         if ( intval( $id ) ) {
             $where = [ 'key' => $key, 'id' => intval( $id ) ];
-        } elseif ( $project_id ) {
-            $where = [ 'key' => $key, 'project_id' => $project_id ];
-
-            $data['project_id'] = $project_id;
         } else {
-            $where = [ 'key' => $key ];
+            $where = $project_id ? [ 'key' => $key, 'project_id' => $project_id ] : [ 'key' => $key ];
         }
 
-        $settings = $store->first_or_create( $where );
+        if ( $project_id ) {
+            $where['project_id'] = $project_id;
+            $data['project_id']  = $project_id;
+        }
+
+        $settings = $store->first( $where, $scope ) ?: $store->read( $store->create( $where ) );
 
         if ( ! $settings ) {
             return null;
@@ -212,12 +226,13 @@ class Settings_Store extends Base_Store {
     }
 
     /**
-     * @param array $where Column values.
+     * @param array  $where Column values.
+     * @param string $extra Prepared condition from code (" AND ..."), or ''.
      *
      * @return Settings|null
      */
-    private function first( array $where ) {
-        $found = $this->query( [ 'where' => $where, 'per_page' => 1 ] );
+    private function first( array $where, $extra = '' ) {
+        $found = $this->query( [ 'where' => $where, 'extra' => $extra, 'per_page' => 1 ] );
 
         return $found ? $found[0] : null;
     }

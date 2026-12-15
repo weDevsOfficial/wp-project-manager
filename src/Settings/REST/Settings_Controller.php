@@ -172,7 +172,26 @@ class Settings_Controller extends RestController {
             return new WP_Error( 'pm_settings_not_found', __( 'Settings not found.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $items   = is_array( $settings ) ? $settings : [ $data ];
+        $items = is_array( $settings ) ? $settings : [ $data ];
+
+        // A project route writes only project-scoped keys; global keys belong to the admin route.
+        if ( $project_id ) {
+            /**
+             * Setting keys a project manager may save on projects/{project_id}/settings.
+             *
+             * @param string[] $keys Keys.
+             */
+            $allowed = (array) apply_filters( 'wedevs_pm_project_settings_keys', [ 'capabilities', 'slack', 'git_bit', 'label_in_tasks_list' ] );
+
+            foreach ( $items as $item ) {
+                $key = is_array( $item ) && isset( $item['key'] ) && is_scalar( $item['key'] ) ? (string) $item['key'] : '';
+
+                if ( ! in_array( $key, $allowed, true ) ) {
+                    return new WP_Error( 'pm_settings_invalid_key', __( 'This setting cannot be saved for a project.', 'wedevs-project-manager' ), [ 'status' => 400 ] );
+                }
+            }
+        }
+
         $invalid = $this->invalid_invoice_email( $items );
 
         /**
