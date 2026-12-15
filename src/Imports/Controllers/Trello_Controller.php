@@ -5,9 +5,35 @@ use WeDevs\PM\Imports\Models\Import;
 use WP_REST_Request;
 use WeDevs\PM\Imports\Helpers\Trello_helper ;
 use WeDevs\PM\Imports\Helpers\Import_helper as Import_helper ;
+use WeDevs\PM\REST\RestController;
 
 
-class Trello_Controller {
+class Trello_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'trello', 'index', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'trello', 'index', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'GET', 'trello/test', 'test', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'trello/test', 'test', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'GET', 'trello/get_user', 'get_user', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'trello/get_user', 'get_user', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'GET', 'trello/get_boards', 'get_boards', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'trello/get_boards', 'get_boards', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'GET', 'trello/get_lists', 'get_lists', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'trello/get_lists', 'get_lists', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'GET', 'trello/get_cards', 'get_cards', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'trello/get_cards', 'get_cards', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'GET', 'trello/get_subcards', 'get_subcards', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'trello/get_subcards', 'get_subcards', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'GET', 'trello/get_users', 'get_users', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'trello/get_users', 'get_users', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+    }
+
 
 
     public function __construct(){

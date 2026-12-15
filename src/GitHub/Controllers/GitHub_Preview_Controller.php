@@ -4,6 +4,7 @@ namespace WeDevs\PM\GitHub\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\REST\RestController;
 
 /**
  * GitHub Preview Controller
@@ -11,7 +12,19 @@ use WeDevs\PM\Settings\Models\Settings;
  * Handles fetching GitHub issue/PR preview data via the GitHub API.
  * Supports both authenticated (token) and unauthenticated requests.
  */
-class GitHub_Preview_Controller {
+class GitHub_Preview_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'POST', 'github/preview', 'preview', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'github/batch-preview', 'batch_preview', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'github/test-connection', 'test_connection', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+    }
+
 
     /**
      * Get the saved GitHub access token from settings.

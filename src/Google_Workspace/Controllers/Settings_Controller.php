@@ -4,13 +4,25 @@ namespace WeDevs\PM\Google_Workspace\Controllers;
 use WP_REST_Request;
 use WeDevs\PM\Google_Workspace\Google_Service;
 use WeDevs\PM\Google_Workspace\Loader;
+use WeDevs\PM\REST\RestController;
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 /**
  * Admin-only: site-level Google OAuth credentials + Picker keys.
  */
-class Settings_Controller {
+class Settings_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'google-workspace/settings', 'get', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'google-workspace/settings', 'save', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+    }
+
 
     public function get( WP_REST_Request $request ) {
         $settings = get_option( 'pm_google_workspace_settings', [] );

@@ -23,11 +23,30 @@ use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\Task_List\Models\Task_List;
 use WeDevs\PM\Project\Helper\Project_Role_Relation;
 use WeDevs\PM\Settings\Models\Settings;
-use WeDevs\PM\Settings\Controllers\AI_Settings_Controller;
+use WeDevs\PM\Settings\AI\Api_Key;
+use WeDevs\PM\Settings\AI\Config as AI_Config;
+use WeDevs\PM\REST\RestController;
 
-class Project_Controller {
+class Project_Controller extends RestController {
 
 	use Transformer_Manager, Request_Filter, File_Attachment;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'advanced/projects', 'index', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'projects', [ new \WeDevs\PM\Project\Helper\Project(), 'get_projects' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'projects/{id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects', 'store', [ \WeDevs\PM\Core\Permissions\Project_Create_Capability::class ], \WeDevs\PM\Project\Validators\Create_Project::class, \WeDevs\PM\Project\Sanitizers\Project_Sanitizer::class );
+        $this->route( 'POST', 'projects/{id}/update', 'update', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ], \WeDevs\PM\Project\Validators\Update_Project::class, \WeDevs\PM\Project\Sanitizers\Project_Sanitizer::class );
+        $this->route( 'POST', 'projects/{id}/favourite', 'favourite_project', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ], null, \WeDevs\PM\Project\Sanitizers\Delete_Sanitizer::class );
+        $this->route( 'POST', 'projects/ai/generate', 'ai_generate', [ \WeDevs\PM\Core\Permissions\Project_Create_Capability::class ] );
+    }
+
 
 	// Token limit constants for AI generation
 	const MIN_MAX_TOKENS = 500;
@@ -611,7 +630,7 @@ class Project_Controller {
 		$temperature = isset( $settings['ai_temperature'] ) ? floatval( $settings['ai_temperature']->value ) : 0.7;
 
 		// Get model config to enforce model-specific output token limit
-		$models_config = \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_models();
+		$models_config = AI_Config::get_models();
 		$model_config = isset( $models_config[ $model ] ) ? $models_config[ $model ] : null;
 
 		if ( $model_config && ! empty( $model_config['max_output_tokens'] ) ) {
@@ -632,7 +651,7 @@ class Project_Controller {
 			] );
 		}
 
-		$api_key = AI_Settings_Controller::decrypt_api_key_static( $api_key_setting->value );
+		$api_key = Api_Key::decrypt( $api_key_setting->value );
 
 		if ( empty( $api_key ) ) {
 			return $this->get_response( null, [
@@ -725,7 +744,7 @@ class Project_Controller {
 	 */
 	private function call_ai_api( $provider, $api_key, $model, $max_tokens, $temperature, $prompt ) {
 		$provider = strtolower( sanitize_text_field( $provider ) );
-		$allowed_providers = array_keys( \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_providers() );
+		$allowed_providers = array_keys( AI_Config::get_providers() );
 
 		if ( !in_array( $provider, $allowed_providers, true ) ) {
 			return [
@@ -735,17 +754,17 @@ class Project_Controller {
 		}
 
 		// Get provider config
-		$providers_config = \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_providers();
+		$providers_config = AI_Config::get_providers();
 		$provider_config = $providers_config[ $provider ];
 
 		// Get model config
-		$models_config = \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_models();
+		$models_config = AI_Config::get_models();
 		$model_config = isset( $models_config[ $model ] ) ? $models_config[ $model ] : null;
 
 		// If model not found, cache may have expired — refresh and retry
 		if ( !$model_config ) {
 			\WeDevs\PM\Settings\AI\Config::update_all_models();
-			$models_config = \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_models();
+			$models_config = AI_Config::get_models();
 			$model_config = isset( $models_config[ $model ] ) ? $models_config[ $model ] : null;
 		}
 

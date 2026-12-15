@@ -5,47 +5,11 @@ namespace WeDevs\PM\Core\Router;
 use WP_REST_Request;
 use WP_REST_Server;
 use WP_Error;
-use WeDevs\PM\Core\Validator\Validator;
-use WeDevs\PM\Core\Sanitizer\Sanitizer;
 
 class WP_Router {
-	/**
-	 * Array of routes that are got from route files.
-	 *
-	 * @var array
-	 */
-	public static $routes = [];
 
 	public static $request = null;
 
-	/**
-	 * Register routes that are got from route files as wp rest route.
-	 *
-	 * @param  array  $routes
-	 *
-	 * @return void
-	 */
-	public static function register( $routes = [] ) {
-		static::$routes = $routes;
-
-        add_action( 'rest_api_init', array( new WP_Router, 'make_wp_rest_route' ) );
-
-        // Keep PHP notices/deprecations (incl. PHP 8.1–8.5 ones from vendor libs)
-        // out of the JSON body — they would otherwise corrupt REST responses when
-        // display_errors is on. Errors are still logged; only display is silenced.
-        add_filter( 'rest_pre_dispatch', array( __CLASS__, 'silence_error_display' ), 10, 3 );
-
-        // Mark plugin REST responses as uncacheable. Without this, a host or CDN
-        // that rewrites Cache-Control on wp-json (e.g. an nginx `expires 1h` rule)
-        // makes browsers replay stale JSON, so the UI keeps showing old data.
-        add_filter( 'rest_post_dispatch', array( __CLASS__, 'send_nocache_headers' ), 10, 3 );
-
-        // Controllers that answer with wp_send_json_*() echo and exit before
-        // rest_post_dispatch ever runs, so the filter above never reaches them.
-        // Emit the same headers up front for plugin routes: whichever way the
-        // controller returns, the response is marked uncacheable.
-        add_filter( 'rest_pre_dispatch', array( __CLASS__, 'send_early_nocache_headers' ), 10, 3 );
-	}
 
 	/**
 	 * Send no-store cache headers for this plugin's REST responses.
@@ -108,10 +72,16 @@ class WP_Router {
 	 * @return bool
 	 */
 	private static function is_plugin_route( $request ) {
-		$namespace = wedevs_pm_api_namespace();
-		$route     = ltrim( (string) $request->get_route(), '/' );
+		$route = ltrim( (string) $request->get_route(), '/' );
 
-		return $route === $namespace || strpos( $route, $namespace . '/' ) === 0;
+		// pm/v2, plus pm-pro/v2 when Pro adds it.
+		foreach ( (array) apply_filters( 'wedevs_pm_rest_namespaces', [ wedevs_pm_api_namespace() ] ) as $namespace ) {
+			if ( $route === $namespace || strpos( $route, $namespace . '/' ) === 0 ) {
+				return true;
+			}
+		}
+
+		return false;
 	}
 
 	/**
@@ -142,33 +112,36 @@ class WP_Router {
 		return $result;
 	}
 
+
 	/**
-	 * Convert routes that are stored in static property 'routes' to wp rest route.
+	 * Register one route with this router's permission and argument rules:
+	 * permission classes are checked fail-closed and their errors merged to
+	 * 401/403; validator and sanitizer classes become WP REST args.
+	 *
+	 * Used by the legacy route table and by REST\RestController::route().
+	 *
+	 * @param string        $http_verb   GET, POST, PUT, DELETE, PATCH.
+	 * @param string        $uri         WP REST pattern without the namespace (no leading slash).
+	 * @param callable      $callback    Handler.
+	 * @param array         $permissions Permission class names.
+	 * @param string|null   $validator   Validator class name.
+	 * @param string|null   $sanitizer   Sanitizer class name.
+	 * @param string|null   $namespace   REST namespace; pm/v2 by default.
 	 *
 	 * @return void
 	 */
-	public function make_wp_rest_route() {
-		$routes = static::$routes;
+	public function register_route( $http_verb, $uri, $callback, $permissions, $validator = null, $sanitizer = null, $namespace = null ) {
+		$uri       = '/' . ltrim( $uri, '/' );
+		$namespace = $namespace ? $namespace : wedevs_pm_api_namespace();
 
-		foreach ( $routes as $route ) {
-			$uri         = '/' . $route['uri'];
-			$http_verb   = $route['http_verb'];
-			$controller  = new $route['controller'];
-			$method      = $route['method'];
-			$permissions = $route['permission'];
-			$validator   = $route['validator'];
-			$sanitizer   = $route['sanitizer'];
-			$namespace   = wedevs_pm_api_namespace();
-
-			register_rest_route( $namespace, $uri, array(
-				'methods'             => $http_verb,
-				'callback'            => array( $controller, $method ),
-				'args'                => $this->prepare_args( $http_verb, $namespace, $uri, $validator, $sanitizer ),
-				'permission_callback' => function ( WP_REST_Request $request ) use ( $permissions ) {
-					return $this->check_permission( $request, $permissions );
-				},
-			) );
-		}
+		register_rest_route( $namespace, $uri, array(
+			'methods'             => $http_verb,
+			'callback'            => $callback,
+			'args'                => $this->prepare_args( $http_verb, $namespace, $uri, $validator, $sanitizer ),
+			'permission_callback' => function ( WP_REST_Request $request ) use ( $permissions ) {
+				return $this->check_permission( $request, $permissions );
+			},
+		) );
 	}
 
 	/**
@@ -420,12 +393,12 @@ class WP_Router {
 	 * @param  array $args (Arguments/Parameters that will be passed to a wp
 	 * rest route.)
 	 *
-	 * @param  Validator $validator
+	 * @param  object $validator Validator (free or Pro) with rules(), validate(), get_errors().
 	 *
 	 * @return array (Array of arguments/parameters that will be passed to a
 	 * wp rest route.)
 	 */
-	protected function apply_validation( $args, Validator $validator ) {
+	protected function apply_validation( $args, $validator ) {
 		$rules = $validator->rules();
 		$keys  = array_keys( $rules );
 
@@ -460,12 +433,12 @@ class WP_Router {
 	 * @param  array $args (Arguments/Parameters that will be passed to a wp
 	 * rest route.)
 	 *
-	 * @param  Sanitizer $sanitizer
+	 * @param  object $sanitizer Sanitizer (free or Pro) with filters(), sanitize().
 	 *
 	 * @return array (Array of arguments/parameters that will be passed to a
 	 * wp rest route.)
 	 */
-	protected function apply_sanitizer( $args, Sanitizer $sanitizer ) {
+	protected function apply_sanitizer( $args, $sanitizer ) {
 		$filters = $sanitizer->filters();
 		$keys = array_keys( $filters );
 

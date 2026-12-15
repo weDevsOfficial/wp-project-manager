@@ -311,6 +311,23 @@ async function access(s, seedData) {
       if (r.status < 300) fails.push(`WRITE ${who} ${method} ${route} -> ${r.status}`)
     }
   }
+  // Cross-project IDOR: the manager of A writes through A's route with B's object ids.
+  const idor = []
+  for (const { pattern, method } of routes.filter((r) => r.method !== 'GET')) {
+    if (PUBLIC_WRITE_ALLOW.some((re) => re.test(pattern))) continue
+    if (!/\(\?P<project_id>/.test(pattern)) continue
+    const objectIds = (pattern.match(/\(\?P<(\w+)>/g) || []).map((m) => m.slice(4, -1)).filter((n) => n !== 'project_id')
+    if (!objectIds.length || objectIds.some((n) => n.includes('user'))) continue
+    const mixed = { ...seedData.B, project_id: seedData.A.project_id }
+    const route = build(pattern, mixed, seedData.users.manager.id)
+    if (!route) continue
+    idor.push(async () => {
+      const r = await s.manager.call(method, route, { body: { title: 'contract-idor-probe', project_id: seedData.A.project_id } })
+      if (r.status < 300) fails.push(`IDOR manager-of-A ${method} ${route} -> ${r.status}`)
+    })
+  }
+  await pool(idor)
+
   return fails.sort()
 }
 

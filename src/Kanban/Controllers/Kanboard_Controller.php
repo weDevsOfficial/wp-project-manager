@@ -23,11 +23,39 @@ use WeDevs\PM\Task\Controllers\Task_Controller;
 use WeDevs\PM\Common\Models\Assignee;
 use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
 use WeDevs\PM\Task\Helper\Task as Task_Helper;
+use WeDevs\PM\REST\RestController;
 
 
-class Kanboard_Controller {
+class Kanboard_Controller extends RestController {
 
     use Transformer_Manager, Request_Filter;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'projects/{project_id}/kanboard', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard', 'store', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard/{board_id}/task/{task_id}', 'store_searchable_task', [ \WeDevs\PM\Core\Permissions\Access_Project::class, \WeDevs\PM\Kanban\Permissions\Kanboard_Permission::class ] );
+        $this->route( 'GET', 'projects/{project_id}/kanboard/{board_id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard/{board_id}/update', 'update', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard/board-order', 'board_order', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard/task-order', 'task_order', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard/{board_id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard/{board_id}/tasks/{task_id}/delete', 'delte_task', [ \WeDevs\PM\Core\Permissions\Delete_Task::class ] );
+        $this->route( 'POST', 'projects/{project_id}/list-view-type', 'list_view_type', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ] );
+        $this->route( 'POST', 'projects/{project_id}/boards/{board_id}/automation', 'automation', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard/{board_id}/header_background', 'header_background', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ] );
+        $this->route( 'GET', 'projects/{project_id}/kanboard-background', 'get_board_background', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard-background', 'set_board_background', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard-background/upload', 'upload_board_background', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard/filter', 'search_tasks', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/kanboard/import-tasks', 'import_bulk_task', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'projects/{project_id}/kanboard/tasks', 'get_tasks', [ \WeDevs\PM\Core\Permissions\Access_Project::class, \WeDevs\PM\Kanban\Permissions\Kanboard_Permission::class ] );
+    }
+
 
     private static $_instance;
 

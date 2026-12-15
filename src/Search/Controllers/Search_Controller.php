@@ -13,9 +13,21 @@ use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Common\Models\Board;
 use Illuminate\Database\Capsule\Manager as DB;
+use WeDevs\PM\REST\RestController;
 
-class Search_Controller {
+class Search_Controller extends RestController {
 	use Transformer_Manager, Request_Filter;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'search', 'search', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'admin-topbar-search', 'searchTopBar', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+    }
+
 
 	public function search( WP_REST_Request $request ) {
 		$string     = sanitize_text_field( $request->get_param( 'query' ) );
@@ -146,7 +158,7 @@ class Search_Controller {
 		$projects = $projects->get(['id', 'title', 'description']);
 
 
-		return $this->get_items( $projects, 'project' );
+		return $this->format_items( $projects, 'project' );
 
 	}
 
@@ -166,7 +178,7 @@ class Search_Controller {
         $projects = $projects->get(['id', 'title', 'description']);
 
 
-        return $this->get_items( $projects, 'project' );
+        return $this->format_items( $projects, 'project' );
 
     }
 	/**
@@ -203,7 +215,7 @@ class Search_Controller {
 
 		$tasks = $tasks->get(['id', 'title', 'description', 'parent_id', 'project_id']);
 
-		return $this->get_items( $tasks, 'task' );
+		return $this->format_items( $tasks, 'task' );
 	}
 
 	/**
@@ -251,7 +263,7 @@ class Search_Controller {
 
 		$board = $board->get(['id', 'title', 'description', 'type', 'project_id']);
 
-		return $this->get_items( $board, 'board' );
+		return $this->format_items( $board, 'board' );
 	}
 
 
@@ -289,7 +301,7 @@ class Search_Controller {
 	 *
 	 * @return Array
 	 */
-	public function get_items( $items, $type ) {
+	private function format_items( $items, $type ) {
     	$items_array = [];
 
     	foreach ( $items as $item ) {
@@ -440,6 +452,6 @@ class Search_Controller {
 		$projects = $projects->get(['id', 'title', 'description']);
 
 
-		return $this->get_items( $projects, 'project' );
+		return $this->format_items( $projects, 'project' );
 	}
 }

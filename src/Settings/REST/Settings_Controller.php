@@ -1,0 +1,291 @@
+<?php
+
+namespace WeDevs\PM\Settings\REST;
+
+use WP_Error;
+use WP_REST_Request;
+use WP_REST_Server;
+use League\Fractal\Resource\Item;
+use League\Fractal\Resource\Collection;
+use WeDevs\PM\REST\RestController;
+use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\Settings\DataStore\Settings_Store;
+use WeDevs\PM\Settings\Helper\Settings as Settings_Helper;
+use WeDevs\PM\Settings\Transformers\Settings_Transformer;
+use WeDevs\PM\Settings\AI\Api_Key;
+
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
+
+/**
+ * pm/v2/settings (global, PM admins) and projects/{project_id}/settings
+ * (project members read, project managers write).
+ */
+class Settings_Controller extends RestController {
+
+    /**
+     * @var Settings_Store
+     */
+    private $store;
+
+    public function __construct() {
+        parent::__construct();
+        $this->store = new Settings_Store();
+    }
+
+    /**
+     * Register the routes.
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $project = [ 'project_id' => $this->id_arg( __( 'Project id.', 'wedevs-project-manager' ) ) ];
+
+        register_rest_route( $this->namespace, '/settings', [
+            [
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => [ $this, 'get_items' ],
+                'permission_callback' => [ $this, 'admin_permissions_check' ],
+            ],
+            [
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => [ $this, 'update_items' ],
+                'permission_callback' => [ $this, 'admin_permissions_check' ],
+            ],
+        ] );
+
+        register_rest_route( $this->namespace, '/settings/reveal', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'callback'            => [ $this, 'reveal_item' ],
+            'permission_callback' => [ $this, 'reveal_permissions_check' ],
+        ] );
+
+        register_rest_route( $this->namespace, '/projects/(?P<project_id>\d+)/settings', [
+            [
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => [ $this, 'get_items' ],
+                'permission_callback' => [ $this, 'view_project_permissions_check' ],
+                'args'                => $project,
+            ],
+            [
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => [ $this, 'update_items' ],
+                'permission_callback' => [ $this, 'manage_project_permissions_check' ],
+                'args'                => $project,
+            ],
+        ] );
+
+        register_rest_route( $this->namespace, '/projects/(?P<project_id>\d+)/delete/(?P<id>\d+)/settings', [
+            'methods'             => WP_REST_Server::CREATABLE,
+            'callback'            => [ $this, 'delete_item' ],
+            'permission_callback' => [ $this, 'manage_project_permissions_check' ],
+            'args'                => $project + [ 'id' => $this->id_arg( __( 'Settings row id.', 'wedevs-project-manager' ) ) ],
+        ] );
+    }
+
+    /**
+     * PM admins.
+     *
+     * @param WP_REST_Request $request Request.
+     *
+     * @return bool
+     */
+    public function admin_permissions_check( $request ) {
+        return wedevs_pm_user_can_access( wedevs_pm_admin_cap_slug() );
+    }
+
+    /**
+     * Site administrators only: shows a stored credential in clear text.
+     *
+     * @param WP_REST_Request $request Request.
+     *
+     * @return true|WP_Error
+     */
+    public function reveal_permissions_check( $request ) {
+        if ( current_user_can( 'manage_options' ) && $this->admin_permissions_check( $request ) ) {
+            return true;
+        }
+
+        return new WP_Error( 'permission_denied', __( 'Forbidden.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+    }
+
+    /**
+     * @param WP_REST_Request $request Request.
+     *
+     * @return true|WP_Error
+     */
+    public function view_project_permissions_check( $request ) {
+        return $this->can( 'pm_view_project', $request->get_param( 'project_id' ) );
+    }
+
+    /**
+     * @param WP_REST_Request $request Request.
+     *
+     * @return true|WP_Error
+     */
+    public function manage_project_permissions_check( $request ) {
+        return $this->can( 'pm_manage_project', $request->get_param( 'project_id' ) );
+    }
+
+    /**
+     * GET settings, GET projects/{project_id}/settings (optional ?key=).
+     *
+     * @param WP_REST_Request $request Request.
+     *
+     * @return array|null
+     */
+    public function get_items( $request ) {
+        $project_id = (int) $request->get_param( 'project_id' );
+        $key        = sanitize_key( (string) $request->get_param( 'key' ) );
+        $rows       = $this->store->read( $project_id, $key );
+
+        if ( $project_id && $key ) {
+            return $this->get_response( $rows ? new Item( $rows, new Settings_Transformer() ) : null );
+        }
+
+        return $this->get_response( new Collection( $rows, new Settings_Transformer() ) );
+    }
+
+    /**
+     * POST settings, POST projects/{project_id}/settings: one row or
+     * settings[] rows. An id must name a row of the same scope.
+     *
+     * @param WP_REST_Request $request Request.
+     *
+     * @return array|WP_Error
+     */
+    public function update_items( $request ) {
+        $project_id = (int) $request->get_param( 'project_id' );
+        $id         = (int) $request->get_param( 'id' );
+        $settings   = $request->get_param( 'settings' );
+        $data       = $this->extract_non_empty_values( $request );
+
+        // An id from another project, or a global row, must not be overwritten from here.
+        if ( $id && ! $this->store->find_in_scope( $id, $project_id ) ) {
+            return new WP_Error( 'pm_settings_not_found', __( 'Settings not found.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
+        $items   = is_array( $settings ) ? $settings : [ $data ];
+        $invalid = $this->invalid_invoice_email( $items );
+
+        /**
+         * Reject a settings save before anything is written. Return a WP_Error to stop it.
+         *
+         * @param \WP_Error|null $invalid    Error so far, or null.
+         * @param array          $items      Settings rows being saved ([ 'key' => ..., 'value' => ... ]).
+         * @param int            $project_id Project the settings belong to, or 0.
+         */
+        $invalid = apply_filters( 'wedevs_pm_settings_validation_error', $invalid, $items, $project_id );
+
+        if ( is_wp_error( $invalid ) ) {
+            return $invalid;
+        }
+
+        if ( is_array( $settings ) ) {
+            $saved = [];
+
+            foreach ( $settings as $row ) {
+                $saved[] = Settings_Store::save( $row, $project_id, $id );
+            }
+
+            $resource = new Collection( $saved, new Settings_Transformer() );
+            ( new Settings_Helper() )->update_project_permission( $settings, $project_id );
+        } else {
+            $settings = Settings_Store::save( $data, $project_id, $id );
+            $resource = new Item( $settings, new Settings_Transformer() );
+            ( new Settings_Helper() )->update_project_permission( $data, $project_id );
+        }
+
+        do_action( 'wedevs_pm_after_save_settings', $settings );
+
+        return $this->get_response( $resource, [
+            'message' => __( 'Settings has been changed successfully.', 'wedevs-project-manager' ),
+        ] );
+    }
+
+    /**
+     * POST projects/{project_id}/delete/{id}/settings: only a row of that project.
+     *
+     * @param WP_REST_Request $request Request.
+     *
+     * @return array|WP_Error
+     */
+    public function delete_item( $request ) {
+        $row = $this->store->find_in_scope( $request->get_param( 'id' ), $request->get_param( 'project_id' ) );
+
+        if ( ! $row ) {
+            return new WP_Error( 'pm_settings_not_found', __( 'Settings not found.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
+        $this->store->delete( $row );
+
+        return $this->get_response( false, [
+            'message' => __( 'Delete settings record', 'wedevs-project-manager' ),
+        ] );
+    }
+
+    /**
+     * POST settings/reveal: one hidden global setting in clear text.
+     *
+     * @param WP_REST_Request $request Request.
+     *
+     * @return array|WP_Error
+     */
+    public function reveal_item( $request ) {
+        $key = sanitize_key( (string) $request->get_param( 'key' ) );
+
+        if ( empty( $key ) || ! in_array( $key, Settings::$hideSettings, true ) ) {
+            return new WP_Error( 'invalid_key', __( 'Invalid setting key.', 'wedevs-project-manager' ), [ 'status' => 400 ] );
+        }
+
+        $row = $this->store->find_global( $key );
+
+        if ( ! $row || empty( $row->value ) ) {
+            return $this->get_response( false, [ 'value' => '' ] );
+        }
+
+        $value = $row->value;
+
+        // AI API keys are encrypted at rest; decrypt for the reveal response only.
+        if ( 0 === strpos( $key, 'ai_api_key_' ) ) {
+            $decrypted = Api_Key::decrypt( $value );
+
+            if ( '' !== $decrypted ) {
+                $value = $decrypted;
+            }
+        }
+
+        return $this->get_response( false, [ 'key' => $key, 'value' => $value ] );
+    }
+
+    /**
+     * Non-empty request values (the old Request_Filter behaviour).
+     *
+     * @param WP_REST_Request $request Request.
+     *
+     * @return array
+     */
+    private function extract_non_empty_values( $request ) {
+        return array_filter( $request->get_params(), function ( $value ) {
+            return '' !== $value;
+        } );
+    }
+
+    private function invalid_invoice_email( $items ) {
+        foreach ( (array) $items as $item ) {
+            if ( ! is_array( $item ) || ( $item['key'] ?? '' ) !== 'invoice' || ! is_array( $item['value'] ?? null ) ) {
+                continue;
+            }
+
+            foreach ( [ 'paypal_email', 'paypal_mail' ] as $field ) {
+                $email = isset( $item['value'][ $field ] ) ? trim( (string) $item['value'][ $field ] ) : '';
+                if ( '' !== $email && ! is_email( $email ) ) {
+                    return new \WP_Error( 'pm_invalid_paypal_email', __( 'Enter a valid PayPal email address.', 'wedevs-project-manager' ), [ 'status' => 400 ] );
+                }
+            }
+        }
+
+        return null;
+    }
+}
