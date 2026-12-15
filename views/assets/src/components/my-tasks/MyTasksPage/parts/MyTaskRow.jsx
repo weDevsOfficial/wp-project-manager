@@ -6,13 +6,14 @@ import TaskLabelBadges from "@components/tasks/TaskLabelBadges";
 import TaskStatusCircle from "@components/common/TaskStatusCircle";
 import { isPrivate } from "@lib/pm-utils";
 import { cn } from "@lib/utils";
-import { MessageSquare, Lock, Layers, Calendar, CheckCircle2, Clock } from "lucide-react";
+import { Lock, Layers, Calendar, CheckCircle2, Clock } from "lucide-react";
 import {
   isTaskComplete,
   formatPmDate,
   isOverdue,
   taskPriority,
 } from "@lib/pm-utils";
+import { CommentCountButton } from '@components/common/CommentCountButton'
 
 // Shared column grid — header (MyTasksPage) + rows must match.
 // Task | Status | Priority | Type | Labels | Project | Assignee | Due
@@ -87,11 +88,7 @@ export default function MyTaskRow({ task, projectTitle, onToggle, onOpen }) {
             <Layers className="h-4 w-4" />{task.meta.total_sub_task}
           </span>
         )}
-        {(task.meta?.total_comment ?? 0) > 0 && (
-          <span className="flex items-center gap-0.5 text-[11px] text-pm-text-muted shrink-0">
-            <MessageSquare className="h-4 w-4" />{task.meta.total_comment}
-          </span>
-        )}
+        <CommentCountButton task={task} count={Number(task.meta?.total_comment ?? 0)} className="text-[11px]" />
         {isPrivate(task.meta?.privacy) && (
           <Lock className="h-4 w-4 text-amber-500 shrink-0" />
         )}

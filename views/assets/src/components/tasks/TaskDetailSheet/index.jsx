@@ -2,7 +2,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import React, { useEffect, useCallback, useState, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@store/index'
-import { openTaskSheet, closeTaskSheet, fetchTask, updateTask, changeTaskStatus, addTaskComment, updateTaskComment, deleteTaskComment, deleteTask, markTaskModified, setCommentReplies } from '@store/tasksSlice'
+import { openTaskSheet, closeTaskSheet, fetchTask, updateTask, changeTaskStatus, addTaskComment, updateTaskComment, deleteTaskComment, deleteTask, markTaskModified, setCommentReplies, focusTaskSheet } from '@store/tasksSlice'
 import { toggleTaskInList, removeTaskFromList } from '@store/taskListsSlice'
 import { useApi } from '@hooks/useApi'
 import { cn } from '@lib/utils'
@@ -141,7 +141,8 @@ export default function TaskDetailSheet() {
   const prePathRef = useRef(null)
   const toast = useToast()
   const [ConfirmDialog, confirm] = useConfirm()
-  const { currentTask, taskSheetOpen, loading, saving } = useAppSelector(s => s.tasks)
+  const { currentTask, taskSheetOpen, loading, saving, sheetFocus } = useAppSelector(s => s.tasks)
+  const tabsRef = useRef(null)
   const storeProjectId = useAppSelector(s => s.taskLists.projectId)
 
   const projectId = storeProjectId || currentTask?.project_id || currentTask?.project?.id
@@ -621,6 +622,19 @@ export default function TaskDetailSheet() {
     setLoadingActivities(false)
   }, [api, projectId, currentTask])
   reloadActivities.current = handleLoadActivities
+
+  // A comment count or "Comments" menu item opened the sheet: show the
+  // Comments tab and bring it into view, once the sheet content is there.
+  useEffect(() => {
+    if (!taskSheetOpen || sheetFocus !== 'comments' || !currentTask || loading) return
+    if (detailTab !== 'comments') setDetailTab('comments')
+    const timer = setTimeout(() => {
+      if (!tabsRef.current) return // still rendering: the effect runs again
+      tabsRef.current.scrollIntoView({ block: 'start' })
+      dispatch(focusTaskSheet(null))
+    }, 50)
+    return () => clearTimeout(timer)
+  }, [taskSheetOpen, sheetFocus, currentTask?.id, loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A task edit writes a new activity server-side, so refresh the feed when a
   // save completes. `saving` going true then false is the edge every mutation
@@ -1137,7 +1151,7 @@ export default function TaskDetailSheet() {
 
             <Separator />
 
-            <div className="px-6 pt-4">
+            <div className="px-6 pt-4" ref={tabsRef}>
               <div className="inline-flex max-w-full items-center rounded-lg border border-pm-border bg-muted/60 p-1 gap-0.5 overflow-x-auto scrollbar-none max-md:flex-wrap max-md:overflow-visible">
                 {[
                   { key: 'subtasks', label: __('Subtasks', 'wedevs-project-manager'), count: subtaskCount, pro: !isPro, icon: ListChecks },

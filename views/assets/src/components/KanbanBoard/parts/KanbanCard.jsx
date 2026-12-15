@@ -4,10 +4,11 @@ import { useConfirm } from "@hooks/useConfirm";
 import { usePermissions } from "@hooks/usePermissions";
 import { UserAvatar } from '@components/common/UserAvatar';
 import TaskLabelBadges from "@components/tasks/TaskLabelBadges";
-import { Calendar, MessageSquare, Minus, Github, Layers } from "lucide-react";
+import { Calendar, Minus, Github, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtDate, isOverdue } from "../utils";
 import { taskPriority } from "@lib/pm-utils";
+import { CommentCountButton } from '@components/common/CommentCountButton'
 
 export default function KanbanCard({ task, boardId, onRemove }) {
   const [ConfirmDialog, confirm] = useConfirm();
@@ -131,12 +132,7 @@ export default function KanbanCard({ task, boardId, onRemove }) {
                 {subtaskCount}
               </span>
             )}
-            {commentCount > 0 && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-pm-text-muted">
-                <MessageSquare className="h-4 w-4" />
-                {commentCount}
-              </span>
-            )}
+            <CommentCountButton task={task} count={Number(commentCount)} className="gap-1 text-[11px]" />
           </div>
         </div>
       )}

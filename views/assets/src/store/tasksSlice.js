@@ -227,7 +227,13 @@ const tasksSlice = createSlice({
       state.taskSheetOpen = true
       state.taskModifiedInSheet = false
     },
+    // Part of the open sheet to bring into view ('comments'), set right after
+    // openTaskSheet by a comment count or a "Comments" menu item.
+    focusTaskSheet(state, action) {
+      state.sheetFocus = action.payload ?? null
+    },
     closeTaskSheet(state) {
+      state.sheetFocus = null
       state.taskSheetOpen = false
       state.currentTask = null
       state.taskComments = []
@@ -320,5 +326,5 @@ const tasksSlice = createSlice({
   },
 })
 
-export const { openTaskSheet, closeTaskSheet, setCurrentTask, updateCurrentTaskMeta, markTaskModified, setCommentReplies } = tasksSlice.actions
+export const { openTaskSheet, focusTaskSheet, closeTaskSheet, setCurrentTask, updateCurrentTaskMeta, markTaskModified, setCommentReplies } = tasksSlice.actions
 export default tasksSlice.reducer

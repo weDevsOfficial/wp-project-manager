@@ -19,7 +19,7 @@ import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom
 import * as SonnerLib from 'sonner'
 const { Toaster } = SonnerLib
 import { store, injectReducer, resetProjectState } from '@store/index'
-import { fetchTask, openTaskSheet, closeTaskSheet, markTaskModified } from '@store/tasksSlice'
+import { fetchTask, openTaskSheet, focusTaskSheet, closeTaskSheet, markTaskModified } from '@store/tasksSlice'
 import { fetchTaskLists } from '@store/taskListsSlice'
 import { fetchProjectAssignees } from '@store/projectsSlice'
 import { useProjectAssignees } from '@hooks/useProjectAssignees'
@@ -72,6 +72,7 @@ import ProFeaturePlaceholder from '@components/common/ProFeaturePlaceholder'
 import { AdminRoute, ProjectRoute, LicenseRoute, ManagerRoute } from '@components/common/ProtectedRoute'
 import { ErrorBoundary } from '@components/common/ErrorBoundary'
 import { Columns3, GitBranch, Receipt, Settings as SettingsIcon, Zap, ShoppingCart, LayoutTemplate, Calendar as CalendarIcon } from 'lucide-react'
+import { CommentCountButton } from '@components/common/CommentCountButton'
 
 // ── Replaceable page wrapper — pro can override via filters ──
 function FilteredPage({ filterName, fallback: Fallback }) {
@@ -276,7 +277,7 @@ window.PM = {
     getAuthUrl:  require('@store/googleWorkspaceSlice').getAuthUrl,
     disconnect:  require('@store/googleWorkspaceSlice').disconnect,
   },
-  actions: { resetProjectState, openTaskSheet, closeTaskSheet, markTaskModified },
+  actions: { resetProjectState, openTaskSheet, closeTaskSheet, markTaskModified, focusTaskSheet },
 
   // Free hooks that pro may use (same Redux store context)
   hooks: { useProjectAssignees },
@@ -284,6 +285,7 @@ window.PM = {
   // Components that pro needs to use (exposed for cross-plugin integration)
   components: {
     UserAvatar,
+    CommentCountButton,
     TaskLabelBadges,
     ErrorBoundary,
     AdminRoute,

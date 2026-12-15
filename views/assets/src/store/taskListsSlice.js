@@ -278,6 +278,19 @@ const taskListsSlice = createSlice({
       state.lists.forEach(list => updateIn(list))
       if (state.currentList) updateIn(state.currentList)
     },
+    // Apply fields the server returned for one task (quick actions in a row).
+    patchTaskInList(state, action) {
+      const { taskId, patch } = action.payload
+      const apply = (list) => {
+        if (!list) return
+        ;['incomplete_tasks', 'complete_tasks'].forEach((key) => {
+          const task = list[key]?.data?.find((t) => t.id === taskId)
+          if (task) Object.assign(task, patch)
+        })
+      }
+      state.lists.forEach(apply)
+      if (state.currentList) apply(state.currentList)
+    },
     // Optimistic: update a list's own privacy meta so the Lock icon shows at once
     updateListPrivacy(state, action) {
       const { listId, privacy } = action.payload
@@ -444,7 +457,7 @@ const taskListsSlice = createSlice({
 
 export const {
   setProjectId, toggleExpand, expandAll, collapseAll, clearLists,
-  addTaskToList, removeTaskFromList, updateTaskPrivacy, updateListPrivacy, toggleTaskInList,
+  addTaskToList, removeTaskFromList, updateTaskPrivacy, patchTaskInList, updateListPrivacy, toggleTaskInList,
   reorderListsLocal, reorderTasksLocal, clearListComments,
 } = taskListsSlice.actions
 

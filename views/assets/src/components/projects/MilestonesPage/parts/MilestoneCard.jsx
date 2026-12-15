@@ -44,6 +44,7 @@ import MilestoneProgress from "./MilestoneProgress";
 import { TASK_GRID } from "@components/tasks/TaskRow";
 import { Progress } from "@components/ui/progress";
 import { AlignLeft, Users as UsersIcon, BarChart3, Tag, Paperclip } from "lucide-react";
+import { CommentCountButton } from '@components/common/CommentCountButton'
 
 export default function MilestoneCard({ milestone, projectId, onEdit, onImportTasks, expanded, onToggleExpanded, onTaskOpen }) {
   const api = useApi();
@@ -379,9 +380,7 @@ export default function MilestoneCard({ milestone, projectId, onEdit, onImportTa
                       {subtaskCount > 0 && (
                         <span className="flex items-center gap-0.5 text-[11px] text-pm-text-muted shrink-0"><Layers className="h-4 w-4" />{subtaskCount}</span>
                       )}
-                      {commentCount > 0 && (
-                        <span className="flex items-center gap-0.5 text-[11px] text-pm-text-muted shrink-0"><MessageSquare className="h-4 w-4" />{commentCount}</span>
-                      )}
+                      <CommentCountButton task={task} count={commentCount} className="text-[11px]" />
                       {taskIsPrivate && <Lock className="h-4 w-4 text-amber-500 shrink-0" />}
                     </div>
                     {/* Type */}
