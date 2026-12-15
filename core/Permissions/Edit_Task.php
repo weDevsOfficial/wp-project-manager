@@ -3,32 +3,11 @@
 namespace WeDevs\PM\Core\Permissions;
 
 use WeDevs\PM\Core\Permissions\Abstract_Permission;
-use WeDevs\PM\Task\Models\Task;
 use WP_REST_Request;
 
 class Edit_Task extends Abstract_Permission {
    
     public function check() {
-        $id = $this->id_param( 'task_id' );
-        $project_id = $this->id_param( 'project_id' );
-        $user_id = get_current_user_id();
-
-        if ( $user_id ) {
-
-        	if ( $project_id && wedevs_pm_has_project_managing_capability( $project_id, $user_id ) ) {
-	            return true;
-	        }
-            
-            $task = Task::with('assignees')
-                ->where('id', $id)
-                ->first();
-
-            if ( isset( $task->created_by ) && $task->created_by == $user_id ){
-               return true;
-            }
-
-        }
-
-        return new \WP_Error( 'Task', __( "You have no permission.", "wedevs-project-manager" ) );
+        return $this->allow( 'pm_edit_task', [ $this->id_param( 'task_id' ), $this->route_project_id() ], 'Task', __( "You have no permission.", "wedevs-project-manager" ) );
     }
 }
