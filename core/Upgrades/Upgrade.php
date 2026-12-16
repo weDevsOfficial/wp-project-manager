@@ -50,8 +50,10 @@ class Upgrade {
     public static function create_tables() {
         
         $is_need_update = self::is_needs_update();
-        
-        if (  $is_need_update ) {
+
+        // While an update waits for the admin, install the tables once per plugin
+        // version (Create_Table records it in pm_version), not on every page load.
+        if ( $is_need_update && get_option( 'pm_version' ) !== wedevs_pm_config( 'app.version' ) ) {
             new WeDevs_PM_Create_Table;
             (new \WeDevs_PM_RoleTableSeeder())->run();
         }
