@@ -353,19 +353,20 @@ export default function RichTextEditor({
   editorRef.current = editor
 
   useEffect(() => {
-    if (editor && content !== editor.getHTML()) {
+    // Leaving the screen can destroy the editor before this runs; getHTML() would then throw.
+    if (editor && !editor.isDestroyed && content !== editor.getHTML()) {
       editor.commands.setContent(content, { emitUpdate: false })
     }
   }, [content])
 
   const emitCurrentHtml = useCallback(() => {
-    if (!editor) return
+    if (!editor || editor.isDestroyed) return
 
     onChange?.(editor.getHTML())
 
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
       window.requestAnimationFrame(() => {
-        onChange?.(editor.getHTML())
+        if (!editor.isDestroyed) onChange?.(editor.getHTML())
       })
     }
   }, [editor, onChange])
