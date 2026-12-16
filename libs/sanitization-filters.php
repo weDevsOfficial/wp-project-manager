@@ -1,7 +1,11 @@
 <?php
 
 function wedevs_pm_absolute( $value ) {
-    return ( null === $value || '' === $value ) ? '' : abs( $value );
+    if ( null === $value || '' === $value ) {
+        return '';
+    }
+
+    return is_numeric( $value ) ? abs( $value ) : 0;
 }
 
 /**
@@ -29,11 +33,11 @@ function wedevs_pm_id_list( $value ) {
 }
 
 function wedevs_pm_trimer( $value ) {
-	return ( null === $value || '' === $value ) ? '' : trim( $value );
+	return is_scalar( $value ) ? trim( (string) $value ) : '';
 }
 
 function wedevs_pm_html_esc( $value ) {
-	return ( null === $value || '' === $value ) ? '' : esc_html( $value );
+	return is_scalar( $value ) ? esc_html( (string) $value ) : '';
 }
 
 // WP core's safecss_filter_attr() only allows the css functions
@@ -73,9 +77,11 @@ function wedevs_pm_rgb_to_hex( $value ) {
 }
 
 function wedevs_pm_kses($value) {
-    if ( null === $value || '' === $value ) {
+    if ( ! is_scalar( $value ) || '' === $value ) {
         return '';
     }
+
+    $value = (string) $value;
 
     $value = wedevs_pm_rgb_to_hex( $value );
 

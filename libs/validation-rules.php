@@ -1,7 +1,7 @@
 <?php
 
 function wedevs_pm_required( $value ) {
-    return trim( $value );
+    return is_scalar( $value ) ? trim( (string) $value ) : false;
 }
 
 function wedevs_pm_numeric( $value ) {
@@ -29,6 +29,10 @@ function wedevs_pm_gtz( $value ) {
 }
 
 function wedevs_pm_unique ($value, $args) {
+    if ( ! is_scalar( $value ) ) {
+        return false;
+    }
+
     // Listing all the variables
     list($model, $collumn) = $args;
     if ( empty( $collumn ) ) {

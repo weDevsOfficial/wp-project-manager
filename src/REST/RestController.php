@@ -246,7 +246,7 @@ abstract class RestController extends WP_REST_Controller {
                 return sanitize_text_field( trim( (string) $value ) );
             },
             'validate_callback' => function ( $value ) use ( $message ) {
-                return '' !== trim( (string) $value ) ? true : new WP_Error( 'rest_invalid_param', $message );
+                return is_scalar( $value ) && '' !== trim( (string) $value ) ? true : new WP_Error( 'rest_invalid_param', $message );
             },
         ];
     }
