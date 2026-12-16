@@ -384,6 +384,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
               autoFocus
               value={renameTitle}
               onChange={(e) => setRenameTitle(e.target.value)}
+              maxLength={255}
               onKeyDown={(e) => { if (e.key === 'Enter') handleRename(); if (e.key === 'Escape') setRenaming(false); }}
               className="text-sm font-medium text-pm-text-primary flex-1 bg-transparent border-b border-pm-accent outline-hidden px-0 py-0"
             />
@@ -599,6 +600,7 @@ export default function TaskListSection({ list, projectId, showLabels, isInbox =
                   autoFocus
                   value={newTitle}
                   onChange={e => setNewTitle(e.target.value)}
+                  maxLength={255}
                   placeholder={__('Task name...', 'wedevs-project-manager')}
                   className="h-8 text-sm flex-1"
                   onKeyDown={e => { if (e.key === 'Escape') resetForm() }}

@@ -237,6 +237,7 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              maxLength={255}
               placeholder={__("Enter task title", 'wedevs-project-manager')}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {

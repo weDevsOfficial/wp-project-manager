@@ -36,6 +36,7 @@ export default function MilestoneForm({ milestone, onSubmit, onCancel, saving = 
           data-testid="pm-milestone-form-title"
           value={title}
           onChange={(e) => setTitle(e.target.value)}
+          maxLength={255}
           placeholder={__("Milestone title", 'wedevs-project-manager')}
           autoFocus
         />

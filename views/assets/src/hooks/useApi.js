@@ -55,6 +55,10 @@ function apiError(message, status, code) {
 // `message` may be a string or a list of validation messages; wp_send_json_error()
 // nests its reason under `data` (json.data.message or a bare json.data string).
 function errorMessage(json, fallback) {
+  // A refused field carries its own message ("Task title is required."); show it, not "Invalid parameter(s)".
+  const fields = json?.code === 'rest_invalid_param' && json?.data?.params
+  const fieldMessages = fields && typeof fields === 'object' ? Object.values(fields).filter((m) => typeof m === 'string' && m) : []
+  if (fieldMessages.length) return fieldMessages.join(' ')
   const message = json?.message ?? json?.data?.message ?? (typeof json?.data === 'string' ? json.data : null)
   if (Array.isArray(message)) return message.filter(Boolean).join(' ') || fallback
   return message || fallback

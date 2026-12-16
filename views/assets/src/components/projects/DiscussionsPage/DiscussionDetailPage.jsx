@@ -391,6 +391,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
               autoFocus
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
+              maxLength={255}
               className="text-base font-semibold h-11"
             />
             <RichTextEditor

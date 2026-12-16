@@ -276,6 +276,7 @@ export default function KanbanBoardColumn({
                 <Input
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
+                  maxLength={255}
                   onBlur={handleTitleSave}
                   onKeyDown={(e) => {
                     if (e.key === "Enter") handleTitleSave();
@@ -401,6 +402,7 @@ export default function KanbanBoardColumn({
                 <textarea
                   value={newTaskTitle}
                   onChange={(e) => setNewTaskTitle(e.target.value)}
+                  maxLength={255}
                   placeholder={__("What needs to be done?", 'wedevs-project-manager')}
                   autoFocus
                   rows={3}

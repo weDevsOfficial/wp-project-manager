@@ -398,6 +398,7 @@ export default function CategoriesPage() {
                 data-testid="pm-category-sheet-name"
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
+                maxLength={255}
                 placeholder={__("Category name", 'wedevs-project-manager')}
                 autoFocus
                 onKeyDown={(e) => {

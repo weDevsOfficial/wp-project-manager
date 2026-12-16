@@ -129,7 +129,7 @@ const TaskTypesTab = () => {
               <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
                 <div className="flex-1">
                   <Label className="text-sm mb-1 block">{__('Name', 'wedevs-project-manager')}</Label>
-                  <Input data-testid="pm-task-type-form-title" className="h-8 text-sm" value={newForm.title} onChange={(e) => setNewForm((f) => ({ ...f, title: e.target.value }))} placeholder={__('e.g. Bug, Feature, Story...', 'wedevs-project-manager')} />
+                  <Input maxLength={255} data-testid="pm-task-type-form-title" className="h-8 text-sm" value={newForm.title} onChange={(e) => setNewForm((f) => ({ ...f, title: e.target.value }))} placeholder={__('e.g. Bug, Feature, Story...', 'wedevs-project-manager')} />
                 </div>
                 <div className="flex-1">
                   <Label className="text-sm mb-1 block">{__('Description', 'wedevs-project-manager')}<span className="text-pm-text-muted font-normal"> ({__('optional', 'wedevs-project-manager')})</span></Label>
@@ -165,7 +165,7 @@ const TaskTypesTab = () => {
                 <tr key={type.id} data-testid="pm-task-type-row"className={`group border-b border-pm-border/40 last:border-b-0 ${editingId === type.id ?'bg-pm-surface-muted':'hover:bg-muted/40'}`}>
                   {editingId === type.id ? (
                     <>
-                      <td className="px-5 py-3"><Input data-testid="pm-task-type-edit-title" value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))} className="h-8 text-sm" /></td>
+                      <td className="px-5 py-3"><Input maxLength={255} data-testid="pm-task-type-edit-title" value={editForm.title} onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))} className="h-8 text-sm" /></td>
                       <td className="px-5 py-3"><Input value={editForm.description} onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))} className="h-8 text-sm" placeholder={__('optional', 'wedevs-project-manager')} /></td>
                       <td className="px-5 py-3 text-right">
                         <div className="flex justify-end gap-1">

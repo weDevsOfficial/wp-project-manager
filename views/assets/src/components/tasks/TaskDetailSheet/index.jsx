@@ -817,7 +817,7 @@ export default function TaskDetailSheet() {
                     <TaskStatusCircle complete={complete} size="lg" groupHover />
                   </button>
                   {editingTitle && canEditTask(currentTask) ? (
-                    <Input autoFocus value={title} onChange={e => setTitle(e.target.value)} onBlur={handleTitleSave}
+                    <Input maxLength={255} autoFocus value={title} onChange={e => setTitle(e.target.value)} onBlur={handleTitleSave}
                       onKeyDown={e => { if (e.key === 'Enter') handleTitleSave(); if (e.key === 'Escape') { setTitle(currentTask.title); setEditingTitle(false) } }}
                       className="text-lg font-semibold h-auto py-0.5 border-none shadow-none focus-visible:ring-1 flex-1"
                     />

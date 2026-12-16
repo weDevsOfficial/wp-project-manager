@@ -370,6 +370,7 @@ export default function TaskListsPage() {
             autoFocus
             value={newListTitle}
             onChange={(e) => setNewListTitle(e.target.value)}
+            maxLength={255}
             placeholder={__("Task list name", 'wedevs-project-manager')}
             className="h-11 text-sm"
             onKeyDown={(e) => {

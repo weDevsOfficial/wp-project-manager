@@ -322,6 +322,7 @@ export function ProjectCreateSheet() {
               id="project-title"
               placeholder={__('Enter project name', 'wedevs-project-manager')}
               value={String(title || '')}
+              maxLength={255}
               onChange={(e) => {
                 setTitle(e.target.value)
                 if ((e.target.value || '').trim()) setTitleError('')

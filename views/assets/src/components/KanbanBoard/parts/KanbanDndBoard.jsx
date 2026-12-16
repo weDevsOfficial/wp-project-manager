@@ -177,6 +177,7 @@ export default function KanbanDndBoard({
               data-testid="pm-kanban-add-section"
               value={newColTitle}
               onChange={(e) => setNewColTitle(e.target.value)}
+              maxLength={255}
               placeholder={__("+ Add new section", 'wedevs-project-manager')}
               className="h-11 text-sm bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-pm-text-muted"
               onKeyDown={(e) => {

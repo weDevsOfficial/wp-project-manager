@@ -323,6 +323,7 @@ export default function DiscussionsPage() {
                 autoFocus
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
+                maxLength={255}
                 placeholder={__("Enter message title", 'wedevs-project-manager')}
                 className="h-11 text-sm"
               />
