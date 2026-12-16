@@ -51,15 +51,23 @@ class Profile_Update {
             return;
         }
 
+        // Render the fields first: with nothing in them (Free only, own profile) the heading would stand alone.
+        ob_start();
+        $this->capbility_form( $profile_user );
+        do_action( 'wedevs_pm_user_profile', $profile_user );
+        $fields = ob_get_clean();
+
+        if ( '' === trim( $fields ) ) {
+            return;
+        }
+
         ?>
 
         <h3><?php esc_html_e( 'WP Project Manager', 'wedevs-project-manager' ); ?></h3>
 
         <?php
 
-        $this->capbility_form( $profile_user );
-
-        do_action( 'wedevs_pm_user_profile', $profile_user );
+        echo $fields; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped where each field is rendered.
 
         wp_nonce_field( 'pm_nonce', 'pm_profile_nonce' );
 
