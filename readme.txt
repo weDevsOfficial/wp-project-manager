@@ -287,6 +287,7 @@ A. Please report security bugs found in the source code of the WP Project Manage
 **Improved:** The text editor, charts and notifications are updated.
 **Fixed:** Downloading a file from the Files page works again instead of showing "Permission denied".
 **Fixed:** File names show as you uploaded them, without "Private:" in front.
+**Fixed:** Leaving a page with a text editor, such as Invoice settings, right after it opens no longer shows "Something went wrong".
 **Fixed:** Project managers can delete tasks created by other people.
 **Fixed:** Permission changes in project settings take effect right away.
 **Fixed:** The task's Activities tab updates right after a comment or reply is added, edited or deleted.
