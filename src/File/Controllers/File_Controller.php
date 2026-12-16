@@ -242,6 +242,8 @@ class File_Controller extends RestController {
         nocache_headers();
         header( 'Content-Type: ' . $mime );
         header( 'X-Content-Type-Options: nosniff' );
+        // The link carries the REST nonce: a PDF opened inline must not pass it on in Referer.
+        header( 'Referrer-Policy: no-referrer' );
         header( 'Content-Length: ' . filesize( $path ) );
         header( sprintf( 'Content-Disposition: %s; filename="%s"', $inline ? 'inline' : 'attachment', str_replace( [ '"', "\r", "\n" ], '', wp_basename( $path ) ) ) );
 

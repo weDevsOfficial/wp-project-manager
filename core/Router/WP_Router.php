@@ -65,6 +65,38 @@ class WP_Router {
 	}
 
 	/**
+	 * Refuse a write whose REST nonce came in the URL or form (_wpnonce) instead
+	 * of the X-WP-Nonce header. File links carry the nonce in their URL for
+	 * previews, so a copied or leaked link would otherwise let another site turn
+	 * it into a write with a top-level GET and ?_method=POST. The app sends the
+	 * header; app logins (Authorization header) send no nonce at all.
+	 *
+	 * @param  mixed            $result
+	 * @param  \WP_REST_Server  $server
+	 * @param  \WP_REST_Request $request
+	 *
+	 * @return mixed
+	 */
+	public static function refuse_url_nonce_writes( $result, $server, $request ) {
+		if ( null !== $result || ! is_object( $request ) || in_array( $request->get_method(), [ 'GET', 'HEAD', 'OPTIONS' ], true ) ) {
+			return $result;
+		}
+
+		$query = $request->get_query_params();
+		$body  = $request->get_body_params();
+
+		if ( $request->get_header( 'X-WP-Nonce' ) || ( ! isset( $query['_wpnonce'] ) && ! isset( $body['_wpnonce'] ) ) || ! self::is_plugin_route( $request ) ) {
+			return $result;
+		}
+
+		return new WP_Error(
+			'wedevs_pm_nonce_header',
+			__( 'Send the security token in the X-WP-Nonce header.', 'wedevs-project-manager' ),
+			array( 'status' => 403 )
+		);
+	}
+
+	/**
 	 * Whether the request targets this plugin's REST namespace.
 	 *
 	 * @param  \WP_REST_Request $request
