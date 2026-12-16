@@ -1379,6 +1379,8 @@ class Task_Controller extends RestController {
 
         $where = apply_filters( 'wedevs_pm_incomplete_task_query_where', '', absint( $project_id ) );
         $where = is_string( $where ) ? $where : '';
+        // Private tasks follow the one privacy rule on Free alone too; Pro's filter adds the same condition.
+        $where .= \WeDevs\PM\Common\Privacy::where_visible( 'task', 'itasks.id' );
 
         $not_in_clause = '';
         $not_in_values = array();
@@ -1484,6 +1486,8 @@ class Task_Controller extends RestController {
 
         $where = apply_filters( 'wedevs_pm_complete_task_query_where', '', absint( $project_id ) );
         $where = is_string( $where ) ? $where : '';
+        // Private tasks follow the one privacy rule on Free alone too; Pro's filter adds the same condition.
+        $where .= \WeDevs\PM\Common\Privacy::where_visible( 'task', 'itasks.id' );
 
         $not_in_clause = '';
         $not_in_values = array();

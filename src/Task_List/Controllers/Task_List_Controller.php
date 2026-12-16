@@ -967,6 +967,8 @@ class Task_List_Controller extends RestController {
         // Ensure $join and $filter are strings to avoid null/undefined issues
         $join = is_string($join) ? $join : '';
         $filter = is_string($filter) ? $filter : '';
+        // Private tasks follow the one privacy rule on Free alone too; Pro's filter adds the same condition.
+        $filter .= \WeDevs\PM\Common\Privacy::where_visible( 'task', 'itasks.id' );
 
         // phpcs:ignore PluginCheck.Security.DirectDB.UnescapedDBParameter -- $join is built safely via apply_filters() which allows extensibility for custom JOIN clauses
         $rows = $wpdb->get_results(  $wpdb->prepare(
