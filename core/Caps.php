@@ -188,12 +188,12 @@ class Caps {
 
     /**
      * Edit rule shared by tasks, lists, milestones, discussions, comments and
-     * files: the project's manager, or the object's creator.
+     * files: the project's manager, or the object's creator while still in the project.
      */
     private static function edit_object( $model, $user_id, $id, $project_id ) {
         $object = self::in_project( $model, $id, $project_id );
 
-        if ( ! $object ) {
+        if ( ! $object || ! self::view_project( $user_id, $project_id ) ) {
             return false;
         }
 
@@ -207,7 +207,8 @@ class Caps {
     private static function complete_task( $user_id, $task_id, $project_id ) {
         $task = self::in_project( Task::class, $task_id, $project_id );
 
-        if ( ! $task ) {
+        // A creator or assignee removed from the project loses the task with it.
+        if ( ! $task || ! self::view_project( $user_id, $project_id ) ) {
             return false;
         }
 

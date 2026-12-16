@@ -168,6 +168,40 @@ test.describe('REST access by role', () => {
     expect(ok(await admin.call('GET', `${P()}/files/${fileId}`), 'file').name).toBe(`${tag}-manager.txt`);
   });
 
+  test('RAA0007 : A co-worker removed from the project can no longer edit, complete or delete their own task', async () => {
+    const other = ok(
+      await admin.call('POST', 'pm/v2/projects', {
+        title: `${tag} removed member project`,
+        status: 'incomplete',
+        assignees: [{ user_id: coworker.userId, role_id: 2 }],
+      }),
+      'project',
+    ).id;
+    const Q = `pm/v2/projects/${other}`;
+    try {
+      const list = ok(await admin.call('POST', `${Q}/task-lists`, { title: `${tag} list` }), 'list').id;
+      const own = ok(await coworker.call('POST', `${Q}/tasks`, { title: `${tag} own`, board_id: list, project_id: other }), 'own').id;
+      // Control: as a member the co-worker edits their own task.
+      expect((await coworker.call('POST', `${Q}/tasks/${own}/update`, { title: `${tag} own v2` })).status).toBe(200);
+
+      ok(await admin.call('POST', `${Q}/update`, { title: `${tag} removed member project`, assignees: [{ user_id: admin.userId, role_id: 1 }] }), 'remove');
+      expect((await coworker.call('GET', `${Q}/tasks/${own}`)).status, 'no longer reads the project').not.toBe(200);
+
+      for (const [what, route, body] of [
+        ['update', `${Q}/tasks/${own}/update`, { title: `${tag} after removal` }],
+        ['complete', `${Q}/tasks/${own}/change-status`, { status: 1 }],
+        ['delete', `${Q}/tasks/${own}/delete`, {}],
+      ] as const) {
+        expect([401, 403, 404], `removed co-worker ${what}`).toContain((await coworker.call('POST', route, body)).status);
+      }
+      const task = ok(await admin.call('GET', `${Q}/tasks/${own}`), 'task');
+      expect(task.title).toBe(`${tag} own v2`);
+      expect(task.status).not.toBe('complete');
+    } finally {
+      await admin.call('POST', `${Q}/delete`);
+    }
+  });
+
   test('RAA0006 : The manager deletes the file; it is gone from the project and its download', async () => {
     expect((await manager.call('POST', `${P()}/files/${fileId}/delete`)).status).toBe(200);
     expect((await admin.call('GET', `${P()}/files/${fileId}`)).status).toBe(404);
