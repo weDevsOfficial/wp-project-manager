@@ -124,7 +124,13 @@ function wedevs_pm_clean_svg() {
 
         $sanitizer = new Sanitizer();
         $sanitizer->removeRemoteReferences( true );
-        $clean_svg = $sanitizer->sanitize( $dirty_svg );
+
+        // svg-sanitize throws on a document whose root is not <svg>: refuse it, not a 500.
+        try {
+            $clean_svg = $sanitizer->sanitize( $dirty_svg );
+        } catch ( \Throwable $e ) {
+            return $reject;
+        }
 
         // svg-sanitize returns false for a document it refuses (e.g. one that
         // defines DTD entities); keeping the raw file then would store it unsanitized.
