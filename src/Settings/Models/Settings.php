@@ -33,7 +33,10 @@ class Settings extends Base_Model implements ArrayAccess {
         'ai_api_key_google',
         'github_access_token',
         'notion_access_token',
-        'pusher_secret'
+        'pusher_secret',
+        // Tokens of the old Asana and ActiveCollab importers, still stored on sites that used them.
+        'asana_credentials',
+        'activecol_credentials',
     ];
 
     /**
