@@ -510,8 +510,11 @@ class Project_Controller extends RestController {
 		}
 
         $projectId_git_bit_hash = get_option('projectId_git_bit_hash_'.$project->id);
-		if(!$projectId_git_bit_hash){
-            add_option('projectId_git_bit_hash_'.$project->id , sha1(strtotime("now").$project->id));
+        $git_bit                = wedevs_pm_get_setting( 'git_bit', $project->id );
+
+        // Old tokens were sha1( time . id ), derivable from created_at: replace one unless a live integration uses it.
+        if ( ! $projectId_git_bit_hash || ( preg_match( '/^[0-9a-f]{40}$/', $projectId_git_bit_hash ) && ! ( is_array( $git_bit ) && isset( $git_bit['status'] ) && 'enable' === $git_bit['status'] ) ) ) {
+            update_option( 'projectId_git_bit_hash_' . $project->id, wp_generate_password( 40, false ) );
         }
 
 		$list_view = wedevs_pm_get_meta( $user_id, $id, 'list_view', 'list_view_type' );
@@ -526,7 +529,7 @@ class Project_Controller extends RestController {
 
 	public function create_project(  $data ) {
 		$project = ( new Project_Store() )->create_item( $data );
-		add_option('projectId_git_bit_hash_'.$project->id , sha1(strtotime("now").$project->id));
+		add_option( 'projectId_git_bit_hash_' . $project->id, wp_generate_password( 40, false ) );
 		// Establishing relationships
 		$category_ids = isset( $data[ 'categories' ] ) ? $data[ 'categories' ]  : [];
 		if ( $category_ids ) {
@@ -561,7 +564,7 @@ class Project_Controller extends RestController {
 		// Extraction of no empty inputs and create project
 		$data    = $this->extract_non_empty_values( $request );
 		$project = ( new Project_Store() )->create_item( $data );
-		add_option('projectId_git_bit_hash_'.$project->id , sha1(strtotime("now").$project->id));
+		add_option( 'projectId_git_bit_hash_' . $project->id, wp_generate_password( 40, false ) );
 		// Establishing relationships
 		$category_ids = map_deep( $request->get_param( 'categories' ), 'intval' );
 
