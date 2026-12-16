@@ -290,6 +290,7 @@ class Settings_Store extends Base_Store {
 
         if ( isset( $data['value'] ) ) {
             $data['value'] = Settings::keep_secret_subkeys( $key, $data['value'], $settings->value );
+            $data['value'] = Settings::keep_admin_subkeys( $key, $data['value'], $settings->value );
         }
 
         // Default invoice terms are rich text now; keep them to post-safe HTML.

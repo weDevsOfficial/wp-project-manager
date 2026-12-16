@@ -48,6 +48,15 @@ class Settings extends Base_Model implements ArrayAccess {
     ];
 
     /**
+     * Sub-keys of an array setting only a site admin may change (setting key =>
+     * sub-keys). Pro's GitHub two-way sync writes to the repository in git_bit
+     * with the site's token; the project settings screen saves git_bit without it.
+     */
+    public static $adminSubkeys = [
+        'git_bit' => [ 'github_repo' ],
+    ];
+
+    /**
      * Strip secret sub-keys from a setting value before it leaves the server.
      *
      * @param string $key
@@ -85,6 +94,31 @@ class Settings extends Base_Model implements ArrayAccess {
             unset( $incoming[ $sub_key . '_set' ] );
 
             if ( ( ! isset( $incoming[ $sub_key ] ) || '' === $incoming[ $sub_key ] ) && is_array( $stored ) && ! empty( $stored[ $sub_key ] ) ) {
+                $incoming[ $sub_key ] = $stored[ $sub_key ];
+            }
+        }
+
+        return $incoming;
+    }
+
+    /**
+     * A save by anyone but a site admin keeps the stored admin-only sub-keys,
+     * whatever the request sent for them.
+     *
+     * @param string $key
+     * @param mixed  $incoming New value.
+     * @param mixed  $stored   Value currently saved.
+     * @return mixed
+     */
+    public static function keep_admin_subkeys( $key, $incoming, $stored ) {
+        if ( empty( self::$adminSubkeys[ $key ] ) || ! is_array( $incoming ) || current_user_can( 'manage_options' ) ) {
+            return $incoming;
+        }
+
+        foreach ( self::$adminSubkeys[ $key ] as $sub_key ) {
+            unset( $incoming[ $sub_key ] );
+
+            if ( is_array( $stored ) && isset( $stored[ $sub_key ] ) ) {
                 $incoming[ $sub_key ] = $stored[ $sub_key ];
             }
         }
