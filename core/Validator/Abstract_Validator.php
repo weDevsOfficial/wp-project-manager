@@ -14,6 +14,7 @@ abstract class Abstract_Validator implements Validator {
         'wedevs_pm_unique',
         'wedevs_pm_kses',
         'wedevs_pm_pro_required',
+        'wedevs_pm_estimation',
     ];
 
     /**

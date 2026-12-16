@@ -70,3 +70,24 @@ function wedevs_pm_unique ($value, $args) {
 
     return true;
 }
+
+/**
+ * A task estimation in minutes (or "HH:MM"), from 0 to 9999 hours. Empty is allowed.
+ */
+function wedevs_pm_estimation( $value ) {
+    if ( null === $value || '' === $value ) {
+        return true;
+    }
+
+    if ( ! is_scalar( $value ) ) {
+        return false;
+    }
+
+    $value = trim( (string) $value );
+
+    if ( preg_match( '/^(\d{1,4}):([0-5]\d)$/', $value, $time ) ) {
+        $value = (string) ( (int) $time[1] * 60 + (int) $time[2] );
+    }
+
+    return ctype_digit( $value ) && (int) $value <= 9999 * 60;
+}
