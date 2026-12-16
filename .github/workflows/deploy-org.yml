@@ -95,7 +95,7 @@ jobs:
             if compgen -G "assets/*.$f" > /dev/null; then svn propset svn:mime-type "$m" assets/*."$f" || true; fi
           done
           svn update
-          svn status | head -50
+          svn status > "$RUNNER_TEMP/status.txt"; head -50 "$RUNNER_TEMP/status.txt"; echo "($(wc -l < "$RUNNER_TEMP/status.txt") changes)"
           if [[ "$DRY_RUN" == "true" ]]; then
             echo "Dry run: not committed"; exit 0
           fi
