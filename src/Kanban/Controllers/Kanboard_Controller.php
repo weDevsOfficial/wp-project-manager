@@ -307,6 +307,7 @@ class Kanboard_Controller extends RestController {
 
     public function update( WP_REST_Request $request ) {
         $title      = $request->get_param( 'title' );
+        $title      = is_scalar( $title ) ? sanitize_text_field( (string) $title ) : '';
         $board_id   = $request->get_param( 'board_id' );
         $project_id = $request->get_param( 'project_id' );
 
@@ -314,6 +315,10 @@ class Kanboard_Controller extends RestController {
 
         if ( ! $board ) {
             return new \WP_Error( 'not_found', __( 'Board not found', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
+        if ( '' === $title || mb_strlen( $title ) > 255 ) {
+            return new \WP_Error( 'rest_invalid_param', __( 'Enter a board title of at most 255 characters.', 'wedevs-project-manager' ), [ 'status' => 400 ] );
         }
 
         $data = [
