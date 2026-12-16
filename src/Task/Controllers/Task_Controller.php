@@ -2,41 +2,69 @@
 
 namespace WeDevs\PM\Task\Controllers;
 
-use Reflection;
 use WP_REST_Request;
 use WeDevs\PM\Task\Models\Task;
-use League\Fractal;
-use League\Fractal\Resource\Item as Item;
-use League\Fractal\Resource\Collection as Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
-use WeDevs\PM\Task\Transformers\Task_Transformer;
-use WeDevs\PM\Task\Transformers\New_Task_Transformer;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Board;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Common\Prefetch;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
+use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\Core\Abstracts\Base_Store;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 use WeDevs\PM\Common\Traits\Request_Filter;
-use WeDevs\PM\Common\Traits\Last_activity;
-use Carbon\Carbon;
-use WeDevs\PM\Common\Models\Assignee;
-use Illuminate\Pagination\Paginator;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Task_List\Transformers\Task_List_Transformer;
-use WeDevs\PM\Task_List\Transformers\New_Task_List_Transformer;
-use WeDevs\PM\Task_List\Transformers\List_Task_Transformer;
-use WeDevs\PM\Activity\Models\Activity;
-use WeDevs\PM\Activity\Transformers\Activity_Transformer;
+use WeDevs\PM\Common\Traits\Last_Activity;
+use WeDevs\PM\Comment\Controllers\Comment_Controller;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\Controllers\File_Controller;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Activity\Controllers\Activity_Controller;
 use WeDevs\PM\Task_List\Controllers\Task_List_Controller as Task_List_Controller;
-use WeDevs\PM\Settings\Controllers\Task_Types_Controller;
-use WeDevs\PM\Settings\Models\Task_Type_Task;
-use WeDevs\PM\task\Helper\Task as Task_Helper;
+use WeDevs\PM\Settings\DataStore\Task_Type_Store;
+use WeDevs\PM\Task\Helper\Task as Task_Helper;
 use WeDevs\PM\Task\Observers\Task_Observer;
+use WeDevs\PM\User\Helper\Avatar;
+use WeDevs\PM\User\Helper\User_Response;
 use WeDevs\PM\Core\Router\WP_Router;
+use WeDevs\PM\REST\RestController;
 
-class Task_Controller {
+class Task_Controller extends RestController {
 
-    use Transformer_Manager, Request_Filter, Last_activity;
+    use Request_Filter, Last_Activity;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'projects/{project_id}/tasks', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'tasks', [ new \WeDevs\PM\Task\Helper\Task(), 'get_tasks' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'advanced/tasks', [ new \WeDevs\PM\Task\Helper\Task(), 'get_tasks' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'advanced/taskscsv', [ new \WeDevs\PM\Task\Helper\Task(), 'get_taskscsv' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks', 'store', [ \WeDevs\PM\Core\Permissions\Create_Task::class ], \WeDevs\PM\Task\Validators\Create_Task::class, \WeDevs\PM\Task\Sanitizers\Task_Sanitizer::class );
+        $this->route( 'POST', 'projects/{project_id}/tasks/sorting', 'task_sorting', [ \WeDevs\PM\Core\Permissions\Sort_Tasks::class ] );
+        $this->route( 'GET', 'projects/{project_id}/tasks/{task_id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/update', 'update', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ], \WeDevs\PM\Task\Validators\Create_Task::class, \WeDevs\PM\Task\Sanitizers\Task_Sanitizer::class );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/change-status', 'change_status', [ \WeDevs\PM\Core\Permissions\Complete_Task::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/tasks/{task_id}/attach-users', 'attach_users', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/tasks/{task_id}/detach-users', 'detach_users', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/tasks/{task_id}/boards', 'attach_to_board', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'DELETE', 'projects/{project_id}/tasks/{task_id}/boards', 'detach_from_board', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'PUT', 'projects/{project_id}/tasks/reorder', 'reorder', [ \WeDevs\PM\Core\Permissions\Sort_Tasks::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/privacy/{task_id}', 'privacy', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/filter', 'filter', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/activity', 'activities', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'tasks/{task_id}/duplicate', 'duplicate', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ] );
+        $this->route( 'GET', 'projects/{project_id}/task-lists/{list_id}/more/tasks', 'load_more_tasks', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+    }
+
 
 
     private static $_instance;
@@ -55,40 +83,29 @@ class Task_Controller {
         $per_page   = $per_page ? $per_page : 5;
         $page       = intval( $request->get_param( 'page' ) );
         $search     = sanitize_text_field( $request->get_param( 's' ) );
-
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        });
+        $store      = new Task_Store();
+        $where      = [ 'project_id' => $project_id, 'parent_id' => 0 ];
+        // Private tasks and tasks of private lists stay out (they were filtered by pm-pro).
+        $extra      = Privacy::where_visible( 'task', 'id' );
 
         if ( $search ) {
-            $tasks = Task::where( 'project_id', $project_id )
-                ->parent()
-                ->where('title', 'LIKE', '%'.$search.'%');
-            
-            $tasks = apply_filters( 'wedevs_pm_task_index_query', $tasks, $project_id, $request );
-            
-            $tasks = $tasks->orderBy( 'created_at', 'DESC')
-                ->get();
+            global $wpdb;
 
-            $resource = new Collection( $tasks, new Task_Transformer );
-        } else {
-            $tasks = Task::where( 'project_id', $project_id )
-                ->parent();
-            $tasks = apply_filters( 'wedevs_pm_task_index_query', $tasks, $project_id, $request );
+            $extra .= $wpdb->prepare( ' AND title LIKE %s', '%' . $wpdb->esc_like( $search ) . '%' );
+            $tasks  = $store->paginate( $where, 0, 1, '`created_at` DESC', $extra );
 
-            if ( $per_page == '-1' ) {
-                $per_page = $tasks->count();
-            }
-
-            $tasks = $tasks->orderBy( 'created_at', 'DESC')
-                ->paginate( $per_page );
-
-            $task_collection = $tasks->getCollection();
-            $resource = new Collection( $task_collection, new Task_Transformer );
-            $resource->setPaginator( new IlluminatePaginatorAdapter( $tasks ) );
+            return [ 'data' => self::prepare_tasks( $tasks['items'] ) ];
         }
 
-        return $this->get_response( $resource );
+        if ( $per_page == '-1' ) {
+            $per_page = $store->count( [ 'where' => $where, 'extra' => $extra ] );
+        }
+
+        // A page size of 0 meant the ORM's default of 15.
+        $per_page = $per_page ? $per_page : 15;
+        $tasks    = $store->paginate( $where, $per_page, max( 1, $page ), '`created_at` DESC', $extra );
+
+        return $this->collection_response( self::prepare_tasks( $tasks['items'] ), $tasks['total'], $per_page, $page );
     }
 
     public function show( WP_REST_Request $request ) {
@@ -96,12 +113,11 @@ class Task_Controller {
         $task_id    = intval( $request->get_param( 'task_id' ) );
 
         // Bind the task to the gated project (IDOR guard).
-        if ( ! Task::where( 'id', $task_id )->where( 'project_id', $project_id )->exists() ) {
+        if ( ! ( new Task_Store() )->in_project( $task_id, $project_id ) ) {
             return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        // The index query filters private tasks and private lists (pm-pro's
-        // wedevs_pm_pro_check_task_privacy on wedevs_pm_task_index_query), but a
+        // The index query filters private tasks and private lists, but a
         // fetch by id applied neither, so ids could be enumerated to read both.
         if ( ! self::can_view_task( $task_id, $project_id ) ) {
             return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
@@ -111,63 +127,336 @@ class Task_Controller {
     }
 
     /**
-     * Whether the current user may read this task: it must not be private, and
-     * the list holding it must not be private, unless the matching
-     * view_private_* capability is held. Mirrors the index-query filter.
+     * Whether the current user may read this task (Privacy: a private task, a
+     * task of a private list and a sub-task of either stay hidden unless the
+     * user may see private items, made the task or is assigned to it).
      *
      * @param int $task_id
      * @param int $project_id
      * @return bool
      */
     private static function can_view_task( $task_id, $project_id ) {
-        $task = Task::find( $task_id );
-
-        if ( $task && intval( $task->is_private ) === 1
-            && ! wedevs_pm_user_can( 'view_private_task', $project_id ) ) {
-            return false;
-        }
-
-        // A subtask is only as visible as the task it belongs to.
-        if ( $task && intval( $task->parent_id ) > 0 ) {
-            return self::can_view_task( intval( $task->parent_id ), $project_id );
-        }
-
-        return self::can_view_parent_list( $task_id, $project_id );
-    }
-
-    /**
-     * Whether the current user may see the task list this task belongs to.
-     *
-     * @param int $task_id
-     * @param int $project_id
-     * @return bool
-     */
-    private static function can_view_parent_list( $task_id, $project_id ) {
-        $boardable = Boardable::where( 'boardable_id', $task_id )
-            ->whereIn( 'boardable_type', [ 'task', 'sub_task' ] )
-            ->where( 'board_type', 'task_list' )
-            ->first();
-
-        if ( ! $boardable ) {
-            return true;
-        }
-
-        // A list is private through its is_private column (set on create/update)
-        // or its privacy meta (set by the privacy toggle).
-        $board = Board::find( $boardable->board_id );
-        $meta  = wedevs_pm_get_meta( $boardable->board_id, $project_id, 'task_list', 'privacy' );
-
-        $is_private = ( $board && intval( $board->is_private ) === 1 )
-            || ( $meta && intval( $meta->meta_value ) === 1 );
-
-        return ! $is_private || wedevs_pm_user_can( 'view_private_list', $project_id );
+        return ! in_array( (int) $task_id, Privacy::hidden_ids( 'task' ), true );
     }
 
     public static function get_task( $task_id, $project_id = false, $request=[] ) {
         return wedevs_pm_get_tasks( [
             'id'   => $task_id,
-            'with' => 'project, activities, comments, task_list, time, labels' 
+            'with' => 'project, activities, comments, task_list, time, labels'
         ] );
+    }
+
+    /**
+     * A task as the API returns it: its columns (through the
+     * wedevs_pm_task_transform filter), then creator, updater, task_list and
+     * assignees, and the includes asked for with ?with= at $scope.
+     *
+     * @param Task     $task  Task.
+     * @param string   $scope Include path of the task, e.g. 'tasks.' inside a list.
+     * @param int|null $order Order in the list it was read through; null reads its first link.
+     *
+     * @return array
+     */
+    public static function prepare_task( Task $task, $scope = '', $order = null ) {
+        if ( null === $order ) {
+            $order = Prefetch::get( 'task.order', $task->get_id(), function ( $ids ) {
+                return ( new Boardable_Store() )->first_orders( $ids, 'task' );
+            }, 0 );
+        }
+
+        // Read once: the accessor queries on every read.
+        $list_id = self::list_id_of( $task->get_id() );
+
+        $data = apply_filters(
+            'wedevs_pm_task_transform',
+            [
+                'id'           => (int) $task->id,
+                'title'        => html_entity_decode( $task->title, ENT_QUOTES, 'UTF-8' ),
+                'description'  => [ 'html' => wedevs_pm_get_content( wedevs_pm_kses( $task->description ) ), 'content' => wedevs_pm_kses( $task->description ) ],
+                'estimation'   => $task->estimation,
+                'start_at'     => wedevs_pm_format_date( $task->start_at ),
+                'due_date'     => wedevs_pm_format_date( $task->due_date ),
+                'complexity'   => $task->complexity,
+                'priority'     => $task->priority,
+                'order'        => (int) $order,
+                'payable'      => $task->payable,
+                'recurrent'    => $task->recurrent,
+                'parent_id'    => $task->parent_id,
+                'status'       => $task->status,
+                'project_id'   => $task->project_id,
+                'category_id'  => $task->category_id,
+                'created_at'   => wedevs_pm_format_date( $task->created_at ),
+                'completed_at' => wedevs_pm_format_date( $task->completed_at ),
+                'updated_at'   => wedevs_pm_format_date( $task->updated_at ),
+                'task_list_id' => $list_id,
+                'meta'         => self::task_meta( $task ),
+                'type'         => self::task_type( $task->id ),
+            ],
+            $task
+        );
+
+        $includes = self::includes( 'wedevs_pm_task_transformer_default_includes', [ 'creator', 'updater', 'task_list', 'assignees' ], [ 'boards', 'comments', 'files', 'completer', 'activities' ], $scope );
+        $request  = WP_Router::$request;
+
+        foreach ( $includes as $include ) {
+            switch ( $include ) {
+                case 'creator':
+                    $data['creator'] = User_Response::item( $task->created_by );
+                    break;
+
+                case 'updater':
+                    $data['updater'] = User_Response::item( $task->updated_by );
+                    break;
+
+                case 'completer':
+                    $data['completer'] = User_Response::item( $task->completed_by );
+                    break;
+
+                case 'task_list':
+                    $list = $list_id ? Prefetch::get( 'list.row', $list_id, function ( $ids ) {
+                        return ( new Task_List_Store() )->read_many( $ids );
+                    } ) : null;
+
+                    if ( $list ) {
+                        $data['task_list'] = [ 'data' => Task_List_Controller::prepare_list( $list, $scope . 'task_list.' ) ];
+                    }
+                    break;
+
+                case 'assignees':
+                    $data['assignees'] = [ 'data' => self::assigned_users( $task ) ];
+                    break;
+
+                case 'boards':
+                    $page   = $request ? ( $request->get_param( 'board_page' ) ?? 1 ) : 1;
+                    $page   = is_scalar( $page ) ? max( 1, (int) $page ) : 1;
+                    $boards = ( new Board_Store() )->of_task( $task->id, 10, $page );
+
+                    $data['boards'] = [
+                        'data' => array_map( function ( $board ) {
+                            return [
+                                'id'          => $board->get_id(),
+                                'title'       => html_entity_decode( (string) $board->title, ENT_QUOTES, 'UTF-8' ),
+                                'description' => $board->description,
+                                'board_type'  => $board->type,
+                                'created_at'  => wedevs_pm_format_date( $board->created_at ),
+                                'creator'     => User_Response::item( $board->created_by ),
+                                'updater'     => User_Response::item( $board->updated_by ),
+                            ];
+                        }, $boards['items'] ),
+                        'meta' => [ 'pagination' => self::pagination( $boards['total'], count( $boards['items'] ), 10, $page ) ],
+                    ];
+                    break;
+
+                case 'comments':
+                    $page = $request ? ( $request->get_param( 'comment_page' ) ?? 1 ) : 1;
+
+                    $data['comments'] = Comment_Controller::thread( 'task', $task->id, $scope . 'comments.', (int) wedevs_pm_config( 'app.comment_per_page' ), is_scalar( $page ) ? $page : 1 );
+                    break;
+
+                case 'files':
+                    $page = $request ? ( $request->get_param( 'file_page' ) ?? 1 ) : 1;
+
+                    $data['files'] = File_Controller::attached_page( 'task', $task->id, 10, $page );
+                    break;
+
+                case 'activities':
+                    $page       = $request ? ( $request->get_param( 'activitie_page' ) ?? 1 ) : 1;
+                    $activities = ( new Activity_Store() )->paginate( [ 'resource_type' => 'task', 'resource_id' => $task->id ], 10, is_scalar( $page ) ? $page : 1, 'created_at DESC' );
+
+                    $data['activities'] = [ 'data' => Activity_Controller::prepare_activities( $activities['items'], $scope . 'activities.' ) ];
+                    break;
+            }
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param Task[] $tasks  Tasks.
+     * @param string $scope  Include path of each task.
+     * @param int[]  $orders Task id => order in the list they were read through.
+     *
+     * @return array
+     */
+    public static function prepare_tasks( array $tasks, $scope = '', array $orders = [] ) {
+        // Each task's lists, meta, counts, assignees and type are read for the whole page at once.
+        return Prefetch::run( function () use ( $tasks, $scope, $orders ) {
+            self::want_tasks( $tasks, $orders );
+
+            return array_map( function ( Task $task ) use ( $scope, $orders ) {
+                return self::prepare_task( $task, $scope, isset( $orders[ $task->get_id() ] ) ? $orders[ $task->get_id() ] : null );
+            }, $tasks );
+        } );
+    }
+
+    /**
+     * Queue tasks for the batched reads of prepare_task() (inside a Prefetch::run()),
+     * and load their lists' ids, assignees and users now.
+     *
+     * @param Task[] $tasks  Tasks.
+     * @param int[]  $orders Task id => order; the others read their first link's order.
+     *
+     * @return void
+     */
+    public static function want_tasks( array $tasks, array $orders = [] ) {
+        $ids   = array_map( function ( Task $task ) {
+            return $task->get_id();
+        }, $tasks );
+        $users = [];
+
+        foreach ( [ 'task.list', 'task.meta', 'task.comments', 'task.files', 'task.boards', 'task.assignees', 'task.users', 'task.type' ] as $group ) {
+            Prefetch::want( $group, $ids );
+        }
+
+        Prefetch::want( 'task.order', array_diff( $ids, array_keys( $orders ) ) );
+
+        /**
+         * Lets add-ons queue the page's task ids for their own Prefetch groups
+         * read in wedevs_pm_task_transform.
+         *
+         * @param int[] $ids Task ids.
+         */
+        do_action( 'wedevs_pm_prefetch_tasks', $ids );
+
+        $list_ids = array_filter( array_map( [ __CLASS__, 'list_id_of' ], $ids ) );
+
+        Prefetch::want( 'list.row', $list_ids );
+        Task_List_Controller::want_lists( $list_ids );
+
+        foreach ( $tasks as $task ) {
+            array_push( $users, $task->created_by, $task->updated_by, $task->completed_by );
+
+            foreach ( self::assigned_rows( $task->get_id() ) as $row ) {
+                $users[] = $row->ID;
+            }
+        }
+
+        User_Response::prime( $users );
+    }
+
+    /**
+     * { data: task } with the top-level keys of $extra first.
+     *
+     * @param Task  $task  Task.
+     * @param array $extra Top-level keys.
+     *
+     * @return array
+     */
+    public static function task_response( Task $task, array $extra = [] ) {
+        return array_merge( $extra, [ 'data' => self::prepare_task( $task ) ] );
+    }
+
+    /**
+     * The task's meta: its pm_meta values and counts.
+     *
+     * @param Task $task Task.
+     *
+     * @return array
+     */
+    private static function task_meta( Task $task ) {
+        $id        = $task->get_id();
+        $assignees = Prefetch::get( 'task.assignees', $id, function ( $ids ) {
+            return ( new Assignee_Store() )->user_ids_of( $ids );
+        }, [] );
+
+        return array_merge( Prefetch::get( 'task.meta', $id, function ( $ids ) {
+            return ( new Meta_Store() )->meta_values_of( 'task', $ids );
+        }, [] ), [
+            'total_comment'     => (int) Prefetch::get( 'task.comments', $id, function ( $ids ) {
+                return ( new Comment_Store() )->count_on( 'task', $ids );
+            }, 0 ),
+            'total_files'       => Prefetch::get( 'task.files', $id, function ( $ids ) {
+                return ( new File_Store() )->count_by( 'fileable_id', $ids, [ 'fileable_type' => 'task' ] );
+            }, 0 ),
+            'total_board'       => Prefetch::get( 'task.boards', $id, function ( $ids ) {
+                return ( new Board_Store() )->task_counts( $ids );
+            }, 0 ),
+            'total_assignee'    => count( $assignees ),
+            'total_sub_task'    => 0,
+            'can_complete_task' => wedevs_pm_user_can_complete_task( $task, false, $assignees ),
+        ] );
+    }
+
+    /**
+     * The task's type row, or null.
+     *
+     * @param int $task_id Task id.
+     *
+     * @return object|null
+     */
+    public static function task_type( $task_id ) {
+        $result = Prefetch::get( 'task.type', absint( $task_id ), function ( $ids ) {
+            return ( new Task_Store() )->types_of( $ids );
+        } );
+
+        if ( $result ) {
+            $result     = clone $result;
+            $result->id = (int) $result->type_id;
+
+            unset( $result->type_id );
+        }
+
+        return $result;
+    }
+
+    /**
+     * The task's assignees as users, each with its assignment dates and status.
+     *
+     * @param Task $task Task.
+     *
+     * @return array
+     */
+    private static function assigned_users( Task $task ) {
+        $users = [];
+
+        foreach ( self::assigned_rows( $task->get_id() ) as $row ) {
+            $user = User_Response::prepare( $row->ID );
+
+            if ( ! $user ) {
+                continue;
+            }
+
+            $roles = $user['roles'];
+            unset( $user['roles'] );
+
+            if ( $row->assigned_at ) {
+                $user['completed_at'] = wedevs_pm_format_date( $row->completed_at );
+                $user['started_at']   = wedevs_pm_format_date( $row->started_at );
+                $user['assigned_at']  = wedevs_pm_format_date( $row->assigned_at );
+                $user['status']       = (int) $row->status;
+            }
+
+            $user['roles'] = $roles;
+            $users[]       = $user;
+        }
+
+        return $users;
+    }
+
+    /**
+     * The first list of a task (Task_Store::list_id()).
+     *
+     * @param int $task_id Task id.
+     *
+     * @return int|null
+     */
+    private static function list_id_of( $task_id ) {
+        return Prefetch::get( 'task.list', $task_id, function ( $ids ) {
+            return ( new Task_Store() )->list_ids( $ids );
+        } );
+    }
+
+    /**
+     * Assignee rows of a task joined to their users (Task_Store::assigned_users()).
+     *
+     * @param int $task_id Task id.
+     *
+     * @return object[]
+     */
+    private static function assigned_rows( $task_id ) {
+        return Prefetch::get( 'task.users', $task_id, function ( $ids ) {
+            return ( new Task_Store() )->assigned_users_of( $ids );
+        }, [] );
     }
 
     public static function create_task( $data ) {
@@ -176,7 +465,7 @@ class Task_Controller {
         $board_id   = $data[ 'board_id' ];
         $assignees  = $data[ 'assignees' ];
         $is_private = $data[ 'privacy' ];
-        $data['is_private']    = ($is_private === 'true' || $is_private === true || $is_private === 1 || $is_private === '1') ? 1 : 0;
+        $data['is_private']    = Privacy::flag( $is_private );
 
         if ( empty( $board_id ) ) {
             $inbox            = wedevs_pm_get_meta($project_id, $project_id, 'task_list', 'list-inbox');
@@ -184,26 +473,28 @@ class Task_Controller {
             $data['board_id'] = $inbox->meta_value;
         }
 
-        $project       = Project::find( $project_id );
-        $board         = Board::find( $board_id );
+        $project       = ( new Project_Store() )->read( $project_id );
+        $board         = ( new Board_Store() )->read( $board_id );
+        $task          = null;
 
         if ( $project ) {
             $data = apply_filters( 'wedevs_pm_before_create_task', $data, $board_id, $data );
-            $task = Task::create( $data );
+            $task = ( new Task_Store() )->create_item( $data );
         }
 
         do_action( 'wedevs_cpm_task_new', $board_id, $task->id, $data );
         do_action( 'wedevs_pm_after_update_task', $task, $data );
 
         if ( $task && $board ) {
-            $latest_order = Boardable::latest_order( $board->id, $board->type, 'task' );
-            $boardable    = Boardable::create([
+            $boardables   = new Boardable_Store();
+            $latest_order = $boardables->latest_order( $board->id, $board->type, 'task' );
+            $boardable    = $boardables->create_item( [
                 'board_id'       => $board->id,
                 'board_type'     => $board->type,
                 'boardable_id'   => $task->id,
                 'boardable_type' => 'task',
                 'order'          => $latest_order + 1,
-            ]);
+            ] );
         }
 
         if ( is_array( $assignees ) && $task ) {
@@ -212,15 +503,12 @@ class Task_Controller {
         do_action( 'wedevs_cpm_after_new_task', $task->id, $board_id, $project_id );
         do_action( 'wedevs_pm_after_create_task', $task, $data );
 
-        $resource = new Item( $task, new Task_Transformer );
-
-
         $message = [
             'message' => __( 'A new task has been created successfully.', 'wedevs-project-manager' ),
             'activity' => $self->last_activity( 'task', $task->id ),
         ];
 
-        $response = $self->get_response( $resource, $message );
+        $response = self::task_response( $task, $message );
 
         do_action( 'wedevs_pm_create_task_aftre_transformer', $response, $data );
 
@@ -228,15 +516,17 @@ class Task_Controller {
     }
 
     public function store( WP_REST_Request $request ) {
-        $data          = $this->extract_non_empty_values( $request );
+        // A null field is a field left out: the column default applies, not a failed insert.
+        $data          = array_filter( $this->extract_non_empty_values( $request ), function ( $value ) {
+            return null !== $value;
+        } );
         $project_id    = intval( $request->get_param( 'project_id' ) );
         $board_id      = intval( $request->get_param( 'board_id' ) );
-        $assignees     = is_array($request->get_param('assignees')) ? 
-        array_map('intval', $request->get_param('assignees')) : [];
+        $assignees     = is_array( $request->get_param( 'assignees' ) ) ? wedevs_pm_id_list( $request->get_param( 'assignees' ) ) : [];
 
-        $is_private    = intval( $request->get_param( 'privacy' ) );
+        $is_private    = $request->get_param( 'privacy' );
         $type_id       = intval( $request->get_param( 'type_id' ) );
-        $data['is_private']    = ($is_private === 'true' || $is_private === true || $is_private === 1 || $is_private === '1') ? 1 : 0;
+        $data['is_private']    = Privacy::flag( $is_private );
 
         if ( empty( $board_id ) ) {
             $inbox            = wedevs_pm_get_meta($project_id, $project_id, 'task_list', 'list-inbox');
@@ -244,25 +534,45 @@ class Task_Controller {
             $data['board_id'] = $inbox->meta_value;
         }
 
-        $project       = Project::find( $project_id );
-        $board         = Board::find( $board_id );
+        $project       = ( new Project_Store() )->read( $project_id );
+        // The board must belong to the gated project, like every other id in the request.
+        $board         = ( new Board_Store() )->in_project( $board_id, $project_id );
+        $task          = null;
+
+        if ( $board_id && ( ! $board || Privacy::hides( (string) $board->type, $board ) ) ) {
+            return new \WP_Error( 'pm_task', __( 'The list was not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
+        // A sub-task's parent is a task of this project that the user may see.
+        if ( ! empty( $data['parent_id'] ) ) {
+            $parent = ( new Task_Store() )->in_project( $data['parent_id'], $project_id );
+
+            if ( ! $parent || Privacy::hides( 'task', $parent ) ) {
+                return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+            }
+        }
 
         if ( $project ) {
             $data = apply_filters( 'wedevs_pm_before_create_task', $data, $board_id, $request->get_params() );
-            $task = Task::create( $data );
+            $task = ( new Task_Store() )->create_item( $data );
+        }
+
+        if ( ! $task ) {
+            return new \WP_Error( 'pm_task', __( 'The task could not be saved.', 'wedevs-project-manager' ), [ 'status' => 500 ] );
         }
 
         do_action( 'wedevs_cpm_task_new', $board_id, $task->id, $request->get_params() );
 
         if ( $task && $board ) {
-            $latest_order = Boardable::latest_order( $board->id, $board->type, 'task' );
-            $boardable    = Boardable::create([
+            $boardables   = new Boardable_Store();
+            $latest_order = $boardables->latest_order( $board->id, $board->type, 'task' );
+            $boardable    = $boardables->create_item( [
                 'board_id'       => $board->id,
                 'board_type'     => $board->type,
                 'boardable_id'   => $task->id,
                 'boardable_type' => 'task',
                 'order'          => $latest_order + 1,
-            ]);
+            ] );
         }
 
         if ( is_array( $assignees ) && $task ) {
@@ -274,15 +584,12 @@ class Task_Controller {
         do_action( 'wedevs_cpm_after_new_task', $task->id, $board_id, $project_id );
         do_action( 'wedevs_pm_after_create_task', $task, $request->get_params() );
 
-        $resource = new Item( $task, new Task_Transformer );
-
-
         $message = [
             'message' => __( 'A new task has been created successfully.', 'wedevs-project-manager' ),
             'activity' => $this->last_activity( 'task', $task->id ),
         ];
 
-        $response = $this->get_response( $resource, $message );
+        $response = self::task_response( $task, $message );
 
         do_action( 'wedevs_pm_create_task_aftre_transformer', $response, $request->get_params() );
 
@@ -298,15 +605,10 @@ class Task_Controller {
             return;
         }
 
-        $has_task_type_task = Task_Type_Task::find( $task_id );
+        $store = new Task_Type_Store();
 
-        if ( empty( $has_task_type_task ) ) {
-            Task_Type_Task::create([
-                'type_id'    => $type_id,
-                'task_id'    => $task_id,
-                'list_id'    => $list_id,
-                'project_id' => $project_id
-            ]);    
+        if ( ! $store->for_task( $task_id ) ) {
+            $store->link_task( $task_id, $type_id, $project_id, $list_id );
         }
     }
 
@@ -316,14 +618,14 @@ class Task_Controller {
             return;
         }
 
-        $has_task_type_task = Task_Type_Task::find( $task_id );
+        $has_task_type_task = ( new Task_Type_Store() )->for_task( $task_id );
 
         if ( empty( $has_task_type_task ) && empty( intval( $type_id ) ) ) {
             return;
         }
 
         if ( ! empty( $has_task_type_task ) && empty( intval( $type_id ) ) ) {
-            Task_Types_Controller::destroy_task_type_task_relation_task( $task_id );
+            Task_Type_Store::unlink_tasks( $task_id );
 
             return;
         }
@@ -334,36 +636,46 @@ class Task_Controller {
             return;
         }
 
-        $has_task_type_task->update_model( [ 
-            'type_id' => $type_id,
+        ( new Task_Type_Store() )->update_task_link( $task_id, [
+            'type_id'    => $type_id,
             'list_id'    => $list_id,
-            'project_id' => $project_id 
-        ] ); 
+            'project_id' => $project_id,
+        ] );
     }
 
+
     public function attach_assignees( Task $task, $assignees = [] ) {
+        $assignees = self::assignable( $task->project_id, $assignees );
 
         do_action( 'wedevs_pm_before_assignees', $task, $assignees );
+
+        $store = new Assignee_Store();
 
         foreach ( $assignees as $user_id ) {
             if ( ! intval( $user_id ) ) {
                 continue ;
             }
-            $data = [
-                'task_id'     => $task->id,
-                'assigned_to' => $user_id,
-                'project_id'  => $task->project_id,
-            ];
 
-            $assignee = Assignee::firstOrCreate( $data );
-
-            if ( ! $assignee->assigned_at ) {
-                $assignee->assigned_at = Carbon::now();
-                $assignee->save();
-            }
+            $store->assign( $task->id, $user_id, $task->project_id );
         }
 
         do_action( 'wedevs_pm_after_assignees', $task, $assignees );
+    }
+
+    /**
+     * The users among $user_ids that a task of the project can be assigned
+     * to: its members, and the current user, who passed the route's check.
+     *
+     * @param int   $project_id Project id.
+     * @param mixed $user_ids   User ids from the request.
+     *
+     * @return int[]
+     */
+    private static function assignable( $project_id, $user_ids ) {
+        $allowed   = ( new Project_Store() )->user_ids( $project_id );
+        $allowed[] = get_current_user_id();
+
+        return array_values( array_intersect( array_map( 'intval', array_filter( (array) $user_ids, 'is_scalar' ) ), $allowed ) );
     }
 
     private function update_task_status( Task $task ){
@@ -374,22 +686,20 @@ class Task_Controller {
             'project_id'  => $task->project_id,
         ];
 
-        $assignee = Assignee::where( $data )->first();
+        $store    = new Assignee_Store();
+        $assignee = $store->find_first( $data );
 
         if ( !$assignee) {
             return false;
         }
 
         if(  $task->status == 'complete' && !$assignee->completed_at ){
-            $assignee->completed_at = Carbon::now();
-            $assignee->status = 1;
-            $assignee->save();
+            // Carbon::now() as before: PHP's clock, which WordPress keeps in UTC.
+            $store->update_item( $assignee, [ 'completed_at' => current_time( 'mysql', true ), 'status' => 1 ] );
         }
 
         if(  $task->status == 'incomplete' && $assignee->completed_at ){
-            $assignee->completed_at = null;
-            $assignee->status = 0;
-            $assignee->save();
+            $store->update_item( $assignee, [ 'completed_at' => null, 'status' => 0 ] );
         }
     }
 
@@ -398,62 +708,65 @@ class Task_Controller {
         $task_id    = intval( $request->get_param( 'task_id' ) );
 
         // Bind the task to the gated project (IDOR guard).
-        if ( ! Task::where( 'id', $task_id )->where( 'project_id', $project_id )->exists() ) {
+        if ( ! ( new Task_Store() )->in_project( $task_id, $project_id ) ) {
             return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
         return $this->task_update( $request->get_params() );
     }
 
-   
+
     public static function task_update( $params ) {
         $task_id    = intval( $params['task_id'] );
 
-        $task = Task::with('assignees')->find( $task_id );
+        $store     = new Task_Store();
+        $task      = $store->read( $task_id );
+        $assignee  = new Assignee_Store();
 
         if ( ! isset( $params['assignees'] ) ) {
-            $assignees  = wp_list_pluck( $task->assignees->toArray(), 'assigned_to' );
+            $assignees  = $assignee->user_ids( $task->id );
         } else {
-            $assignees  = empty( $params['assignees'] ) ? [] : array_map( 'intval', $params['assignees'] );
+            $assignees  = empty( $params['assignees'] ) ? [] : wedevs_pm_id_list( (array) $params['assignees'] );
         }
 
         $list_id              = $task->task_list;
         $project_id           = $task->project_id;
         $params['project_id'] = $task->project_id;
         $params['list_id']    = $task->task_list;
+
+        // Sub-task links are not changed here.
+        unset( $params['parent_id'] );
         $is_private           = isset( $params['privacy'] ) ? $params['privacy'] : $task->is_private;
         $type_id              = empty( $params['type_id'] ) ? false : intval( $params['type_id'] );
-        $deleted_users        = $task->assignees()->whereNotIn( 'assigned_to', $assignees )->get()->toArray(); //->delete();
+        $deleted_users        = array_map( function ( $row ) {
+            return $row->to_array();
+        }, $assignee->query( [ 'where' => [ 'task_id' => $task->id ], 'extra' => self::not_in( 'assigned_to', $assignees ) ] ) );
         $deleted_users        = apply_filters( 'wedevs_pm_task_deleted_users', $deleted_users, $task );
         $deleted_users        = wp_list_pluck( $deleted_users, 'id' );
 
-        if ( $is_private === 'true' || $is_private === true || $is_private === 1 || $is_private === '1' ) {
-            $params['is_private'] = 1;
-        } else {
-            $params['is_private'] = 0;
-        }
+        $params['is_private'] = Privacy::flag( $is_private );
 
         if ( $deleted_users ) {
-            Assignee::destroy( $deleted_users );
+            $assignee->delete_each( [ 'id' => $deleted_users ] );
         }
 
         self::getInstance()->attach_assignees( $task, $assignees );
-        
+
         if ( isset( $params['type_id'] ) ) {
-            self::getInstance()->update_type( $task->id, $type_id, $project_id, $task->task_list );  
+            self::getInstance()->update_type( $task->id, $type_id, $project_id, $task->task_list );
         }
-            
+
         do_action( 'wedevs_cpm_task_update', $list_id, $task_id, $params );
 
         $params = apply_filters( 'wedevs_pm_before_update_task', $params, $list_id, $task_id, $task );
-        $task->update_model( $params );
+        $task   = $store->update_item( $task, $params );
 
         do_action( 'wedevs_cpm_after_update_task', $task->id, $list_id, $project_id );
         do_action( 'wedevs_pm_after_update_task', $task, $params );
 
-        $task_response = Task_Helper::get_results([ 
+        $task_response = Task_Helper::get_results([
             'id' => $task->id,
-            'with' => 'time, labels, task_list' 
+            'with' => 'time, labels, task_list'
         ]);
 
         $response = [
@@ -463,45 +776,44 @@ class Task_Controller {
         ];
 
         do_action( 'wedevs_pm_update_task_aftre_transformer', $response, $params );
-        
+
         return $response;
     }
 
     public function change_status( WP_REST_Request $request ) {
         $project_id   = intval( $request->get_param( 'project_id' ) );
         $task_id      = $request->get_param( 'task_id' );
+        $store        = new Task_Store();
+        $task         = $store->in_project( $task_id, $project_id );
 
         // Bind the task to the gated project (IDOR guard).
-        if ( ! Task::where( 'id', $task_id )->where( 'project_id', $project_id )->exists() ) {
+        if ( ! $task ) {
             return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $task         = Task::with('assignees')->find( $task_id );
-        $status       = $request->get_param( 'status' );
-        $old_value    = $task->status;
-        $task->status = $status;
+        $status    = $request->get_param( 'status' );
+        $old_value = $task->status;
+        $changes   = [
+            'status'       => $status,
+            // Carbon::now() as before: PHP's clock, which WordPress keeps in UTC.
+            'completed_by' => $status ? get_current_user_id() : null,
+            'completed_at' => $status ? current_time( 'mysql', true ) : null,
+        ];
 
-        if ($status) {
-            $task->completed_by = get_current_user_id();
-            $task->completed_at = Carbon::now();
-        } else {
-            $task->completed_by = null;
-            $task->completed_at = null;
-        }
+        // Hooked before the save with the new values set, as the model was.
+        do_action( 'wedevs_pm_before_change_task_status', new Task( array_merge( $task->to_array(), Task_Store::normalize( $changes ) ) ) );
 
-        do_action( 'wedevs_pm_before_change_task_status', $task );
+        $task = $store->update_item( $task, $changes );
 
-        if ( $task->save() ) {
-            $this->update_task_status( $task );
-            $this->task_activity_comment($task, $status);
-        }
+        $this->update_task_status( $task );
+        $this->task_activity_comment($task, $status);
 
         do_action( 'wedevs_mark_task_complete', $task->project_id, $task->id );
         do_action( 'wedevs_pm_changed_task_status', $task, $old_value, $request->get_params() );
 
-        $task_response = Task_Helper::get_results([ 
+        $task_response = Task_Helper::get_results([
             'id' => $task->id,
-            'with' => 'time, labels, task_list' 
+            'with' => 'time, labels, task_list'
         ]);
 
         $response = [
@@ -518,15 +830,15 @@ class Task_Controller {
     private function task_activity_comment ($task, $status) {
         $activity = ( (bool) $status) ? __( 'Task marked as done', 'wedevs-project-manager' ) : __( 'Task reopened', 'wedevs-project-manager' );
         $user_id = get_current_user_id();
-        $comment                   = new Comment;
-        $comment->content          = $activity;
-        $comment->commentable_id   = $task->id;
-        $comment->commentable_type = 'task_activity';
-        $comment->project_id       = $task->project_id;
-        $comment->created_by       = $user_id;
-        $comment->updated_by       = $user_id;
-        $comment->unsetEventDispatcher();
-        $comment->save();
+
+        ( new Comment_Store() )->create_item( [
+            'content'          => $activity,
+            'commentable_id'   => $task->id,
+            'commentable_type' => 'task_activity',
+            'project_id'       => $task->project_id,
+            'created_by'       => $user_id,
+            'updated_by'       => $user_id,
+        ], false );
     }
 
     public static function delete_task( $data ) {
@@ -534,55 +846,7 @@ class Task_Controller {
         $project_id = $data['project_id'];
         $task_id    = $data['task_id'];
 
-        // Select the task
-        $task = Task::where( 'id', $task_id )
-            ->where( 'project_id', $project_id )
-            ->first();
-
-        $resource = new Item( $task, new Task_Transformer );
-        $resource = $self->get_response( $resource );
-        $list_id  = $resource['data']['task_list_id'];
-
-        do_action( "wedevs_pm_before_delete_task", $task, $data );
-        do_action( 'wedevs_cpm_delete_task_prev', $task_id, $project_id, $project_id, $task );
-
-        // Delete relations assoicated with the task
-        $task->boardables()->delete();
-        $task->files()->delete();
-        $comments = $task->comments;
-
-        foreach ($comments as $comment) {
-            $comment->replies()->delete();
-            $comment->files()->delete();
-        }
-
-        //remove task type
-        Task_Types_Controller::destroy_task_type_task_relation_task( $task->id );
-
-        $task->comments()->delete();
-        $task->assignees()->delete();
-        $task->metas()->delete();
-
-        Task::where('parent_id', $task->id)->delete();
-        // Delete the task
-        $task->delete();
-
-        $list = ( new Task_List_Controller )->get_list( [
-            'project_id'   => $project_id,
-            'task_list_id' => $list_id
-        ] );
-
-        do_action( 'wedevs_cpm_delete_task_after', $task_id, $project_id );
-        do_action( 'wedevs_pm_after_delete_task', $task_id, $project_id );
-
-        $message = [
-            'message' => __( 'A task has been deleted successfully.', 'wedevs-project-manager' ),
-            'activity' => $self->last_activity( 'task', $task->id ),
-            'task'     => $resource,
-            'list'     => $list
-        ];
-
-        return $self->get_response( $resource, $message ); 
+        return $self->remove_task( $task_id, $project_id, $data, true );
     }
 
     public function destroy( WP_REST_Request $request ) {
@@ -590,37 +854,48 @@ class Task_Controller {
         $project_id = intval( $request->get_param( 'project_id' ) );
         $task_id    = $request->get_param( 'task_id' );
 
-        // Select the task
-        $task = Task::where( 'id', $task_id )
-            ->where( 'project_id', $project_id )
-            ->first();
+        return $this->remove_task( $task_id, $project_id, $request->get_params(), false );
+    }
 
-        $resource = new Item( $task, new Task_Transformer );
-        $resource = $this->get_response( $resource );
+    /**
+     * Delete a task, its links, files, comments, assignees, meta and sub-tasks.
+     *
+     * @param int   $task_id    Task id.
+     * @param int   $project_id Project id the task must be in.
+     * @param array $params     Passed to wedevs_pm_before_delete_task.
+     * @param bool  $nested     True gives { message, ..., task: {...} } with the
+     *                          task under data too, as delete_task() returned.
+     *
+     * @return array|\WP_Error
+     */
+    private function remove_task( $task_id, $project_id, $params, $nested ) {
+        $store = new Task_Store();
+        $task  = $store->in_project( $task_id, $project_id );
+
+        if ( ! $task ) {
+            return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
+        $resource = self::task_response( $task );
         $list_id  = $resource['data']['task_list_id'];
-        
-        do_action( "wedevs_pm_before_delete_task", $task, $request->get_params() );
+
+        do_action( "wedevs_pm_before_delete_task", $task, $params );
         do_action( 'wedevs_cpm_delete_task_prev', $task_id, $project_id, $project_id, $task );
 
         // Delete relations assoicated with the task
-        $task->boardables()->delete();
-        $task->files()->delete();
-        $comments = $task->comments;
-
-        foreach ($comments as $comment) {
-            $comment->replies()->delete();
-            $comment->files()->delete();
-        }
+        ( new Boardable_Store() )->delete_where( [ 'boardable_id' => $task->id, 'boardable_type' => 'task' ] );
+        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
+        ( new Comment_Store() )->delete_on( 'task', $task->id );
 
         //remove task type
-        Task_Types_Controller::destroy_task_type_task_relation_task( $task->id );
+        Task_Type_Store::unlink_tasks( $task->id );
 
-        $task->comments()->delete();
-        $task->assignees()->delete();
-        $task->metas()->delete();
-        Task::where('parent_id', $task->id)->delete();
+        ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
+        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
+
+        $store->delete_where( [ 'parent_id' => $task->id ] );
         // Delete the task
-        $task->delete();
+        $store->delete( $task->id );
 
         $list = ( new Task_List_Controller )->get_list( [
             'project_id'   => $project_id,
@@ -637,7 +912,7 @@ class Task_Controller {
             'list'     => $list
         ];
 
-        return array_merge( $resource, $message );
+        return $nested ? array_merge( $message, $resource ) : array_merge( $resource, $message );
     }
 
     public function attach_to_board( WP_REST_Request $request ) {
@@ -646,25 +921,24 @@ class Task_Controller {
         $board_id = $request->get_param( 'board_id' );
 
         // Bind task + board to the gated project (IDOR guard).
-        $task  = Task::where( 'id', $task_id )->where( 'project_id', $project_id )->first();
-        $board = Board::where( 'id', $board_id )->where( 'project_id', $project_id )->first();
+        $task  = ( new Task_Store() )->in_project( $task_id, $project_id );
+        $board = ( new Board_Store() )->in_project( $board_id, $project_id );
 
         if ( ! $task || ! $board ) {
             return new \WP_Error( 'pm_task', __( 'Task or board not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $latest_order = Boardable::latest_order( $board->id, $board->type, 'task' );
-        $boardable    = Boardable::firstOrCreate([
+        $boardables   = new Boardable_Store();
+        $latest_order = $boardables->latest_order( $board->id, $board->type, 'task' );
+        $boardable    = $boardables->find_or_create( [
             'board_id'       => $board->id,
             'board_type'     => $board->type,
             'boardable_id'   => $task->id,
             'boardable_type' => 'task',
             'order'          => $latest_order + 1,
-        ]);
+        ] );
 
-        $resource = new Item( $task, new Task_Transformer );
-
-        return $this->get_response( $resource );
+        return self::task_response( $task );
     }
 
     public function detach_from_board( WP_REST_Request $request ) {
@@ -673,20 +947,24 @@ class Task_Controller {
         $board_id = $request->get_param( 'board_id' );
 
         // Bind task + board to the gated project (IDOR guard).
-        $task  = Task::where( 'id', $task_id )->where( 'project_id', $project_id )->first();
-        $board = Board::where( 'id', $board_id )->where( 'project_id', $project_id )->first();
+        $task  = ( new Task_Store() )->in_project( $task_id, $project_id );
+        $board = ( new Board_Store() )->in_project( $board_id, $project_id );
 
         if ( ! $task || ! $board ) {
             return new \WP_Error( 'pm_task', __( 'Task or board not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $boardable = Boardable::where( 'board_id', $board->id )
-            ->where( 'board_type', $board->type )
-            ->where( 'boardable_id', $task->id )
-            ->where( 'boardable_type', 'task' )
-            ->first();
+        $boardables = new Boardable_Store();
+        $boardable  = $boardables->find_first( [
+            'board_id'       => $board->id,
+            'board_type'     => $board->type,
+            'boardable_id'   => $task->id,
+            'boardable_type' => 'task',
+        ] );
 
-        $boardable->delete();
+        if ( $boardable ) {
+            $boardables->delete( $boardable->get_id() );
+        }
     }
 
     public function attach_users( WP_REST_Request $request ) {
@@ -694,51 +972,40 @@ class Task_Controller {
         $task_id    = $request->get_param( 'task_id' );
         $user_ids   = $request->get_param( 'users' );
 
-        $project    = Project::find( $project_id );
-        $task       = Task::where( 'id', $task_id )->where( 'project_id', $project_id )->first();
+        $project    = ( new Project_Store() )->read( $project_id );
+        $task       = ( new Task_Store() )->in_project( $task_id, $project_id );
 
-        if ( $project && $task && is_array( $user_ids ) ) {
-            foreach ( $user_ids as $user_id ) {
-                $data = [
-                    'task_id'     => $task->id,
-                    'assigned_to' => $user_id,
-                    'project_id'  => $project->id,
-                ];
+        if ( ! $task ) {
+            return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
 
-                // firstOrCreate, matching assign_users(): plain create() wrote a
+        if ( $project && is_array( $user_ids ) ) {
+            foreach ( self::assignable( $project->id, $user_ids ) as $user_id ) {
+                // Find or create, matching assign_users(): a plain create wrote a
                 // second row every time the same user was attached again, so the
                 // assignment count drifted above the number of real assignees.
-                $assignee = Assignee::firstOrCreate( $data );
-
-                if ( ! $assignee->assigned_at ) {
-                    $assignee->assigned_at = Carbon::now();
-                    $assignee->save();
-                }
+                ( new Assignee_Store() )->assign( $task->id, $user_id, $project->id );
             }
         }
 
-        $resource = new Item( $task, new Task_Transformer );
-
-        return $this->get_response( $resource );
+        return self::task_response( $task );
     }
 
     public function detach_users( WP_REST_Request $request ) {
         $project_id = intval( $request->get_param( 'project_id' ) );
         $task_id    = $request->get_param( 'task_id' );
         $user_ids   = $request->get_param( 'users' );
+        $task       = ( new Task_Store() )->in_project( $task_id, $project_id );
 
-        $project    = Project::find( $project_id );
-        $task       = Task::where( 'id', $task_id )
-            ->where( 'project_id', $project_id )
-            ->first();
-
-        if ( $task && is_array( $user_ids ) ) {
-            $task->assignees()->whereIn( 'assigned_to', $user_ids )->delete();
+        if ( ! $task ) {
+            return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $resource = new Item( $task, new Task_Transformer );
+        if ( is_array( $user_ids ) ) {
+            ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id, 'assigned_to' => array_filter( $user_ids, 'is_scalar' ) ] );
+        }
 
-        return $this->get_response( $resource );
+        return self::task_response( $task );
     }
 
     public function reorder( WP_REST_Request $request ) {
@@ -746,17 +1013,24 @@ class Task_Controller {
         $board_type = $request->get_param( 'board_type' );
         $task_orders = $request->get_param( 'task_orders' );
 
+        // Only the boards of the gated project.
+        if ( ! ( new Board_Store() )->in_project( is_scalar( $board_id ) ? absint( $board_id ) : 0, $this->url_param( $request, 'project_id' ) ) ) {
+            return new \WP_Error( 'pm_task', __( 'The list was not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+        }
+
         if ( is_array( $task_orders ) ) {
+            $boardables = new Boardable_Store();
+
             foreach ( $task_orders as $task_order ) {
-                $boardable = Boardable::where( 'board_id', $board_id )
-                    ->where( 'board_type', $board_type )
-                    ->where( 'boardable_id', $task_order['id'] )
-                    ->where( 'boardable_type', 'task' )
-                    ->first();
+                $boardable = $boardables->find_first( [
+                    'board_id'       => $board_id,
+                    'board_type'     => $board_type,
+                    'boardable_id'   => $task_order['id'],
+                    'boardable_type' => 'task',
+                ] );
 
                 if ( $boardable ) {
-                    $boardable->order = (int) $task_order['order'];
-                    $boardable->save();
+                    $boardables->update_item( $boardable, [ 'order' => (int) $task_order['order'] ] );
                 }
             }
         }
@@ -768,19 +1042,20 @@ class Task_Controller {
         // Stored in pm_meta and read back through unserialize(); anything but an
         // int here is a PHP object injection vector.
         $privacy    = (int) filter_var( $request->get_param( 'is_private' ), FILTER_VALIDATE_BOOLEAN );
+        $store      = new Task_Store();
 
         // Bind the task to the gated project (IDOR guard).
-        $task = Task::where( 'id', $task_id )->where( 'project_id', $project_id )->first();
+        $task = $store->in_project( $task_id, $project_id );
 
         if ( ! $task ) {
             return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $task->update_model( [
+        $store->update_item( $task, [
             'is_private' => $privacy
         ] );
         wedevs_pm_update_meta( $task_id, $project_id, 'task', 'privacy', $privacy );
-        return $this->get_response( NULL);
+        return [];
     }
 
     public function task_sorting( WP_REST_Request $request ) {
@@ -792,16 +1067,24 @@ class Task_Controller {
         $receive    = $request->get_param( 'receive' );
         $task       = [];
         $sender_list_id = false;
+        $store      = new Task_Store();
 
         // Access_Project proves the caller belongs to $project_id. Bind every id
         // supplied in the body to that same project so a member of one project
         // cannot reorder or relocate another project's tasks (WPScan #42604).
-        if ( $list_id && ! Board::where( 'id', $list_id )->where( 'project_id', $project_id )->exists() ) {
+        $list = $list_id ? ( new Board_Store() )->in_project( $list_id, $project_id ) : null;
+
+        if ( $list_id && ( ! $list || Privacy::hides( (string) $list->type, $list ) ) ) {
             wp_send_json_error( [ 'message' => __( 'The list does not belong to this project.', 'wedevs-project-manager' ) ], 403 );
         }
 
-        if ( $task_id && ! Task::where( 'id', $task_id )->where( 'project_id', $project_id )->exists() ) {
+        if ( $task_id && ! $store->in_project( $task_id, $project_id ) ) {
             wp_send_json_error( [ 'message' => __( 'The task does not belong to this project.', 'wedevs-project-manager' ) ], 403 );
+        }
+
+        // orders is a list of { id, index } rows (it may be empty).
+        if ( ! is_array( $orders ) || count( array_filter( $orders, 'is_array' ) ) !== count( $orders ) ) {
+            wp_send_json_error( [ 'message' => __( 'The task order is invalid.', 'wedevs-project-manager' ) ], 400 );
         }
 
         if ( ! empty( $orders ) && is_array( $orders ) ) {
@@ -810,7 +1093,7 @@ class Task_Controller {
             }, $orders ) ) ) );
 
             if ( ! empty( $order_ids ) ) {
-                $valid = Task::whereIn( 'id', $order_ids )->where( 'project_id', $project_id )->count();
+                $valid = $store->count( [ 'where' => [ 'id' => $order_ids, 'project_id' => $project_id ] ] );
 
                 if ( intval( $valid ) !== count( $order_ids ) ) {
                     wp_send_json_error( [ 'message' => __( 'One or more tasks do not belong to this project.', 'wedevs-project-manager' ) ], 403 );
@@ -819,15 +1102,18 @@ class Task_Controller {
         }
 
         if ( isset( $receive ) && $receive == 1 ) {
+            // Moving a task to another list changes the task: its editor or a project manager only, as the kanban move.
+            if ( ! current_user_can( 'pm_edit_task', $task_id, $project_id ) ) {
+                wp_send_json_error( [ 'message' => __( 'You have no permission.', 'wedevs-project-manager' ) ], 403 );
+            }
+
             $task = wedevs_pm_get_task( $task_id );
             $sender_list_id = $task ? $task['data']['task_list']['data']['id'] : false;
-            $boardable = Boardable::where( 'board_type', 'task_list' )
-                ->where( 'boardable_id', $task_id )
-                ->first();
+            $boardables = new Boardable_Store();
+            $boardable  = $boardables->find_first( [ 'board_type' => 'task_list', 'boardable_id' => $task_id ] );
 
             if ( $boardable ) {
-                $boardable->board_id = $list_id;
-                $boardable->update();
+                $boardables->update_item( $boardable, [ 'board_id' => $list_id ] );
             }
 
             $task = wedevs_pm_get_task( $task_id );
@@ -837,15 +1123,16 @@ class Task_Controller {
             $index   = empty( $order['index'] ) ? 0 : intval( $order['index'] );
             $task_id = empty( $order['id'] ) ? '' : intval( $order['id'] );
 
-            $boardable = Boardable::where( 'board_id', $list_id )
-                ->where( 'board_type', 'task_list' )
-                ->where( 'boardable_id', $task_id )
-                ->where( 'boardable_type', 'task' )
-                ->first();
+            $boardables = new Boardable_Store();
+            $boardable  = $boardables->find_first( [
+                'board_id'       => $list_id,
+                'board_type'     => 'task_list',
+                'boardable_id'   => $task_id,
+                'boardable_type' => 'task',
+            ] );
 
             if ( $boardable ) {
-                $boardable->order = $index;
-                $boardable->save();
+                $boardables->update_item( $boardable, [ 'order' => $index ] );
             }
         }
 
@@ -869,7 +1156,17 @@ class Task_Controller {
         ] );
     }
 
-    function filter_query( $request ) {
+    /**
+     * The project's current lists that hold a task matching the filter, and
+     * the matching tasks of those lists.
+     *
+     * @param WP_REST_Request $request  Filter params (status, dueDate, users, lists, title, priority, labels, types, milestone).
+     * @param int             $per_page Lists per page, 0 for all.
+     * @param int             $page     1-based page.
+     *
+     * @return array { items: Task_List[], total: int, task_ids: int[] }
+     */
+    function filter_query( $request, $per_page = 0, $page = 1 ) {
 
         global $wpdb;
 
@@ -887,204 +1184,111 @@ class Task_Controller {
         $types        = array_filter( array_map( 'intval', (array) $request->get_param('types') ) );
         $milestone    = intval( $request->get_param('milestone') );
 
-        $tb_lists     = wedevs_pm_tb_prefix() . 'pm_boards';
+        $tb_tasks      = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $tb_lists      = esc_sql( wedevs_pm_tb_prefix() . 'pm_boards' );
+        $tb_boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
+        $tb_assignees  = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
 
-        // Priority, labels, task type and milestone narrow both the tasks inside a
-        // list and which lists come back at all, so the same conditions have to run
-        // in the `with` closure and in the `whereHas` guard below.
-        $narrow = function ( $q ) use ( $priority, $labels, $types, $milestone ) {
-            $tb_tasks = wedevs_pm_tb_prefix() . 'pm_tasks';
+        // Conditions on the tasks (t): they pick the tasks inside a list and
+        // which lists come back at all.
+        $task_sql = $wpdb->prepare( ' AND t.project_id = %d', $project_id );
 
-            if ( $priority !== null ) {
-                $q->where( $tb_tasks . '.priority', $priority );
+        if ( ! empty( $title ) ) {
+            $task_sql .= $wpdb->prepare( ' AND t.title LIKE %s', '%' . $wpdb->esc_like( $title ) . '%' );
+        }
+
+        if ( ! empty(  $status ) ) {
+            $task_sql .= $wpdb->prepare( ' AND t.status = %d', $status == 'complete' ? 1 : 0 );
+        }
+
+        if ( ! empty(  $due_date ) ) {
+            $today = gmdate( 'Y-m-d', strtotime( current_time('mysql') ) );
+
+            if( $due_date == 'overdue' ) {
+                $task_sql .= $wpdb->prepare( ' AND t.due_date < %s', $today );
+            } else if ( $due_date == 'today' ) {
+                // Whole day: stored due dates can carry a time, so '= today' missed them.
+                $task_sql .= $wpdb->prepare( ' AND t.due_date >= %s AND t.due_date < %s', $today, gmdate( 'Y-m-d', strtotime( $today . ' +1 day' ) ) );
+            } else if ( $due_date == 'week' ) {
+                $last      = gmdate('Y-m-d', strtotime( current_time('mysql') . '-1 week' ) );
+                $task_sql .= $wpdb->prepare( ' AND t.due_date >= %s AND t.due_date < %s', $last, gmdate( 'Y-m-d', strtotime( $today . ' +1 day' ) ) );
             }
+        }
 
-            if ( ! empty( $labels ) ) {
-                // Labels are a Pro concept: the pivot table only exists when the
-                // Label module shipped, so check before joining rather than
-                // erroring on a free install that somehow sends the param.
-                global $wpdb;
-                $tb_label_task = wedevs_pm_tb_prefix() . 'pm_task_label_task';
-                $exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tb_label_task ) );
+        if ( $priority !== null ) {
+            $task_sql .= $wpdb->prepare( ' AND t.priority = %d', $priority );
+        }
 
-                if ( $exists === $tb_label_task ) {
-                    // Qualify the column: this query joins pm_boardables, so a bare
-                    // `id` is ambiguous and MySQL rejects the subquery.
-                    $q->whereIn( $tb_tasks . '.id', function ( $sub ) use ( $tb_label_task, $labels ) {
-                        $sub->select( 'task_id' )
-                            ->from( $tb_label_task )
-                            ->whereIn( 'label_id', $labels );
-                    } );
-                }
+        if ( ! empty( $labels ) ) {
+            // Labels are a Pro concept: the pivot table only exists when the
+            // Label module shipped, so check before joining rather than
+            // erroring on a free install that somehow sends the param.
+            $tb_label_task = wedevs_pm_tb_prefix() . 'pm_task_label_task';
+            $exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tb_label_task ) );
+
+            if ( $exists === $tb_label_task ) {
+                $task_sql .= ' AND t.id IN ( SELECT task_id FROM ' . esc_sql( $tb_label_task ) . ' WHERE label_id IN (' . implode( ',', $labels ) . ') )';
             }
+        }
 
-            if ( ! empty( $types ) ) {
-                $tb_type_task = wedevs_pm_tb_prefix() . 'pm_task_type_task';
+        if ( ! empty( $types ) ) {
+            $task_sql .= ' AND t.id IN ( SELECT task_id FROM ' . esc_sql( wedevs_pm_tb_prefix() . 'pm_task_type_task' ) . ' WHERE type_id IN (' . implode( ',', $types ) . ') )';
+        }
 
-                $q->whereIn( $tb_tasks . '.id', function ( $sub ) use ( $tb_type_task, $types ) {
-                    $sub->select( 'task_id' )
-                        ->from( $tb_type_task )
-                        ->whereIn( 'type_id', $types );
-                } );
-            }
+        if ( ! empty( $milestone ) ) {
+            $task_sql .= $wpdb->prepare( " AND t.id IN ( SELECT boardable_id FROM {$tb_boardables} WHERE boardable_type = 'task' AND board_type = 'milestone' AND board_id = %d )", $milestone ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+        }
 
-            if ( ! empty( $milestone ) ) {
-                $tb_boardables = wedevs_pm_tb_prefix() . 'pm_boardables';
+        if ( ! empty( $assignees ) && ! empty( $assignees[0] ) ) {
+            $task_sql .= " AND EXISTS ( SELECT 1 FROM {$tb_assignees} WHERE t.id = {$tb_assignees}.task_id AND {$tb_assignees}.assigned_to IN (" . implode( ',', $assignees ) . ') )';
+        }
 
-                $q->whereIn( $tb_tasks . '.id', function ( $sub ) use ( $tb_boardables, $milestone ) {
-                    $sub->select( 'boardable_id' )
-                        ->from( $tb_boardables )
-                        ->where( 'boardable_type', 'task' )
-                        ->where( 'board_type', 'milestone' )
-                        ->where( 'board_id', $milestone );
-                } );
-            }
-        };
+        // Private tasks stay out (they were filtered by pm-pro).
+        $task_sql .= Privacy::where_visible( 'task', 't.id' );
 
+        $tasks_in = " FROM {$tb_tasks} t INNER JOIN {$tb_boardables} l ON t.id = l.boardable_id WHERE l.boardable_type = 'task' AND l.board_type = 'task_list'{$task_sql}";
+        $list_sql = $wpdb->prepare( ' AND b.status = 1 AND b.project_id = %d', $project_id ) . " AND EXISTS ( SELECT 1{$tasks_in} AND b.id = l.board_id )";
 
+        if( !empty( $lists ) && !empty( $lists[0] ) ) {
+            $list_sql .= ' AND b.id IN (' . implode( ',', $lists ) . ')';
+        }
 
-        $task_lists = Task_List::select( $tb_lists.'.*' )->with(
-            [
-                'tasks' => function($q) use( $status, $due_date, $assignees, $project_id, $title, $narrow ) {
-                    if ( ! empty( $title ) ) {
-                        $q->where('title', 'like', "%{$title}%");
-                    }
+        // Private lists stay out unless the user made them (they were filtered by pm-pro).
+        $list_sql .= Privacy::where_visible( 'task_list', 'b.id', $wpdb->prepare( 'b.created_by = %d', get_current_user_id() ) );
 
-                    $q->where('project_id', $project_id);
+        $from  = " FROM {$tb_lists} b WHERE b.type = 'task_list'{$list_sql}";
+        $total = (int) $wpdb->get_var( 'SELECT COUNT(*)' . $from ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, values prepared or ints.
+        $limit = $per_page > 0 ? $wpdb->prepare( ' LIMIT %d OFFSET %d', $per_page, ( max( 1, (int) $page ) - 1 ) * $per_page ) : '';
+        $rows  = $total ? $wpdb->get_results( 'SELECT b.*' . $from . ' ORDER BY b.`order` DESC' . $limit ) : []; // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- as above.
+        $items = array_map( function ( $row ) {
+            return new Task_List( $row );
+        }, (array) $rows );
 
-                    if ( ! empty(  $status ) ) {
-                        $status = $status == 'complete' ? 1 : 0;
-                        $q->where( 'status', $status );
-                    }
+        $task_ids = [];
 
-                    if ( ! empty(  $due_date ) ) {
-                        if( $due_date == 'overdue' ) {
-                            $today = gmdate( 'Y-m-d', strtotime( current_time('mysql') ) );
-                            $q->where( 'due_date', '<', $today );
-                        } else if ( $due_date == 'today' ) {
-                            $today = gmdate('Y-m-d', strtotime( current_time('mysql') ) );
-                            // Whole day: stored due dates can carry a time, so '= today' missed them.
-                            $q->where( 'due_date', '>=', $today );
-                            $q->where( 'due_date', '<', gmdate( 'Y-m-d', strtotime( $today . ' +1 day' ) ) );
-                        } else if ( $due_date == 'week' ) {
-                            $today = gmdate('Y-m-d', strtotime( current_time('mysql') ) );
-                            $last = gmdate('Y-m-d', strtotime( current_time('mysql') . '-1 week' ) );
+        if ( $items ) {
+            $list_ids = array_map( function ( Task_List $list ) {
+                return $list->get_id();
+            }, $items );
+            $task_ids = array_map( 'intval', (array) $wpdb->get_col( 'SELECT t.id' . $tasks_in . ' AND l.board_id IN (' . implode( ',', $list_ids ) . ')' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- as above.
+        }
 
-                            $q->where( 'due_date', '>=', $last );
-                            $q->where( 'due_date', '<', gmdate( 'Y-m-d', strtotime( $today . ' +1 day' ) ) );
-                        }
-                    }
-
-                    $narrow( $q );
-
-                    if ( ! empty(  $assignees ) && ! empty(  $assignees[0] ) ) {
-                        $q->whereHas('assignees', function( $assign_query ) use( $assignees ) {
-                            if( is_array( $assignees ) && $assignees[0] != 0 ) {
-                                $assign_query->whereIn('assigned_to', $assignees);
-                            } else if ( !is_array( $assignees ) && $assignees != 0) {
-                                $assign_query->where('assigned_to', $assignees);
-                            }
-                        });
-                    }
-
-                    $q = apply_filters( 'wedevs_pm_task_filter_query', $q, $project_id );
-                }
-            ]
-        )
-        ->whereHas('tasks', function($q) use( $status, $due_date, $assignees, $project_id, $title, $narrow ) {
-                if ( ! empty( $title ) ) {
-                    $q->where('title', 'like', "%{$title}%");
-                }
-                $q->where('project_id', $project_id);
-
-                if ( ! empty(  $status ) ) {
-                    $status = $status == 'complete' ? 1 : 0;
-                    $q->where( wedevs_pm_tb_prefix(). 'pm_tasks.status', $status );
-                }
-
-                if ( ! empty(  $due_date ) ) {
-                    if( $due_date == 'overdue' ) {
-                        $today = gmdate( 'Y-m-d', strtotime( current_time('mysql') ) );
-                        $q->where( 'due_date', '<', $today );
-                    } else if ( $due_date == 'today' ) {
-                        $today = gmdate('Y-m-d', strtotime( current_time('mysql') ) );
-                        // Whole day: stored due dates can carry a time, so '= today' missed them.
-                        $q->where( 'due_date', '>=', $today );
-                        $q->where( 'due_date', '<', gmdate( 'Y-m-d', strtotime( $today . ' +1 day' ) ) );
-                    } else if ( $due_date == 'week' ) {
-                        $today = gmdate('Y-m-d', strtotime( current_time('mysql') ) );
-                        $last = gmdate('Y-m-d', strtotime( current_time('mysql') . '-1 week' ) );
-
-                        $q->where( 'due_date', '>=', $last );
-                        $q->where( 'due_date', '<', gmdate( 'Y-m-d', strtotime( $today . ' +1 day' ) ) );
-                    }
-                }
-
-                $narrow( $q );
-
-                if ( ! empty(  $assignees ) && ! empty(  $assignees[0] ) ) {
-                    $q->whereHas('assignees', function( $assign_query ) use( $assignees ) {
-                        if( is_array( $assignees ) && $assignees[0] != 0 ) {
-                            $assign_query->whereIn('assigned_to', $assignees);
-                        } else if ( !is_array( $assignees ) && $assignees != 0) {
-                            $assign_query->where('assigned_to', $assignees);
-                        }
-                    });
-                }
-
-                $q = apply_filters( 'wedevs_pm_task_filter_query', $q, $project_id );
-
-            }
-        )
-        ->where(function($q) use( $lists ) {
-            if( !empty( $lists ) && !empty( $lists[0] ) ) {
-                if( is_array( $lists ) && $lists[0] != 0 ) {
-                    $q->whereIn( wedevs_pm_tb_prefix() . 'pm_boards.id', $lists );
-                } else if ( !is_array( $lists ) &&  $lists != 0 ) {
-                    $q->where( wedevs_pm_tb_prefix() . 'pm_boards.id', $lists );
-                }
-            }
-        })
-        ->where( wedevs_pm_tb_prefix() . 'pm_boards.status', 1 )
-        ->where( wedevs_pm_tb_prefix() . 'pm_boards.project_id', $project_id)
-        ->orderBy( wedevs_pm_tb_prefix() . 'pm_boards.order', 'DESC' );
-
-        return apply_filters( 'wedevs_pm_check_task_filter_list_permission', $task_lists, $request );
+        return [ 'items' => $items, 'total' => $total, 'task_ids' => $task_ids ];
     }
 
     public function filter( WP_REST_Request $request ) {
         $per_page     = wedevs_pm_get_setting( 'list_per_page' );
         $per_page     = empty( $per_page ) ? 20 : $per_page;
 
-        $it_per_page   = wedevs_pm_get_setting( 'incomplete_tasks_per_page' );
-        $it_per_page   = empty( $per_page ) ? 20 : intval( $per_page );
-
-        $ct_per_page   = wedevs_pm_get_setting( 'complete_tasks_per_page' );
-        $ct_per_page   = empty( $per_page ) ? 20 : intval( $per_page );
-
         $page         = intval($request->get_param('page'));
         $project_id   = intval($request->get_param('project_id'));
 
-        Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        });
-
-        $task_lists = $this->filter_query( $request );
-
-        $task_lists = $task_lists->paginate( $per_page );
-        $collection = $task_lists->getCollection();
-
-        $list_ids   = [];
-        $task_ids   = [];
-
-        //get all list ids and tasks ids in individual array
-        foreach ( $collection as $key => $task_list ) {
-            $list_ids[] = $task_list->id;
-
-            foreach ( $task_list->tasks as $key => $task_item ) {
-                $task_ids[] = $task_item->id;
-            }
-        }
+        $result     = $this->filter_query( $request, (int) $per_page, max( 1, $page ) );
+        $collection = $result['items'];
+        $task_ids   = $result['task_ids'];
+        $list_ids   = array_map( function ( Task_List $list ) {
+            return $list->get_id();
+        }, $collection );
 
         // Priority 0 is Low, so the count query has to tell 'not sent' from '0'.
         $count_priority = $request->get_param('priority');
@@ -1100,19 +1304,15 @@ class Task_Controller {
             'types' => array_filter( array_map( 'intval', (array) $request->get_param('types') ) ),
             'milestone' => intval( $request->get_param('milestone') ),
         ];
-       
+
 
         //get total complete and incomplete tasks count
         $lists_tasks_count = ( new Task_List_Controller )->get_lists_tasks_count( $list_ids, $project_id, $filter );
 
-        foreach ( $collection as $key => $collection_data ) {
-            $collection_data->lists_tasks_count = empty( $lists_tasks_count[$collection_data->id] ) ? [] : $lists_tasks_count[$collection_data->id];
-        }
+        $lists = $this->collection_response( array_map( function ( Task_List $list ) use ( $lists_tasks_count ) {
+            return Task_List_Controller::prepare_list_row( $list, null, empty( $lists_tasks_count[ $list->get_id() ] ) ? [] : $lists_tasks_count[ $list->get_id() ] );
+        }, $collection ), $result['total'], $per_page, $page );
 
-        $resource = new Collection( $collection, new New_Task_List_Transformer );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $task_lists ) );
-
-        $lists = $this->get_response( $resource );
         $tasks = $this->get_tasks( $task_ids );
 
         $merge = [];
@@ -1147,76 +1347,16 @@ class Task_Controller {
         $task_id = intval( $request->get_param( 'task_id' ) );
         $project_id = intval( $request->get_param( 'project_id' ) );
 
-        // Bind the task to the gated project (IDOR guard).
-        if ( ! Task::where( 'id', $task_id )->where( 'project_id', $project_id )->exists() ) {
+        // Bind the task to the gated project (IDOR guard); a private task reads as missing, as in show().
+        if ( ! ( new Task_Store() )->in_project( $task_id, $project_id ) || ! self::can_view_task( $task_id, $project_id ) ) {
             return new \WP_Error( 'pm_task', __( 'Task not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
 
-        $per_page = 10;
+        $per_page   = 10;
+        $activities = ( new Activity_Store() )->paginate( [ 'resource_id' => $task_id, 'resource_type' => 'task' ], $per_page, $current_page, 'created_at DESC' );
 
-        Paginator::currentPageResolver(function () use ($current_page) {
-            return $current_page;
-        });
-
-        $activities = Activity::where('resource_id', $task_id)
-            ->where( 'resource_type', 'task' )
-            ->orderBy( 'created_at', 'DESC' )
-            ->paginate( $per_page );
-
-        $activity_collection = $activities->getCollection();
-
-        $resource = new Collection( $activity_collection, new Activity_Transformer );
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $activities ) );
-
-
-        return $this->get_response( $resource );
-    }
-
-    public function transform_tasks( $tasks ) {
-        $transform_tasks = new Collection( $tasks, new New_Task_Transformer );
-        $all_tasks = $this->get_response( $transform_tasks );
-        return apply_filters( 'wedevs_pm_after_transformer_list_tasks', $all_tasks );
-    }
-
-    public function get_tasks_meta( $tasks_ids = [] ) {
-        $tasks_ids = array_filter( array_map( 'intval', (array) $tasks_ids ) );
-
-        if ( empty( $tasks_ids ) ) {
-            return [];
-        }
-
-        $tasks = Task::select( 'id' )
-            ->with( 'assignees' )
-            ->withCount( 'comments' )
-            ->whereIn( 'id', $tasks_ids )
-            ->get();
-
-        $fields  = [ 'assigned_to', 'assigned_at', 'completed_at', 'started_at', 'status' ];
-        $returns = [];
-
-        foreach ( $tasks as $task ) {
-            $users = [];
-
-            foreach ( $task->assignees as $assignee ) {
-                $row = [];
-
-                foreach ( $fields as $field ) {
-                    $value         = $assignee->getAttributes()[ $field ] ?? null;
-                    $row[ $field ] = null === $value ? '' : (string) $value;
-                }
-
-                $users[ wp_json_encode( $row ) ] = (object) $row;
-            }
-
-            $returns[ $task->id ] = (object) [
-                'id'            => (string) $task->id,
-                'assignees'     => array_values( $users ),
-                'total_comment' => (string) $task->comments_count,
-            ];
-        }
-
-        return $returns;
+        return $this->collection_response( Activity_Controller::prepare_activities( $activities['items'] ), $activities['total'], $per_page, $current_page );
     }
 
     public function get_incomplete_task_ids( $list_ids, $project_id, $not_in_tasks = [] ) {
@@ -1250,6 +1390,8 @@ class Task_Controller {
 
         $where = apply_filters( 'wedevs_pm_incomplete_task_query_where', '', absint( $project_id ) );
         $where = is_string( $where ) ? $where : '';
+        // Private tasks follow the one privacy rule on Free alone too; Pro's filter adds the same condition.
+        $where .= \WeDevs\PM\Common\Privacy::where_visible( 'task', 'itasks.id' );
 
         $not_in_clause = '';
         $not_in_values = array();
@@ -1355,6 +1497,8 @@ class Task_Controller {
 
         $where = apply_filters( 'wedevs_pm_complete_task_query_where', '', absint( $project_id ) );
         $where = is_string( $where ) ? $where : '';
+        // Private tasks follow the one privacy rule on Free alone too; Pro's filter adds the same condition.
+        $where .= \WeDevs\PM\Common\Privacy::where_visible( 'task', 'itasks.id' );
 
         $not_in_clause = '';
         $not_in_values = array();
@@ -1411,9 +1555,8 @@ class Task_Controller {
 
     }
 
-    public function get_tasks( $task_ids, $args=[] ) {
-        global $wpdb;
 
+    public function get_tasks( $task_ids, $args=[] ) {
         foreach ( (array) $task_ids as $key => $task_id ) {
             if ( empty( intval( $task_id ) ) ) {
                 unset( $task_ids[$key] );
@@ -1430,65 +1573,188 @@ class Task_Controller {
             $task_ids[] = 0;
         }
 
-        $task      = wedevs_pm_tb_prefix() . 'pm_tasks';
-        $list      = wedevs_pm_tb_prefix() . 'pm_boardables';
-        $comment   = wedevs_pm_tb_prefix() . 'pm_comments';
-        $assignees = wedevs_pm_tb_prefix() . 'pm_assignees';
+        $task_collection = ( new Task_Store() )->with_comment_count( (array) $task_ids );
+        $ids             = array_map( function ( Task $task ) {
+            return $task->get_id();
+        }, $task_collection );
+        $assignee_rows   = self::assignees_of( $ids );
 
-        $task_collection = Task::select( $task . '.*')
-            ->with( 'assignees' )
-            // DISTINCT avoids cartesian inflation from sibling LEFT JOINs.
-            ->selectRaw( "count(DISTINCT $comment.id) as total_comment" )
-            ->whereIn( $task . '.id', $task_ids )
+        // Lists, types and add-on data of the tasks are read for all of them at once.
+        $tasks = [ 'data' => Prefetch::run( function () use ( $task_collection, $ids, $assignee_rows, $args ) {
+            $users = [];
 
-            ->leftJoin( $list, function( $join ) use($task, $list) {
-                $join->on( $task . '.id', '=', $list . '.boardable_id' );
-            })
-            ->leftJoin( $comment, function( $join ) use($task, $comment) {
-                $join->on( $task . '.id', '=', $comment . '.commentable_id' )
-                    ->where($comment . '.commentable_type', 'task');
-            })
-            ->leftJoin( $assignees, function( $join ) use($task, $assignees) {
-                $join->on( $task . '.id', '=', $assignees . '.task_id' );
-            })
+            Prefetch::want( 'task.list', $ids );
+            Prefetch::want( 'task.type', $ids );
+            do_action( 'wedevs_pm_prefetch_tasks', $ids );
 
-            ->groupBy( $task . '.id' )
-            ->orderBy( $list . '.order', 'DESC' );
+            foreach ( $task_collection as $task ) {
+                $users[] = (int) $task->created_by;
 
-        $task_collection = apply_filters( 'wedevs_list_tasks_filter_query', $task_collection, $args );
+                foreach ( $assignee_rows[ $task->get_id() ] ?? [] as $assign ) {
+                    $users[] = (int) $assign->assigned_to;
+                }
+            }
 
-        $task_collection = $task_collection->get();
-        
-        $task_transformer = new List_Task_Transformer();
-        $task_transformer->list_task_transormer_filter = $args['list_task_transormer_filter'];
+            cache_users( array_values( array_unique( array_filter( $users ) ) ) );
 
-        $resource = new collection( $task_collection, $task_transformer );
-        $tasks    = $this->get_response( $resource );
-        $tasks    = apply_filters( 'wedevs_pm_after_transformer_list_tasks', $tasks, $task_ids );
+            return array_map( function ( Task $task ) use ( $assignee_rows, $args ) {
+                return self::prepare_list_task( $task, $assignee_rows[ $task->get_id() ] ?? [], $args['list_task_transormer_filter'] );
+            }, $task_collection );
+        } ) ];
+
+        $tasks = apply_filters( 'wedevs_pm_after_transformer_list_tasks', $tasks, $task_ids );
 
         return $tasks;
     }
 
+    /**
+     * A task in the short shape of the list screens, through the
+     * wedevs_pm_list_task_transormer filter unless $filter is false.
+     *
+     * @param Task  $task      Task, with total_comment.
+     * @param array $assignees Its Assignee rows.
+     * @param bool  $filter    Run the filter.
+     *
+     * @return array
+     */
+    public static function prepare_list_task( Task $task, array $assignees, $filter = true ) {
+        $rows = [];
+
+        foreach ( $assignees as $assign ) {
+            $row = (object) array_intersect_key(
+                $assign->to_array(),
+                array_flip( [ 'assigned_to', 'assigned_at', 'completed_at', 'started_at', 'status' ] )
+            );
+
+            $rows[ wp_json_encode( $row ) ] = $row;
+        }
+
+        $rows    = array_values( $rows );
+        $user_id = get_current_user_id();
+
+        $data = [
+            'id'           => (int) $task->id,
+            'title'        => html_entity_decode( $task->title, ENT_QUOTES, 'UTF-8' ),
+            'description'  => [ 'html' => wedevs_pm_get_content( $task->description ), 'content' => $task->description ],
+            'estimation'   => $task->estimation,
+            'start_at'     => wedevs_pm_format_date( $task->start_at ),
+            'due_date'     => wedevs_pm_format_date( $task->due_date ),
+            'complexity'   => $task->complexity,
+            'priority'     => $task->priority,
+            'payable'      => $task->payable,
+            'recurrent'    => $task->recurrent,
+            'parent_id'    => $task->parent_id,
+            'status'       => $task->status,
+            'project_id'   => $task->project_id,
+            'category_id'  => $task->category_id,
+            'created_at'   => wedevs_pm_format_date( $task->created_at ),
+            'completed_at' => wedevs_pm_format_date( $task->completed_at ),
+            'updated_at'   => wedevs_pm_format_date( $task->updated_at ),
+            'task_list_id' => self::list_id_of( $task->get_id() ),
+            'meta'         => [
+                'can_complete_task' => wedevs_pm_has_manage_capability( $user_id )
+                    || wedevs_pm_is_manager( $task->project_id, $user_id )
+                    || $task->created_by == $user_id
+                    || in_array( $user_id, wp_list_pluck( array_filter( $rows, function ( $row ) {
+                        return ! empty( $row->assigned_to );
+                    } ), 'assigned_to' ) ),
+                'total_comment'     => (int) $task->total_comment,
+                'total_sub_task'    => 0,
+                'privacy'           => (int) $task->is_private,
+            ],
+            'assignees'    => [ 'data' => self::list_task_assignees( $rows ) ],
+            'creator'      => self::list_task_creator( $task ),
+            'type'         => self::task_type( $task->id ),
+        ];
+
+        return $filter ? apply_filters( 'wedevs_pm_list_task_transormer', $data, $task ) : $data;
+    }
+
+    /**
+     * Short user rows of a list task's assignees, with assignment dates.
+     *
+     * @param object[] $rows Assignee rows (assigned_to, dates, status).
+     *
+     * @return array
+     */
+    private static function list_task_assignees( array $rows ) {
+        $users = [];
+
+        foreach ( $rows as $assign ) {
+            if ( empty( $assign->assigned_to ) ) continue;
+            $user = get_user_by( 'id', $assign->assigned_to );
+            if ( empty( $user ) ) continue;
+
+            $users[] = self::short_user( $user ) + [
+                'completed_at' => empty( $assign->completed_at ) ? [] : wedevs_pm_format_date( $assign->completed_at ),
+                'started_at'   => empty( $assign->started_at ) ? [] : wedevs_pm_format_date( $assign->started_at ),
+                'assigned_at'  => empty( $assign->assigned_at ) ? [] : wedevs_pm_format_date( $assign->assigned_at ),
+                'status'       => empty( $assign->status ) ? 0 : (int) $assign->status,
+            ];
+        }
+
+        return $users;
+    }
+
+    /**
+     * { data: short user } of a list task's creator; a task without one takes
+     * its project's creator, or the current user.
+     *
+     * @param Task $task Task.
+     *
+     * @return array
+     */
+    private static function list_task_creator( Task $task ) {
+        if ( empty( $task->created_by ) ) {
+            $project = wedevs_pm_get_projects( [ 'id' => $task->project_id ] );
+
+            $task->set_prop( 'created_by', empty( $project['data']['created_by'] ) ? get_current_user_id() : $project['data']['created_by'] );
+        }
+
+        $user = get_user_by( 'id', $task->created_by );
+
+        return $user ? [ 'data' => self::short_user( $user ) ] : [];
+    }
+
+    /**
+     * @param \WP_User $user User.
+     *
+     * @return array
+     */
+    private static function short_user( $user ) {
+        return [
+            'id'                => (int) $user->ID,
+            'username'          => $user->user_login,
+            'nicename'          => $user->user_nicename,
+            'email'             => User_Response::visible_email( $user->ID, $user->user_email ),
+            'profile_url'       => $user->user_url,
+            'display_name'      => $user->display_name,
+            'manage_capability' => (int) wedevs_pm_has_manage_capability($user->ID),
+            'create_capability' => (int) wedevs_pm_has_project_create_capability($user->ID),
+            'avatar_url'        => Avatar::get_url( $user->ID ),
+        ];
+    }
+
     public function duplicate( WP_REST_Request $request ) {
         $task_id    = $request->get_param( 'task_id' );
-        
+
         $task           = $this->get_task( $task_id );
         $list_id        = $task['data']['task_list_id'];
-        $task           = Task::find( $task_id );
-        $task->title    = __( 'Copy ', 'wedevs-project-manager' ) . $task->title;
+        $task           = ( new Task_Store() )->read( $task_id );
+        $task->set_prop( 'title', __( 'Copy ', 'wedevs-project-manager' ) . $task->title );
         $project_id     = $task->project_id;
         $duplicate_task = $this->task_duplicate( $task, $list_id, $project_id );
         $new_task       = $this->get_task( $duplicate_task->id );
 
         do_action( 'wedevs_pm_after_task_duplicate', $new_task, $task  );
 
-        wp_send_json_success( 
+        wp_send_json_success(
             [
                 'task'       => $new_task['data'],
                 'list_id'    => $list_id,
                 'project_id' => $project_id,
 
-            ] 
+            ]
         );
     }
 
@@ -1504,7 +1770,7 @@ class Task_Controller {
             $meta_data    ['project_id'] = $project_id;
         }
 
-        $newTask = $this->replicate( $task, $task_data );
+        $newTask = self::replicate_row( new Task_Store(), $task, $task_data );
 
         $meta = [
             'task_title' => $newTask->title,
@@ -1521,18 +1787,24 @@ class Task_Controller {
             $boardable_data['board_id'] = $list_id;
         }
 
-        foreach ( $task->boardables as $boardable ) {
-            $newBoardables = $this->replicate( $boardable, $boardable_data );
+        $boardables = new Boardable_Store();
+
+        foreach ( $boardables->query( [ 'where' => [ 'boardable_id' => $task->id, 'boardable_type' => 'task' ] ] ) as $boardable ) {
+            self::replicate_row( $boardables, $boardable, $boardable_data );
         }
 
         // Duplicate Assignee in this task
 
-        foreach ( $task->assignees as $assignee ) {
-            $newAssignee = $this->replicate( $assignee, $assignee_data );
+        $assignees = new Assignee_Store();
+
+        foreach ( $assignees->query( [ 'where' => [ 'task_id' => $task->id ] ] ) as $assignee ) {
+            self::replicate_row( $assignees, $assignee, $assignee_data );
         }
 
-        foreach ( $task->metas as $meta ) {
-            $newMeta = $this->replicate( $meta, $meta_data );
+        $metas = new Meta_Store();
+
+        foreach ( $metas->for_entity( 'task', $task->id ) as $meta ) {
+            self::replicate_row( $metas, $meta, $meta_data );
         }
 
         do_action( 'wedevs_cpm_task_duplicate_after', $newTask->id, $list_id, $project_id );
@@ -1541,22 +1813,61 @@ class Task_Controller {
         return $newTask;
     }
 
-    private function replicate( $model, $newValues=null, $fireEvents=false) {
-        $newModel = $model->replicate()->setRelations([]);
+    /**
+     * Copy a row with new values and fresh timestamps, without hooks, as the
+     * ORM's replicate() + save() with events off did.
+     *
+     * @param Base_Store $store  Store of the row.
+     * @param Base_Model $row    Row.
+     * @param array      $values New values.
+     *
+     * @return Base_Model|null
+     */
+    public static function replicate_row( Base_Store $store, Base_Model $row, array $values ) {
+        return $store->create_item( array_merge( array_diff_key( $row->to_array(), array_flip( [ 'id', 'created_at', 'updated_at' ] ) ), $values ), false );
+    }
 
-        if ( $newValues !== null && is_array( $newValues ) ) {
-            foreach ($newValues as $key => $value) {
-                $newModel->{$key} = $value;
-            }
+    /**
+     * Assignee rows of tasks keyed by task id, in id order, as the eager-loaded
+     * assignees relation gave them.
+     *
+     * @param int[] $task_ids Task ids.
+     *
+     * @return array Task id => Assignee[].
+     */
+    private static function assignees_of( array $task_ids ) {
+        $rows = [];
+
+        if ( ! $task_ids ) {
+            return $rows;
         }
 
-        if ( !$fireEvents ) {
-            $newModel->unsetEventDispatcher();
+        foreach ( ( new Assignee_Store() )->query( [ 'where' => [ 'task_id' => array_map( 'intval', $task_ids ) ] ] ) as $assignee ) {
+            $rows[ (int) $assignee->task_id ][] = $assignee;
         }
 
-        if ( $newModel->save() ) {
-            return $newModel;
+        return $rows;
+    }
+
+    /**
+     * Prepared " AND column NOT IN (...)" as the ORM's whereNotIn() built it
+     * (an empty list keeps every row).
+     *
+     * @param string $column Column from code.
+     * @param array  $values Values.
+     *
+     * @return string
+     */
+    private static function not_in( $column, array $values ) {
+        global $wpdb;
+
+        $values = array_values( array_filter( $values, 'is_scalar' ) );
+
+        if ( ! $values ) {
+            return '';
         }
+
+        return $wpdb->prepare( " AND `{$column}` NOT IN (" . implode( ',', array_fill( 0, count( $values ), '%s' ) ) . ')', $values ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders -- column from code.
     }
 
     public function load_more_tasks( WP_REST_Request $request ) {
@@ -1566,11 +1877,11 @@ class Task_Controller {
         $status     = intval( $request->get_param( 'status' ) );
 
         if ( (int) $status ) {
-            $task_ids = $this->get_complete_task_ids( [$list_id], $project_id, $task_ids );   
+            $task_ids = $this->get_complete_task_ids( [$list_id], $project_id, $task_ids );
         } else {
-            $task_ids = $this->get_incomplete_task_ids( [$list_id], $project_id, $task_ids );   
+            $task_ids = $this->get_incomplete_task_ids( [$list_id], $project_id, $task_ids );
         }
-        
+
         $tasks = wedevs_pm_get_tasks( [ 'id' => $task_ids, 'source' => 'more_tasks' ] );
 
         wp_send_json_success(

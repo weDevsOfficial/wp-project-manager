@@ -87,7 +87,7 @@ class User {
 			'id'                => (int) $user->ID,
 			'username'          => $user->user_login,
 			'nicename'          => $user->user_nicename,
-			'email'             => $user->user_email,
+			'email'             => User_Response::visible_email( $user->ID, $user->user_email ),
 			'profile_url'       => $user->user_url,
 			'display_name'      => $user->display_name,
 			'manage_capability' => (int) wedevs_pm_has_manage_capability($user->ID),
@@ -219,6 +219,11 @@ class User {
 
         foreach ( $orders as $key => $value ) {
 			$order[] =  $tb_pj . '.' . esc_sql($key) . ' ' . esc_sql($value);
+        }
+
+        // No allowed column given: keep the default order, not an empty ORDER BY.
+        if ( ! $order ) {
+            return $this;
         }
 
         $this->orderby = "ORDER BY " . implode( ', ', $order);

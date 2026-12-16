@@ -56,6 +56,8 @@ export default function GoogleWorkspacePage() {
   const { status, statusLoading } = useAppSelector(s => s.googleWorkspace)
   const [connecting, setConnecting] = useState(false)
   const [disconnectOpen, setDisconnectOpen] = useState(false)
+  const [disconnecting, setDisconnecting] = useState(false)
+  const [savingDrive, setSavingDrive] = useState(false)
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search)
@@ -77,6 +79,7 @@ export default function GoogleWorkspacePage() {
   useEffect(() => { dispatch(fetchStatus()) }, [dispatch])
 
   async function onConnect() {
+    if (connecting) return
     setConnecting(true)
     const res = await dispatch(getAuthUrl())
     setConnecting(false)
@@ -85,7 +88,10 @@ export default function GoogleWorkspacePage() {
   }
 
   async function onDisconnect() {
+    if (disconnecting) return
+    setDisconnecting(true)
     const res = await dispatch(disconnect())
+    setDisconnecting(false)
     if (disconnect.fulfilled.match(res)) toast.success(__('Google account disconnected.', 'wedevs-project-manager'))
     else toast.error(res.payload || __('Failed to disconnect.', 'wedevs-project-manager'))
   }
@@ -120,15 +126,15 @@ export default function GoogleWorkspacePage() {
               <ShieldCheck className="h-5 w-5 text-green-600" />
               <span>{__('Connected as', 'wedevs-project-manager')} <strong>{status.account_email || __('Google account', 'wedevs-project-manager')}</strong></span>
             </div>
-            <Button className="h-11 px-5" variant="outline" size="sm" onClick={() => setDisconnectOpen(true)}>
+            <Button className="h-11 px-5" variant="outline" size="sm" onClick={() => setDisconnectOpen(true)} busy={disconnecting}>
               <Unlink className="h-4 w-4 mr-1.5" /> {__('Disconnect', 'wedevs-project-manager')}
             </Button>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-4">
             <p className="text-sm text-pm-text-muted">{__('Connect your Google account to browse and attach Drive files to tasks.', 'wedevs-project-manager')}</p>
-            <Button className="h-11 px-5" size="sm" onClick={onConnect} disabled={connecting}>
-              <GoogleColorGlyph width="16" height="16" /> <span className="ml-1.5">{connecting ? __('Redirecting…', 'wedevs-project-manager') : __('Connect Google', 'wedevs-project-manager')}</span>
+            <Button className="h-11 px-5" size="sm" onClick={onConnect} busy={connecting}>
+              <GoogleColorGlyph width="16" height="16" /> <span className="ml-1.5">{__('Connect Google', 'wedevs-project-manager')}</span>
             </Button>
           </div>
         )}
@@ -157,9 +163,12 @@ export default function GoogleWorkspacePage() {
           {status.drive_enabled ? (
             <Switch aria-label={__('Attach Drive files to tasks, comments, discussions and files.', 'wedevs-project-manager')}
               checked={!!status.connected && !!status.drive_user_on}
-              disabled={!status.connected}
+              disabled={!status.connected || savingDrive}
               onCheckedChange={async v => {
+                if (savingDrive) return
+                setSavingDrive(true)
                 const res = await dispatch(saveDrivePref({ drive_on: v }))
+                setSavingDrive(false)
                 if (saveDrivePref.fulfilled.match(res)) {
                   toast.success(v ? __('Google Drive enabled.', 'wedevs-project-manager') : __('Google Drive disabled.', 'wedevs-project-manager'))
                 } else {

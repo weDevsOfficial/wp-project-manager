@@ -1,4 +1,3 @@
-import { Loader2 } from 'lucide-react'
 import { __ } from '@wordpress/i18n';
 import React, { useEffect, useState } from "react";
 import { api } from "@hooks/useApi";
@@ -79,6 +78,7 @@ export default function AutomationModal({
   };
 
   const handleSave = async () => {
+    if (saving) return;
     setSaving(true);
     const actions = {
       type: moveType,
@@ -369,8 +369,8 @@ export default function AutomationModal({
           >
             {__("Cancel", 'wedevs-project-manager')}
           </Button>
-          <Button className="h-11 px-5" size="sm" onClick={handleSave} disabled={saving}>
-            {saving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__("Saving...", 'wedevs-project-manager')}</> : __("Update Automation", 'wedevs-project-manager')}
+          <Button className="h-11 px-5" size="sm" onClick={handleSave} busy={saving}>
+            {__("Update Automation", 'wedevs-project-manager')}
           </Button>
         </DialogFooter>
       </DialogContent>

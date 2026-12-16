@@ -123,8 +123,8 @@ export default function MiniCalendarCard({ calendar }) {
             month_caption: 'flex h-8 w-full items-center justify-center',
             caption_label: 'select-none text-[13px] font-semibold text-pm-text-primary',
             nav: 'absolute inset-x-0 top-0 flex h-8 items-center justify-between',
-            button_previous: 'h-7 w-7 inline-flex items-center justify-center rounded-md text-pm-text-muted hover:bg-pm-hover hover:text-pm-text-primary transition-colors aria-disabled:opacity-40',
-            button_next: 'h-7 w-7 inline-flex items-center justify-center rounded-md text-pm-text-muted hover:bg-pm-hover hover:text-pm-text-primary transition-colors aria-disabled:opacity-40',
+            button_previous: 'h-7 w-7 inline-flex items-center justify-center rounded-md text-pm-text-muted hover:bg-pm-hover hover:text-pm-text-primary aria-disabled:opacity-40',
+            button_next: 'h-7 w-7 inline-flex items-center justify-center rounded-md text-pm-text-muted hover:bg-pm-hover hover:text-pm-text-primary aria-disabled:opacity-40',
             month_grid: 'w-full border-collapse',
             weekdays: 'flex w-full',
             weekday: 'flex-1 select-none text-center text-[11px] font-medium text-pm-text-muted',
@@ -148,7 +148,7 @@ export default function MiniCalendarCard({ calendar }) {
               <button
                 key={d.date}
                 onClick={() => navigate('/my-tasks')}
-                className="w-full flex items-center gap-2 rounded-md px-2 py-1 hover:bg-pm-hover transition-colors text-left"
+                className="w-full flex items-center gap-2 rounded-md px-2 py-1 hover:bg-pm-hover text-left"
               >
                 <span className={cn('w-1.5 h-1.5 rounded-full shrink-0', d.overdue ? 'bg-rose-500' : 'bg-pm-accent')} />
                 <span className="text-[13px] text-pm-text-primary flex-1">{format(parseISO(d.date), 'EEE, MMM d')}</span>

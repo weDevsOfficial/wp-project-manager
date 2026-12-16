@@ -55,7 +55,7 @@ export default function OverduePriorityCard({ items, total = 0 }) {
         <button
           type="button"
           onClick={() => navigate('/my-tasks')}
-          className="mt-3 shrink-0 rounded-lg border border-pm-border py-2 text-[12px] font-medium text-pm-text-muted transition-colors hover:bg-pm-hover hover:text-pm-text-primary"
+          className="mt-3 shrink-0 rounded-lg border border-pm-border py-2 text-[12px] font-medium text-pm-text-muted hover:bg-pm-hover hover:text-pm-text-primary"
         >
           {sprintf( /* translators: %d is the number of tasks not shown in the list. */ _n( 'View %d more', 'View %d more', hidden, 'wedevs-project-manager' ), hidden )}
         </button>

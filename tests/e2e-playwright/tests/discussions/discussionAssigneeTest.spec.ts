@@ -1,6 +1,7 @@
 import { Browser, BrowserContext, Page, test, chromium, expect } from '@playwright/test';
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { ProjectPage } from '../../pages/project';
+import { RolesPage } from '../../pages/roles';
 import { ProjectData, DiscussionData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
@@ -16,7 +17,7 @@ const proj = ProjectData.randomProject();
 const disc = DiscussionData.random();
 let projectId = '';
 let boardId = 0;
-const MEMBER_ID = 3; // pm_manager_user (seeded)
+let MEMBER_ID = 0; // seeded co-worker, made a project member: only members can be attached
 
 async function pmApi(page: Page, method: string, path: string, body?: unknown) {
   return page.evaluate(
@@ -52,6 +53,10 @@ test.beforeAll(async () => {
   await pp.createProject(proj.title, proj.description);
   await pp.openProject(proj.title);
   projectId = pp.currentProjectId();
+  const roles = new RolesPage(page);
+  MEMBER_ID = await roles.resolveUserId(Users.coworkerEmail);
+  expect(MEMBER_ID, 'seeded co-worker user id').toBeGreaterThan(0);
+  expect(await roles.assignRoles(projectId, proj.title, [{ userId: MEMBER_ID, roleId: 2 }]), 'co-worker added as project member').toBe(200);
   boardId =
     (await pmApi(page, 'POST', `projects/${projectId}/discussion-boards`, { title: disc.title, description: disc.body }))
       ?.data?.id ?? 0;

@@ -2,16 +2,20 @@
 
 namespace WeDevs\PM\Common\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Boardable extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    use Model_Events;
+/**
+ * A pm_boardables row: an item (task, list, user, ...) linked to a board.
+ */
+class Boardable extends Base_Model {
 
-    protected $table = 'pm_boardables';
+    const TABLE = 'pm_boardables';
 
-    protected $fillable = [
+    const FIELDS = [
         'board_id',
         'board_type',
         'boardable_id',
@@ -21,12 +25,14 @@ class Boardable extends Eloquent {
         'updated_by',
     ];
 
-    public static function latest_order( $board_id, $board_type, $boardable_type ) {
-        $boardable = self::where( 'board_id', $board_id )
-            ->where( 'board_type', $board_type )
-            ->where( 'boardable_type', $boardable_type )
-            ->orderBy( 'order', 'DESC' )
-            ->first();
-        return $boardable ? $boardable->order : 0;
+    /**
+     * @param array|object $data Row.
+     */
+    public function __construct( $data = [] ) {
+        parent::__construct( $data );
+
+        if ( isset( $this->data['id'] ) ) {
+            $this->data['id'] = (int) $this->data['id'];
+        }
     }
 }

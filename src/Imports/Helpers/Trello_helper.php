@@ -23,18 +23,18 @@ class Trello_helper {
         }
 
         public function remote_addr($source,$querystring){
-            $url_string = '';
-            if(is_array($querystring) && !empty($querystring)){
-                foreach($querystring as $qs_key => $qs_val){
-                    $url_string .= $qs_key . '=' . $qs_val . '&' ;
-                }
-            }
-            $url = $this->api . $source . '?' . $url_string . $this->key_bind ;
-            return $url ;
+            $query = is_array( $querystring ) ? $querystring : [];
+            $query['key']   = $this->api_key;
+            $query['token'] = $this->token;
+            return $this->api . $source . '?' . http_build_query( $query, '', '&', PHP_QUERY_RFC3986 );
         }
 
         public function make_request($source,$querystring,$calback){
-        // Use WordPress HTTP API instead of cURL
+        // Ids in the path come from the request: only Trello-style
+        // alphanumeric segments may reach the API URL.
+        if ( ! preg_match( '#^[A-Za-z0-9]+(/[A-Za-z0-9]+)*$#', (string) $source ) ) {
+            return $calback( wp_json_encode( [ 'error' => 'invalid_request' ] ) );
+        }
         $url = $this->remote_addr($source,$querystring);
 
         // Make the request using wp_remote_get
@@ -62,7 +62,7 @@ class Trello_helper {
 
         public function get_trello_boards($trello_user){
             return $this->make_request(
-                'members/' . $trello_user->idMember . '/boards',
+                'members/' . ( isset( $trello_user->idMember ) && is_scalar( $trello_user->idMember ) ? $trello_user->idMember : '' ) . '/boards',
                 [
                     'fields' => 'id,name,desc,closed,dateLastActivity,memberships'
                 ],
@@ -74,7 +74,7 @@ class Trello_helper {
         public function get_trello_lists($trello_boards){
             $trello_lists = [];
             if(!empty($trello_boards)){
-                foreach($trello_boards as $tb){
+                foreach( (array) $trello_boards as $tb){
                     $trello_lists[$tb->id] =$this->make_request(
                         'boards/' . $tb->id . '/lists',
                         [],
@@ -89,8 +89,8 @@ class Trello_helper {
         public function get_trello_cards($trello_lists){
             $trello_cards = [];
             if(!empty($trello_lists)){
-                foreach($trello_lists as $trlst){
-                    foreach ($trlst as $tl) {
+                foreach( (array) $trello_lists as $trlst){
+                    foreach( (array) $trlst as $tl) {
                          $card_res = $this->make_request(
                                 'lists/' . $tl->id . '/cards',
                                 [
@@ -110,9 +110,9 @@ class Trello_helper {
 
         public function get_trello_checklist($trello_cards){
         $trello_checklists_arr = [];
-        foreach($trello_cards as $tcs){
+        foreach( (array) $trello_cards as $tcs){
             if(!empty($tcs)){
-                foreach($tcs as $tc){
+                foreach( (array) $tcs as $tc){
                     $checklists_res = $this->make_request(
                         'cards/' . $tc->id . '/checklists',
                         [
@@ -123,8 +123,8 @@ class Trello_helper {
                         });
                     if(!empty($checklists_res)){
                         $checkItem = [];
-                        foreach($checklists_res as $checklists_re){
-                            foreach($checklists_re->checkItems as $checkItems){
+                        foreach( (array) $checklists_res as $checklists_re){
+                            foreach( (array) $checklists_re->checkItems as $checkItems){
                                 $curcheckItems = new \stdClass();
                                 $curcheckItems->id = $checkItems->id ;
                                 $curcheckItems->idBoard = $checklists_re->idBoard ;
@@ -144,9 +144,9 @@ class Trello_helper {
 
         public function get_trello_users($trello_cards){
             $trello_users_arr = [];
-            foreach($trello_cards as $tcs){
+            foreach( (array) $trello_cards as $tcs){
                 if(!empty($tcs)){
-                    foreach($tcs as $tc){
+                    foreach( (array) $tcs as $tc){
                         $user_res = $this->make_request(
                             'cards/' . $tc->id . '/members',
                             [

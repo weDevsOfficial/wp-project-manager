@@ -1,10 +1,18 @@
 import { __ } from '@wordpress/i18n'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Plus, ListPlus, Flag } from 'lucide-react'
 import { useAppDispatch } from '@store/index'
 import { setCreateSheetOpen, fetchCategories, fetchRoles } from '@store/projectsSlice'
-import { usePermissions } from '@hooks/usePermissions'
+import { usePermissions, pmUserCan } from '@hooks/usePermissions'
+import { useApi } from '@hooks/useApi'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuTrigger,
+} from '@components/ui/dropdown-menu'
 import { Button } from '@components/ui/button'
 import { Badge } from '@components/ui/badge'
 import { cn } from '@lib/utils'
@@ -28,9 +36,23 @@ function greeting() {
 export default function DashboardHeader({ user, onTaskCreated, range, onRangeChange, loading }) {
   const navigate = useNavigate()
   const dispatch = useAppDispatch()
-  const { canCreate, canManage, isManagerAnywhere } = usePermissions()
-  const canManageMilestone = canManage || isManagerAnywhere
+  const { canCreate } = usePermissions()
   const [newTaskOpen, setNewTaskOpen] = useState(false)
+  const api = useApi()
+  // The user's open projects with their role settings, to show only the create
+  // buttons the server would accept (it still checks every request).
+  const [projects, setProjects] = useState(null)
+
+  useEffect(() => {
+    let alive = true
+    api.get('projects', { select: 'id, title', with: 'assignees', status: 'incomplete', per_page: 100 })
+      .then((res) => { if (alive) setProjects(res?.data ?? []) })
+      .catch(() => { if (alive) setProjects([]) })
+    return () => { alive = false }
+  }, [])
+
+  const taskProjects = (projects ?? []).filter((p) => pmUserCan('create_task', p))
+  const milestoneProjects = (projects ?? []).filter((p) => pmUserCan('create_milestone', p))
 
   const openNewProject = () => {
     // ProjectsPage normally loads these on mount; fetch here so the
@@ -83,8 +105,8 @@ export default function DashboardHeader({ user, onTaskCreated, range, onRangeCha
                 disabled={loading}
                 aria-pressed={range === r.v}
                 className={cn(
-                  'px-2.5 py-1 rounded-md text-[12px] font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40',
-                  range === r.v ? 'bg-card text-pm-text-primary shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary',
+                  'px-2.5 py-1 rounded-md text-[12px] font-medium focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-pm-accent/40',
+                  range === r.v ? 'bg-card text-pm-text-primary shadow-xs' : 'text-pm-text-muted hover:text-pm-text-primary',
                 )}
               >
                 {r.label}
@@ -92,17 +114,34 @@ export default function DashboardHeader({ user, onTaskCreated, range, onRangeCha
             ))}
           </div>
         )}
-        {/* New Task — any user, matches MyTasksPage (ungated) */}
-        <Button variant="outline" size="sm" onClick={() => setNewTaskOpen(true)} className="gap-1.5 h-11 px-5">
-          <ListPlus className="w-4 h-4" />
-          {__('New Task', 'wedevs-project-manager')}
-        </Button>
-        {/* Milestone — manager only; creation is project-scoped, so route to projects */}
-        {canManageMilestone && (
-          <Button variant="outline" size="sm" onClick={() => navigate('/projects')} className="gap-1.5 h-11 px-5 hidden sm:inline-flex">
-            <Flag className="w-4 h-4" />
-            {__('Milestone', 'wedevs-project-manager')}
+        {taskProjects.length > 0 && (
+          <Button variant="outline" size="sm" onClick={() => setNewTaskOpen(true)} className="gap-1.5 h-11 px-5">
+            <ListPlus className="w-4 h-4" />
+            {__('New Task', 'wedevs-project-manager')}
           </Button>
+        )}
+        {/* Milestones belong to a project: pick one the user may add milestones to. */}
+        {milestoneProjects.length > 0 && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button data-testid="pm-dashboard-new-milestone" variant="outline" size="sm" className="gap-1.5 h-11 px-5 hidden sm:inline-flex">
+                <Flag className="w-4 h-4" />
+                {__('Milestone', 'wedevs-project-manager')}
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-64 max-h-72 overflow-y-auto">
+              <DropdownMenuLabel>{__('Add a milestone to', 'wedevs-project-manager')}</DropdownMenuLabel>
+              {milestoneProjects.map((p) => (
+                <DropdownMenuItem
+                  key={p.id}
+                  data-testid="pm-dashboard-new-milestone-project"
+                  onClick={() => navigate(`/projects/${p.id}/milestones?new=1`)}
+                >
+                  <span className="truncate">{p.title}</span>
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
         {/* New Project — admin/manager only, opens the shared ProjectCreateSheet */}
         {canCreate && (

@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
 import React, { useState, useCallback } from 'react';
-import { useAppDispatch } from '@store/index';
+import { useAppDispatch, useAppSelector } from '@store/index';
 import { saveGeneral } from '@store/settingsSlice';
 import { useToast } from '@hooks/useToast';
 import { Button } from '@components/ui/button';
@@ -27,6 +27,7 @@ const termsToHtml = (value) => {
 export default function InvoiceSettingsTab() {
   const toast = useToast();
   const dispatch = useAppDispatch();
+  const saving = useAppSelector((s) => s.settings.generalSaving);
   const [isDirty, setIsDirty] = useState(false);
 
   const [themeColor, setThemeColor] = useState(() => getInv('theme_color', '#82b541'));
@@ -77,6 +78,7 @@ export default function InvoiceSettingsTab() {
 
   const onSubmit = async (e) => {
     e.preventDefault();
+    if (saving) return;
     if (paypalMailInvalid) {
       toast.error(__('Enter a valid PayPal email address.', 'wedevs-project-manager'), __('For example name@example.com.', 'wedevs-project-manager'));
       return;
@@ -340,7 +342,7 @@ export default function InvoiceSettingsTab() {
       </div>
 
       <div className="flex items-center gap-3">
-        <Button className="h-11 px-5" type="submit" disabled={!isDirty}>
+        <Button className="h-11 px-5" type="submit" disabled={!isDirty} busy={saving}>
           {__('Save Changes', 'wedevs-project-manager')}
         </Button>
         {isDirty && (

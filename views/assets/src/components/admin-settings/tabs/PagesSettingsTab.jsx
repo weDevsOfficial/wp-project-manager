@@ -1,4 +1,3 @@
-import { Loader2 } from 'lucide-react'
 import { __ } from '@wordpress/i18n';
 import React, { useState, useEffect } from 'react'
 import { useAppDispatch } from '@store/index'
@@ -36,6 +35,7 @@ export default function PagesSettingsTab() {
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (saving) return
     setSaving(true)
     try {
       const valueToSave = frontEndPage === 'none' ? '' : frontEndPage
@@ -82,8 +82,8 @@ export default function PagesSettingsTab() {
       </div>
 
       <div className="flex items-center gap-3">
-        <Button className="h-11 px-5" type="submit" disabled={!isDirty || saving}>
-          {saving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save Changes', 'wedevs-project-manager')}
+        <Button className="h-11 px-5" type="submit" disabled={!isDirty} busy={saving}>
+          {__('Save Changes', 'wedevs-project-manager')}
         </Button>
         {isDirty && (
           <span className="text-sm text-pm-text-muted">

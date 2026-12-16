@@ -3,9 +3,8 @@
 namespace WeDevs\PM\Task\Observers;
 
 use WeDevs\PM\Core\Database\Model_Observer;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Task\Models\Task;
-use Carbon\Carbon;
 
 
 class Task_Observer extends Model_Observer {
@@ -35,8 +34,8 @@ class Task_Observer extends Model_Observer {
         $this->log_activity( $resource, 'delete_task', 'delete', $meta );
     }
 
-    public function updated( $resource ) {
-        $this->call_attribute_methods( $resource );
+    public function updated( $resource, $old = null ) {
+        $this->call_attribute_methods( $resource, $old );
     }
 
     public function title( Task $item, $old_value ) {
@@ -74,7 +73,7 @@ class Task_Observer extends Model_Observer {
         $meta = [
             'task_title'        => $item->title,
             'task_start_at_old' => $old_value,
-            'task_start_at_new' => $item->start_at instanceof Carbon ? $item->start_at->toDateTimeString() : null,
+            'task_start_at_new' => $item->start_at ? (string) $item->start_at : null,
         ];
 
         $this->log_activity( $item, 'update_task_start_at_date', 'update', $meta );
@@ -84,7 +83,7 @@ class Task_Observer extends Model_Observer {
         $meta = [
             'task_title'        => $item->title,
             'task_due_date_old' => $old_value,
-            'task_due_date_new' => $item->due_date instanceof Carbon ? $item->due_date->toDateTimeString() : null,
+            'task_due_date_new' => $item->due_date ? (string) $item->due_date : null,
         ];
 
         do_action( 'wedevs_pm_task_due_date_update', $meta['task_due_date_new'], $old_value, $item );
@@ -156,7 +155,7 @@ class Task_Observer extends Model_Observer {
     }
 
     public static function log_activity( Task $item, $action, $action_type, $meta = null ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,

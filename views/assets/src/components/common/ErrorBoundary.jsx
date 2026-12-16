@@ -15,6 +15,12 @@ export class ErrorBoundary extends React.Component {
     console.error('[PM] App render error:', error, info)
   }
 
+  componentDidUpdate(prevProps) {
+    if (this.state.hasError && prevProps.resetKey !== this.props.resetKey) {
+      this.setState({ hasError: false, error: null })
+    }
+  }
+
   render() {
     if (this.state.hasError) {
       const __ = typeof window.__ === 'function' ? window.__ : (t) => t

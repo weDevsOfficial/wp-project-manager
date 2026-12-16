@@ -3,7 +3,8 @@
 namespace WeDevs\PM\GitHub\Controllers;
 
 use WP_REST_Request;
-use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\Settings\DataStore\Settings_Store;
+use WeDevs\PM\REST\RestController;
 
 /**
  * GitHub Preview Controller
@@ -11,7 +12,19 @@ use WeDevs\PM\Settings\Models\Settings;
  * Handles fetching GitHub issue/PR preview data via the GitHub API.
  * Supports both authenticated (token) and unauthenticated requests.
  */
-class GitHub_Preview_Controller {
+class GitHub_Preview_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'POST', 'github/preview', 'preview', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'github/batch-preview', 'batch_preview', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'github/test-connection', 'test_connection', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+    }
+
 
     /**
      * Get the saved GitHub access token from settings.
@@ -19,9 +32,7 @@ class GitHub_Preview_Controller {
      * @return string|false
      */
     private function get_saved_token() {
-        $setting = Settings::where( 'key', 'github_access_token' )
-            ->whereNull( 'project_id' )
-            ->first();
+        $setting = ( new Settings_Store() )->find_global( 'github_access_token' );
 
         if ( $setting && ! empty( $setting->value ) ) {
             return $setting->value;
@@ -36,9 +47,7 @@ class GitHub_Preview_Controller {
      * @return bool
      */
     private function is_previews_enabled() {
-        $setting = Settings::where( 'key', 'github_enable_previews' )
-            ->whereNull( 'project_id' )
-            ->first();
+        $setting = ( new Settings_Store() )->find_global( 'github_enable_previews' );
 
         if ( $setting ) {
             return ! in_array( $setting->value, [ false, 'false', '0', 0 ], true );

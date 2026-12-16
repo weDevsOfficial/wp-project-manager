@@ -236,6 +236,7 @@ export function ProjectCreateSheet() {
   // ── Submit ──────────────────────────────────────────────
 
   const handleSubmit = useCallback(async () => {
+    if (isSaving) return
     // Ensure title is a string before calling .trim()
     const titleStr = String(title || '').trim()
     if (!titleStr) {
@@ -280,7 +281,7 @@ export function ProjectCreateSheet() {
     } catch {
       toast.error(isEditMode ? __('Failed to update project', 'wedevs-project-manager') : __('Failed to create project', 'wedevs-project-manager'))
     }
-  }, [dispatch, title, description, categoryId, color, selectedUsers, notifyUsers, toast, __, isEditMode, editProject])
+  }, [dispatch, title, description, categoryId, color, selectedUsers, notifyUsers, toast, __, isEditMode, editProject, isSaving])
 
   // ── Render ──────────────────────────────────────────────
 
@@ -321,12 +322,13 @@ export function ProjectCreateSheet() {
               id="project-title"
               placeholder={__('Enter project name', 'wedevs-project-manager')}
               value={String(title || '')}
+              maxLength={255}
               onChange={(e) => {
                 setTitle(e.target.value)
                 if ((e.target.value || '').trim()) setTitleError('')
               }}
               className={cn(
-                'flex h-11 w-full rounded-md border border-input bg-background text-foreground px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
+                'flex h-11 w-full rounded-md border border-input bg-background text-foreground px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
                 titleError && 'border-destructive'
               )}
             />
@@ -399,7 +401,7 @@ export function ProjectCreateSheet() {
                   {__('Search and add members...', 'wedevs-project-manager')}
                 </Button>
               </PopoverTrigger>
-              <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
+              <PopoverContent className="w-(--radix-popover-trigger-width) p-0" align="start">
                 <Command shouldFilter={false}>
                   <CommandInput
                     placeholder={__('Search users...', 'wedevs-project-manager')}
@@ -420,7 +422,7 @@ export function ProjectCreateSheet() {
                           {__('No user found named', 'wedevs-project-manager')}{' '}
                           <span className="font-medium text-pm-text-primary">&quot;{searchQuery}&quot;</span>
                         </p>
-                        <Button className="h-11 px-5" type="button" size="sm" onClick={openCreateUserDialog}>
+                        <Button className="h-8 px-3 text-[13px]" type="button" size="sm" onClick={openCreateUserDialog}>
                           <UserPlus className="h-4 w-4 mr-1" />{__('Create User', 'wedevs-project-manager')}
                         </Button>
                       </div>
@@ -467,7 +469,7 @@ export function ProjectCreateSheet() {
                   </thead>
                   <tbody>
                     {selectedUsers.map((user) => (
-                      <tr key={user.id} className="group border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors">
+                      <tr key={user.id} className="group border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40">
                         <td className="px-3 py-2">
                           <div className="flex items-center gap-2">
                             <UserAvatar user={{ ...user, display_name: getUserName(user) }} size="md" />
@@ -495,7 +497,7 @@ export function ProjectCreateSheet() {
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:text-destructive hover:bg-destructive/10"
+                            className="h-7 w-7 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:text-destructive hover:bg-destructive/10"
                             onClick={() => handleRemoveUser(user.id)}
                             aria-label={sprintf(/* translators: %s is the user's name. */ __('Remove %s', 'wedevs-project-manager'), getUserName(user))}
                           >
@@ -535,11 +537,8 @@ export function ProjectCreateSheet() {
           >
             {__('Cancel', 'wedevs-project-manager')}
           </Button>
-          <Button data-testid="pm-project-sheet-submit" className="h-11 px-5" onClick={handleSubmit} disabled={isSaving}>
-            {isSaving && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
-            {isSaving
-              ? (isEditMode ? __('Updating...', 'wedevs-project-manager') : __('Creating...', 'wedevs-project-manager'))
-              : (isEditMode ? __('Update Project', 'wedevs-project-manager') : __('Create Project', 'wedevs-project-manager'))}
+          <Button data-testid="pm-project-sheet-submit" className="h-11 px-5" onClick={handleSubmit} busy={isSaving}>
+            {isEditMode ? __('Update Project', 'wedevs-project-manager') : __('Create Project', 'wedevs-project-manager')}
           </Button>
         </SheetFooter>
       </SheetContent>

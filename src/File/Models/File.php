@@ -2,43 +2,28 @@
 
 namespace WeDevs\PM\File\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\User\Models\User;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Common\Models\Board;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class File extends Eloquent {
-    use Model_Events;
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    protected $table = 'pm_files';
+/**
+ * A file row (pm_files): an attachment on a task, list, discussion or
+ * comment, or an item of the project's file manager.
+ */
+class File extends Base_Model {
 
-    protected $fillable = [
+    const TABLE = 'pm_files';
+
+    const FIELDS = [
         'fileable_id',
         'fileable_type',
         'parent',
         'type',
         'attachment_id',
-        'parent',
         'project_id',
         'created_by',
-        'updated_by'
+        'updated_by',
     ];
-
-    public function comment() {
-        return $this->hasOne( 'WeDevs\PM\Comment\Models\Comment', 'id', 'fileable_id');
-    }
-
-    public function meta() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'entity_id' )->where('entity_type', 'file');
-    }
-
-    public function children() {
-        return $this->hasMany( $this, 'parent' );
-    }
-
-
-
-
-
 }

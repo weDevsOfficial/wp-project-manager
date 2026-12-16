@@ -89,6 +89,34 @@ export function extractDateStr(field) {
   return field.date ?? field.datetime ?? null
 }
 
+// Task list sort keys offered on the task lists page (?sort=).
+export const TASK_SORTS = ['due', 'priority', 'title', 'newest']
+
+/**
+ * Tasks in the order of a TASK_SORTS key; '' or unknown keeps the given order.
+ * Due date: soonest first, no date last. Priority: highest first.
+ */
+export function sortTaskList(tasks, key) {
+  if (!TASK_SORTS.includes(key)) return tasks
+  const time = (field) => {
+    const s = extractDateStr(field)
+    const t = s ? Date.parse(String(s).replace(' ', 'T')) : NaN
+    return isNaN(t) ? null : t
+  }
+  const compare = {
+    due: (a, b) => {
+      const x = time(a.due_date)
+      const y = time(b.due_date)
+      if (x === null) return y === null ? 0 : 1
+      return y === null ? -1 : x - y
+    },
+    priority: (a, b) => PRIORITY_SLUGS.indexOf(taskPriority(b.priority) ?? 'medium') - PRIORITY_SLUGS.indexOf(taskPriority(a.priority) ?? 'medium'),
+    title: (a, b) => String(a.title ?? '').localeCompare(String(b.title ?? ''), undefined, { sensitivity: 'base', numeric: true }),
+    newest: (a, b) => (time(b.created_at) ?? 0) - (time(a.created_at) ?? 0),
+  }[key]
+  return [...tasks].sort(compare)
+}
+
 /**
  * Format a PM date field for display.
  * Returns empty string if no valid date.

@@ -1,4 +1,3 @@
-import { Loader2 } from 'lucide-react'
 import { __ } from '@wordpress/i18n';
 import React, { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import { useNavigate, useLocation, useSearchParams } from "react-router-dom";
@@ -126,6 +125,8 @@ export default function MyTasksPage() {
   const [taskStartDate, setTaskStartDate] = useState("");
   const [taskEndDate, setTaskEndDate] = useState("");
   const [taskDateError, setTaskDateError] = useState("");
+  // The filters the shown tasks were fetched with; Filter stays off until the draft differs.
+  const [appliedTaskFilters, setAppliedTaskFilters] = useState(() => JSON.stringify(["", "", "", ""]));
 
   const [newTaskOpen, setNewTaskOpen] = useState(false);
 
@@ -243,6 +244,7 @@ export default function MyTasksPage() {
         setTasks(res.data ?? []);
         setTaskTotalPages(res.meta?.total_page ?? 1);
         setTaskPage(page);
+        setAppliedTaskFilters(JSON.stringify([debouncedSearch, filterProjectId, taskStartDate, taskEndDate]));
       } catch {
         if (seq !== fetchSeqRef.current) return;
         setLoadFailed(true);
@@ -257,6 +259,11 @@ export default function MyTasksPage() {
     setTaskEndDate("");
     setTaskDateError("");
   }, [activeTab]);
+
+  // An invalid range keeps Filter on so a click can explain the error.
+  const taskFiltersUnchanged =
+    appliedTaskFilters === JSON.stringify([searchTitle.trim(), filterProjectId, taskStartDate, taskEndDate]) &&
+    !(taskStartDate && taskEndDate && taskStartDate > taskEndDate);
 
   useEffect(() => {
     const tab = TABS.find((t) => t.key === activeTab);
@@ -320,7 +327,7 @@ export default function MyTasksPage() {
   }, [userId, activeTab]);
 
   const loadMoreActivities = useCallback(async () => {
-    if (!userId) return;
+    if (!userId || actLoading) return;
     setActLoading(true);
     const nextPage = actPage + 1;
     try {
@@ -336,7 +343,7 @@ export default function MyTasksPage() {
       setActPage(nextPage);
     } catch {}
     setActLoading(false);
-  }, [api, userId, actPage]);
+  }, [api, userId, actPage, actLoading]);
 
   const calYear = calDate.getFullYear();
   const calMonth = calDate.getMonth();
@@ -390,7 +397,7 @@ export default function MyTasksPage() {
   const [reportDates, setReportDates] = useState({ start: reportStart, end: reportEnd });
 
   const fetchReport = useCallback(() => {
-    if (!userId || !proApi) return;
+    if (!userId || !proApi || reportLoading) return;
     const pickBoth = __("Pick a start and an end date to run the report.", 'wedevs-project-manager');
     if (!reportStart || !reportEnd) {
       setShowReportDateError(true);
@@ -427,7 +434,7 @@ export default function MyTasksPage() {
       })
       .catch(() => setReportData(null))
       .finally(() => setReportLoading(false));
-  }, [userId, proApi, reportStart, reportEnd, toast, __]);
+  }, [userId, proApi, reportStart, reportEnd, reportLoading, toast, __]);
 
   // Run once on opening Reports, and again when the viewed user changes; a ref
   // keyed by user stops a failed request from retrying in a loop.
@@ -438,6 +445,17 @@ export default function MyTasksPage() {
     autoRunFor.current = userId;
     fetchReport();
   }, [activeTab, userId, reportStart, reportEnd, fetchReport]);
+
+  // A row's quick action saved: apply the server's fields, and drop the row
+  // when the viewed user is no longer assigned (it is no longer "their" task).
+  const handleTaskPatched = useCallback((taskId, patch) => {
+    setTasks((prev) => prev.flatMap((t) => {
+      if (t.id !== taskId) return [t];
+      const next = { ...t, ...patch };
+      const list = Array.isArray(next.assignees) ? next.assignees : (next.assignees?.data ?? []);
+      return userId && !list.some((a) => String(a.id) === String(userId)) ? [] : [next];
+    }));
+  }, [userId]);
 
   const handleOpenTask = useCallback(
     (task) => {
@@ -547,9 +565,9 @@ export default function MyTasksPage() {
                 if (tab.pro && !isPro) { if (canSeeUpgrade) setProModalOpen(true); return; }
                 setActiveTab(tab.key);
               }}
-              className={`relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200 ${
+              className={`relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ${
                 isActive
-                  ? "bg-background text-pm-accent shadow-sm"
+                  ? "bg-background text-pm-accent shadow-xs"
                   : "text-pm-text-muted hover:text-pm-text-primary"
               }`}
             >
@@ -621,7 +639,7 @@ export default function MyTasksPage() {
                   <Filter className="h-4 w-4" />
                   {__('Activity Filter', 'wedevs-project-manager')}
                 </span>
-                {(overviewStartDate || overviewEndDate) && (
+                {(overviewStartDate || overviewEndDate || appliedFilterDates.start || appliedFilterDates.end) && (
                   <Button variant="outline" size="sm" className="h-11 text-sm gap-1" onClick={() => { setOverviewStartDate(''); setOverviewEndDate(''); setAppliedFilterDates({ start: '', end: '' }) }}>
                     <X className="h-3.5 w-3.5" />{__('Clear', 'wedevs-project-manager')}
                   </Button>
@@ -644,7 +662,7 @@ export default function MyTasksPage() {
                     className="h-11 text-sm w-auto sm:w-40"
                   />
                 </div>
-                <Button size="sm" className="h-11 text-sm gap-1" onClick={() => setAppliedFilterDates({ start: overviewStartDate, end: overviewEndDate })}>
+                <Button size="sm" className="h-11 text-sm gap-1" disabled={(overviewStartDate || '') === (appliedFilterDates.start || '') && (overviewEndDate || '') === (appliedFilterDates.end || '')} onClick={() => setAppliedFilterDates({ start: overviewStartDate, end: overviewEndDate })}>
                   <Filter className="h-4 w-4" />{__('Filter', 'wedevs-project-manager')}
                 </Button>
               </div>
@@ -723,6 +741,7 @@ export default function MyTasksPage() {
                         axisLine={false}
                         tick={{ fontSize: 10 }}
                         interval={Math.floor(graph.length / 5)}
+                        padding={{ left: 20, right: 20 }}
                       />
                       <Tooltip />
                       <Line type="monotone" dataKey="tasks" style={{ stroke: STATUS_TONES.current.fill }} strokeWidth={2} dot={false} name={__("Tasks", 'wedevs-project-manager')} />
@@ -800,7 +819,7 @@ export default function MyTasksPage() {
                 </label>
                 <DatePicker value={reportEnd} onChange={(v) => { setReportEnd(v); setShowReportDateError(false) }} className={cn("h-11 text-sm w-auto sm:w-36", showReportDateError && !reportEnd && "border-red-500 ring-1 ring-red-500")} />
               </div>
-              <Button size="sm" className="h-11" onClick={fetchReport}>{__("Run Report", 'wedevs-project-manager')}</Button>
+              <Button size="sm" className="h-11" onClick={fetchReport} busy={reportLoading}>{__("Run Report", 'wedevs-project-manager')}</Button>
             </div>
             <EmptyState
               className="py-12"
@@ -824,7 +843,7 @@ export default function MyTasksPage() {
                 </label>
                 <DatePicker value={reportEnd} onChange={(v) => { setReportEnd(v); setShowReportDateError(false) }} className={cn("h-11 text-sm w-auto sm:w-36", showReportDateError && !reportEnd && "border-red-500 ring-1 ring-red-500")} />
               </div>
-              <Button size="sm" className="h-11" onClick={fetchReport}>{__("Run Report", 'wedevs-project-manager')}</Button>
+              <Button size="sm" className="h-11" onClick={fetchReport} busy={reportLoading} disabled={reportStart === reportDates.start && reportEnd === reportDates.end}>{__("Run Report", 'wedevs-project-manager')}</Button>
             </div>
 
             <div className="flex items-center gap-3">
@@ -950,7 +969,7 @@ export default function MyTasksPage() {
                         </tr></thead>
                         <tbody>
                           {allProj.map((p, i) => (
-                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors">
+                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40">
                               <td className="px-4 py-2 font-medium max-w-[200px] truncate" title={p.project?.title || ""}>{p.project?.title || "—"}</td>
                               <td className="px-4 py-2 text-pm-text-muted">{p.assigned_tasks || 0}</td>
                               <td className="px-4 py-2 text-pm-text-muted">{p.completed_tasks || 0}</td>
@@ -974,7 +993,7 @@ export default function MyTasksPage() {
                         </tr></thead>
                         <tbody>
                           {taskTypes.map((t, i) => (
-                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors">
+                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40">
                               <td className="px-4 py-2 font-medium">{t.type || "—"}</td>
                               <td className="px-4 py-2 text-pm-text-muted">{t.assigned || 0}</td>
                               <td className="px-4 py-2 text-pm-text-muted">{t.est_hours || "0:00"}</td>
@@ -999,7 +1018,7 @@ export default function MyTasksPage() {
                         </tr></thead>
                         <tbody>
                           {subtasksAll.map((st, i) => (
-                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors">
+                            <tr key={i} className="border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40">
                               <td className="px-4 py-2 text-pm-text-muted">{st.completed_at_display || "N/A"}</td>
                               <td className="px-4 py-2 max-w-[180px] truncate" title={st.parent_task_title || ""}>{st.parent_task_title || "—"}</td>
                               <td className="px-4 py-2 font-medium max-w-[180px] truncate" title={st.title}>{st.title}</td>
@@ -1027,7 +1046,7 @@ export default function MyTasksPage() {
                 value={searchTitle}
                 onChange={(e) => setSearchTitle(e.target.value)}
                 placeholder={__("Search by Task Title", 'wedevs-project-manager')}
-                className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-none !border-0 !p-0 !shadow-none"
+                className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-hidden !border-0 !p-0 !shadow-none"
                 onKeyDown={(e) => {
                   if (e.key === "Enter") fetchTasks(1);
                 }}
@@ -1072,7 +1091,10 @@ export default function MyTasksPage() {
             <Button
               variant="outline"
               size="sm"
+              busy={loading}
+              disabled={taskFiltersUnchanged}
               onClick={() => {
+                if (loading) return;
                 if (taskStartDate && taskEndDate && taskStartDate > taskEndDate) {
                   setTaskDateError(__("Start Date cannot be greater than End Date.", 'wedevs-project-manager'));
                   toast.error(__("Start Date cannot be greater than End Date.", 'wedevs-project-manager'));
@@ -1185,6 +1207,7 @@ export default function MyTasksPage() {
                       <CalendarIcon className="h-3.5 w-3.5" />
                       {activeTab === "complete" ? __("Completed", 'wedevs-project-manager') : __("Due Date", 'wedevs-project-manager')}
                     </div>
+                    <div aria-hidden="true" />
                   </div>
                   {tasks.map((task) => (
                     <MyTaskRow
@@ -1193,6 +1216,8 @@ export default function MyTasksPage() {
                       projectTitle={task.project?.data?.title || ""}
                       onToggle={handleToggleTask}
                       onOpen={() => handleOpenTask(task)}
+                      onPatched={handleTaskPatched}
+                      viewUser={userId ? { id: userId } : null}
                     />
                   ))}
                 </div>
@@ -1249,7 +1274,7 @@ export default function MyTasksPage() {
                 return (
                   <div
                     key={act.id || i}
-                    className="flex items-start gap-3 py-2.5 px-4 hover:bg-pm-hover/50 rounded-lg transition-colors"
+                    className="flex items-start gap-3 py-2.5 px-4 hover:bg-pm-hover/50 rounded-lg"
                   >
                     <div className={cn('h-7 w-7 rounded-md flex items-center justify-center shrink-0 -mt-1', tone)}>
                       <Icon className="h-3.5 w-3.5" />
@@ -1264,7 +1289,7 @@ export default function MyTasksPage() {
                         <button
                           type="button"
                           onClick={() => navigate('/my-tasks')}
-                          className="font-medium text-pm-text-primary hover:text-pm-accent transition-colors cursor-pointer align-baseline"
+                          className="font-medium text-pm-text-primary hover:text-pm-accent cursor-pointer align-baseline"
                         >
                           {actor.display_name || 'Unknown'}
                         </button>{' '}
@@ -1272,7 +1297,7 @@ export default function MyTasksPage() {
                           <button
                             type="button"
                             onClick={handleResourceClick}
-                            className="text-pm-text-muted hover:text-pm-accent transition-colors cursor-pointer text-left align-baseline"
+                            className="text-pm-text-muted hover:text-pm-accent cursor-pointer text-left align-baseline"
                           >
                             {parseActivityMessage(act)}
                           </button>
@@ -1293,9 +1318,9 @@ export default function MyTasksPage() {
                     variant="outline"
                     size="sm"
                     onClick={loadMoreActivities}
-                    disabled={actLoading}
+                    busy={actLoading}
                   >
-                    {actLoading ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__("Loading...", 'wedevs-project-manager')}</> : __("Load more", 'wedevs-project-manager')}
+                    {__("Load more", 'wedevs-project-manager')}
                   </Button>
                 </div>
               )}

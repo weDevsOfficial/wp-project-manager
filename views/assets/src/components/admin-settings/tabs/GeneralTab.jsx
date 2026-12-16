@@ -9,7 +9,7 @@ import { Input } from '@components/ui/input'
 import { Label } from '@components/ui/label'
 import { Switch } from '@components/ui/switch'
 import { Separator } from '@components/ui/separator'
-import { Calendar, Mail as MailIcon, Image, Upload, Trash2, Loader2 } from 'lucide-react'
+import { Calendar, Mail as MailIcon, Image, Upload, Trash2 } from 'lucide-react'
 
 const GeneralTab = () => {
   const toast  = useToast()
@@ -46,6 +46,7 @@ const GeneralTab = () => {
   }, [])
 
   const handleLogoUpload = () => {
+    if (uploading) return
     fileRef.current?.click()
   }
 
@@ -78,6 +79,7 @@ const GeneralTab = () => {
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (generalSaving) return
     try {
       const payload = { ...form }
       if (isPro) {
@@ -206,9 +208,9 @@ const GeneralTab = () => {
               )}
               <div className="flex gap-2">
                 <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={handleFileChange} />
-                <Button type="button" size="sm" variant="outline" className="h-11 text-sm" onClick={handleLogoUpload} disabled={uploading}>
-                  {uploading ? <Loader2 className="h-3.5 w-3.5 mr-1 animate-spin" /> : <Upload className="h-3.5 w-3.5 mr-1" />}
-                  {uploading ? __('Uploading...', 'wedevs-project-manager') : logo ? __('Change', 'wedevs-project-manager') : __('Upload', 'wedevs-project-manager')}
+                <Button type="button" size="sm" variant="outline" className="h-11 text-sm" onClick={handleLogoUpload} busy={uploading}>
+                  <Upload className="h-3.5 w-3.5 mr-1" />
+                  {logo ? __('Change', 'wedevs-project-manager') : __('Upload', 'wedevs-project-manager')}
                 </Button>
                 {logo && (
                   <Button type="button" size="sm" variant="outline" className="h-11 text-sm text-destructive" onClick={() => { setLogo(null); setLogoId(null); setIsDirty(true) }}>
@@ -222,10 +224,8 @@ const GeneralTab = () => {
       )}
 
       <div className="flex items-center gap-3 mt-5">
-        <Button data-testid="pm-settings-save" className="h-11 px-5" type="submit" disabled={!isDirty || generalSaving}>
-          {generalSaving
-            ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</>
-            : __('Save Changes', 'wedevs-project-manager')}
+        <Button data-testid="pm-settings-save" className="h-11 px-5" type="submit" disabled={!isDirty} busy={generalSaving}>
+          {__('Save Changes', 'wedevs-project-manager')}
         </Button>
         {isDirty && !generalSaving && (
           <span className="text-sm text-pm-text-muted">

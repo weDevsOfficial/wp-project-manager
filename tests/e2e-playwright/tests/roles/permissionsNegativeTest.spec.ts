@@ -1,6 +1,7 @@
-import { Browser, BrowserContext, Page, test, chromium } from '@playwright/test';
+import { Browser, BrowserContext, Page, expect, test, chromium } from '@playwright/test';
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { PermissionsPage } from '../../pages/permissions';
+import { TestIds } from '../../pages/selectors';
 import { Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 
@@ -56,5 +57,11 @@ test.describe('Negative Permissions (non-admin)', () => {
   test('PN0006 : My Tasks (read-cap route) is allowed — block is selective', async () => {
     const perm = new PermissionsPage(page);
     await perm.gotoAndExpectAllowed(perm.pmMyTasks);
+  });
+
+  test('PN0007 : A project the user cannot open shows Access denied without the project tabs', async () => {
+    const perm = new PermissionsPage(page);
+    await perm.gotoAndExpectForbidden(`${perm.pmHome}#/projects/999999999/task-lists`);
+    await expect(page.getByTestId(TestIds.projectNav('task-lists'))).toHaveCount(0);
   });
 });

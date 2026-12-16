@@ -1,10 +1,9 @@
 <?php
 
-use Illuminate\Database\Seeder;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Task\Models\Task;
-use Carbon\Carbon;
+use WeDevs\PM\Task\DataStore\Task_Store;
 
 /**
  * Seeds task lists + tasks into an EXISTING project (dev/demo data).
@@ -15,7 +14,7 @@ use Carbon\Carbon;
  *
  * Idempotent: skips any list whose title already exists in the project.
  */
-class WeDevs_PM_TaskListTableSeeder extends Seeder
+class WeDevs_PM_TaskListTableSeeder
 {
     /** Target project. Override before run(). */
     public static $project_id = 1;
@@ -56,19 +55,18 @@ class WeDevs_PM_TaskListTableSeeder extends Seeder
             return;
         }
 
-        $list_order = (int) Board::where( 'project_id', $project_id )
-            ->where( 'type', 'task_list' )->max( 'order' );
+        $boards     = new Board_Store();
+        $last       = $boards->find_first( [ 'project_id' => $project_id, 'type' => 'task_list' ], 'order', 'DESC' );
+        $list_order = $last ? (int) $last->order : 0;
 
         foreach ( $this->lists() as $list_title => $tasks ) {
-            $exists = Board::where( 'project_id', $project_id )
-                ->where( 'type', 'task_list' )
-                ->where( 'title', $list_title )->first();
+            $exists = $boards->find_first( [ 'project_id' => $project_id, 'type' => 'task_list', 'title' => $list_title ] );
 
             if ( $exists ) {
                 continue; // idempotent — don't duplicate on re-run
             }
 
-            $list = Board::create( [
+            $list = $boards->create_item( [
                 'title'       => $list_title,
                 'description' => '',
                 'order'       => ++$list_order,
@@ -84,23 +82,23 @@ class WeDevs_PM_TaskListTableSeeder extends Seeder
             foreach ( $tasks as $row ) {
                 list( $title, $status, $priority, $est_min ) = $row;
 
-                $task = Task::create( [
+                $task = ( new Task_Store() )->create_item( [
                     'title'        => $title,
                     'description'  => '',
                     'estimation'   => $est_min * 60, // seconds in DB
-                    'start_at'     => Carbon::now(),
-                    'due_date'     => Carbon::now()->addDays( 7 + $task_order ),
+                    'start_at'     => ( new DateTimeImmutable() )->format( 'Y-m-d H:i:s' ),
+                    'due_date'     => ( new DateTimeImmutable() )->modify( '+' . ( 7 + $task_order ) . ' days' )->format( 'Y-m-d H:i:s' ),
                     'priority'     => $priority,
                     'status'       => $status,
                     'is_private'   => 0,
                     'project_id'   => $project_id,
                     'completed_by' => $status == Task::COMPLETE ? $uid : null,
-                    'completed_at' => $status == Task::COMPLETE ? Carbon::now() : null,
+                    'completed_at' => $status == Task::COMPLETE ? ( new DateTimeImmutable() )->format( 'Y-m-d H:i:s' ) : null,
                     'created_by'   => $uid,
                     'updated_by'   => $uid,
                 ] );
 
-                Boardable::create( [
+                ( new Boardable_Store() )->create_item( [
                     'board_id'       => $list->id,
                     'board_type'     => 'task_list',
                     'boardable_id'   => $task->id,

@@ -164,7 +164,7 @@ const SettingsPage = () => {
       <div className="flex-1 min-h-0 overflow-y-auto">
         <div className="px-6 pb-6 flex flex-col md:flex-row md:items-start gap-4 md:gap-6">
 
-          <nav className="hidden md:block w-60 shrink-0 self-start sticky top-0 rounded-xl border bg-card shadow-sm p-3">
+          <nav className="hidden md:block w-60 shrink-0 self-start sticky top-0 rounded-xl border bg-card shadow-xs p-3">
           {tabGroups.map((group) => (
             <div key={group.title} className="mb-5 last:mb-0">
               <div className="px-3 mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-pm-text-muted">
@@ -182,7 +182,7 @@ const SettingsPage = () => {
                       data-testid={`pm-settings-tab-${tab.key}`}
                       aria-current={isActive ? "page" : undefined}
                       className={cn(
-                        'group/tab w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-left transition-colors',
+                        'group/tab w-full flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-left ',
                         isActive
                           ? 'bg-pm-accent-light text-pm-accent'
                           : 'text-pm-text-muted hover:text-pm-text-primary hover:bg-muted',
@@ -205,7 +205,7 @@ const SettingsPage = () => {
 
         {/* Narrow viewports keep a horizontal strip: a 240px column would eat
            the content area. */}
-          <nav className="md:hidden w-full shrink-0 flex items-center gap-1 overflow-x-auto rounded-xl border bg-card shadow-sm p-1.5 scrollbar-none">
+          <nav className="md:hidden w-full shrink-0 flex items-center gap-1 overflow-x-auto rounded-xl border bg-card shadow-xs p-1.5 scrollbar-none">
           {tabGroups.flatMap(g => g.tabs).map((tab) => {
             const Icon = tab.icon
             const isActive = activeTab === tab.key
@@ -214,7 +214,7 @@ const SettingsPage = () => {
                 key={tab.key}
                 type="button"
                 className={cn(
-                  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap shrink-0 transition-colors',
+                  'flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap shrink-0 ',
                   isActive ? 'bg-pm-accent-light text-pm-accent' : 'text-pm-text-muted hover:text-pm-text-primary',
                 )}
                 onClick={() => setActiveTab(tab.key)}
@@ -254,7 +254,7 @@ const SettingsPage = () => {
                 is why it used to render bare. */}
             <div className="w-full">
               <div className={cn(
-                'rounded-xl border bg-card shadow-sm',
+                'rounded-xl border bg-card shadow-xs',
                 activeTab !== 'woo-project' && 'p-4 sm:p-6',
               )}>
                 <ActiveComponent />

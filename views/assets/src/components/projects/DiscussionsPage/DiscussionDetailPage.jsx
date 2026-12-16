@@ -106,6 +106,8 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
   const [editCommentNewFiles, setEditCommentNewFiles] = useState([]);
   const [editCommentDeletedFileIds, setEditCommentDeletedFileIds] = useState([]);
   const [savingEditComment, setSavingEditComment] = useState(false);
+  const [actionBusy, setActionBusy] = useState(false);
+  const [deletingCommentId, setDeletingCommentId] = useState(null);
 
   const fetchDiscussion = useCallback(async () => {
     setLoading(true);
@@ -171,7 +173,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
   };
 
   const handleUpdate = useCallback(async () => {
-    if (!editTitle.trim()) return;
+    if (!editTitle.trim() || savingDiscussion) return;
     setSavingDiscussion(true);
     try {
       const hasFileChange = editNewFiles.length > 0 || editDeletedFileIds.length > 0;
@@ -199,11 +201,13 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
       toast.error(__("Failed to update discussion", 'wedevs-project-manager'));
     }
     setSavingDiscussion(false);
-  }, [api, projectId, discussionId, editTitle, editDesc, editMilestone, editNewFiles, editDeletedFileIds, fetchDiscussion, toast, __]);
+  }, [api, projectId, discussionId, editTitle, editDesc, editMilestone, editNewFiles, editDeletedFileIds, fetchDiscussion, toast, __, savingDiscussion]);
 
   const handleDelete = async () => {
+    if (actionBusy) return;
     const ok = await confirm(__("Are you sure?", 'wedevs-project-manager'), __("Delete Discussion", 'wedevs-project-manager'));
     if (!ok) return;
+    setActionBusy(true);
     try {
       await api.post(`projects/${projectId}/discussion-boards/${discussionId}/delete`);
       // The list stays mounted across the route change, so it must drop the item itself.
@@ -212,11 +216,15 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
       navigate(`/projects/${projectId}/discussions`);
     } catch {
       toast.error(__("Failed to delete", 'wedevs-project-manager'));
+    } finally {
+      setActionBusy(false);
     }
   };
 
   const handleTogglePrivacy = async () => {
+    if (actionBusy) return;
     const newPrivacy = checkPrivate(discussion.meta?.privacy) ? 0 : 1;
+    setActionBusy(true);
     try {
       await api.post(`projects/${projectId}/discussion-boards/privacy/${discussionId}`, {
         is_private: newPrivacy,
@@ -226,6 +234,8 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
       toast.success(newPrivacy ? __("Set to private", 'wedevs-project-manager') : __("Set to public", 'wedevs-project-manager'));
     } catch {
       toast.error(__("Failed to update privacy", 'wedevs-project-manager'));
+    } finally {
+      setActionBusy(false);
     }
   };
 
@@ -274,7 +284,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
   };
 
   const handleUpdateComment = useCallback(async () => {
-    if (!editCommentText.trim() || !editingCommentId) return;
+    if (!editCommentText.trim() || !editingCommentId || savingEditComment) return;
     setSavingEditComment(true);
     const mentionedUsers = extractMentionedUsers(editCommentText);
     try {
@@ -314,10 +324,11 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
       toast.error(__("Failed to update comment", 'wedevs-project-manager'), typeof err === 'string' ? err : err?.message);
     }
     setSavingEditComment(false);
-  }, [api, projectId, editingCommentId, editCommentText, editCommentNewFiles, editCommentDeletedFileIds, fetchDiscussion, toast, __]);
+  }, [api, projectId, editingCommentId, editCommentText, editCommentNewFiles, editCommentDeletedFileIds, fetchDiscussion, toast, __, savingEditComment]);
 
   const handleDeleteComment = useCallback(
     async (commentId) => {
+      if (deletingCommentId) return;
       const replyCount = comments.find((c) => c.id === commentId)?.replies?.data?.length ?? 0;
       if (replyCount > 0) {
         const ok = await confirm(
@@ -326,15 +337,18 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
         );
         if (!ok) return;
       }
+      setDeletingCommentId(commentId);
       try {
         await api.post(`projects/${projectId}/comments/${commentId}/delete`);
         setComments((prev) => prev.filter((c) => c.id !== commentId));
         toast.success(__("Comment deleted", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to delete comment", 'wedevs-project-manager'));
+      } finally {
+        setDeletingCommentId(null);
       }
     },
-    [api, projectId, comments, confirm, toast, __]
+    [api, projectId, comments, confirm, toast, __, deletingCommentId]
   );
 
   const handleRepliesChange = useCallback((commentId, replies) => {
@@ -377,6 +391,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
               autoFocus
               value={editTitle}
               onChange={(e) => setEditTitle(e.target.value)}
+              maxLength={255}
               className="text-base font-semibold h-11"
             />
             <RichTextEditor
@@ -407,13 +422,13 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
             )}
             <FileUploadArea files={editNewFiles} onFilesChange={setEditNewFiles} compact />
             <div className="flex gap-2">
-              <Button size="sm" variant="outline" className="gap-1 h-11 px-5 text-sm" onClick={cancelEdit} disabled={savingDiscussion}>
+              <Button size="sm" variant="outline" className="gap-1 h-8 px-3 text-[13px]" onClick={cancelEdit} disabled={savingDiscussion}>
                 <X className="h-3.5 w-3.5" />
                 {__("Cancel", 'wedevs-project-manager')}
               </Button>
-              <Button size="sm" className="gap-1 h-11 px-5 text-sm" onClick={handleUpdate} disabled={savingDiscussion || !editTitle.trim()}>
+              <Button size="sm" className="gap-1 h-8 px-3 text-[13px]" onClick={handleUpdate} busy={savingDiscussion} disabled={!editTitle.trim()}>
                 <Check className="h-3.5 w-3.5" />
-                {savingDiscussion ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__("Saving...", 'wedevs-project-manager')}</> : __("Save", 'wedevs-project-manager')}
+                {__("Save", 'wedevs-project-manager')}
               </Button>
             </div>
           </div>
@@ -453,7 +468,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
                       <DropdownMenuItem
                         data-testid="pm-discussion-menu-privacy"
                         onClick={() => isPro && handleTogglePrivacy()}
-                        disabled={!isPro}
+                        disabled={!isPro || actionBusy}
                       >
                         {isPrivate ? (
                           <><Unlock className="h-4 w-4 mr-2" />{__("Make Public", 'wedevs-project-manager')}</>
@@ -467,6 +482,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
                       data-testid="pm-discussion-menu-delete"
                       className="text-destructive focus:text-destructive"
                       onClick={handleDelete}
+                      disabled={actionBusy}
                     >
                       <Trash2 className="h-4 w-4 mr-2" />
                       {__("Delete", 'wedevs-project-manager')}
@@ -534,7 +550,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
                       {formatPmDateTime(c.created_at)}
                     </span>
                     {editingCommentId !== c.id && (
-                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity ml-auto">
+                      <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 ml-auto">
                         <CopyMarkdownButton html={c.content || ""} className="p-1.5" />
                         {canEditComment(c) && (<>
                         <button
@@ -549,11 +565,13 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
                         <button
                           type="button"
                           data-testid="pm-comment-delete"
-                          className="p-1.5 rounded-md text-pm-text-muted hover:text-destructive hover:bg-destructive/10"
+                          className="p-1.5 rounded-md text-pm-text-muted hover:text-destructive hover:bg-destructive/10 disabled:opacity-50"
                           onClick={() => handleDeleteComment(c.id)}
+                          disabled={!!deletingCommentId}
+                          aria-busy={deletingCommentId === c.id || undefined}
                           aria-label={__("Delete", 'wedevs-project-manager')}
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          {deletingCommentId === c.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
                         </button>
                         </>)}
                       </div>
@@ -581,7 +599,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-11 text-sm px-3"
+                          className="h-8 px-3 text-[13px]"
                           onClick={cancelEditComment}
                           disabled={savingEditComment}
                         >
@@ -590,12 +608,13 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
                         <Button
                           data-testid="pm-comment-save"
                           size="sm"
-                          className="h-11 text-sm gap-1 px-3"
+                          className="h-8 px-3 text-[13px] gap-1"
                           onClick={handleUpdateComment}
-                          disabled={savingEditComment || !editCommentText.trim()}
+                          busy={savingEditComment}
+                          disabled={!editCommentText.trim()}
                         >
                           <Check className="h-3 w-3" />
-                          {savingEditComment ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__("Saving...", 'wedevs-project-manager')}</> : __("Save", 'wedevs-project-manager')}
+                          {__("Save", 'wedevs-project-manager')}
                         </Button>
                         <CommentLinkActions projectId={projectId} onInsert={(html) => setEditCommentText(prev => (prev || '') + html)} />
                       </div>
@@ -631,7 +650,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
 
         {/* Composer */}
         <div className="space-y-2 pt-1">
-          <div className="relative rounded-xl border border-pm-border bg-card overflow-hidden focus-within:border-pm-accent/60 transition-colors">
+          <div className="relative rounded-xl border border-pm-border bg-card overflow-hidden focus-within:border-pm-accent/60">
             <RichTextEditor
               data-testid="pm-comment-composer"
               content={newComment}
@@ -646,7 +665,8 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
               size="icon"
               className="absolute bottom-2 right-2 h-9 w-9 shrink-0 rounded-lg"
               onClick={handleAddComment}
-              disabled={!newComment.trim() || submitting}
+              busy={submitting}
+              disabled={!newComment.trim()}
               aria-label={__("Add Comment", 'wedevs-project-manager')}
             >
               <Send className="h-4 w-4" />

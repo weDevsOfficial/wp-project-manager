@@ -1,17 +1,21 @@
 import { __ } from '@wordpress/i18n';
 import React from "react";
 import { useConfirm } from "@hooks/useConfirm";
+import { useParams } from "react-router-dom";
 import { usePermissions } from "@hooks/usePermissions";
+import { useCurrentProject } from "@hooks/useCurrentProject";
 import { UserAvatar } from '@components/common/UserAvatar';
 import TaskLabelBadges from "@components/tasks/TaskLabelBadges";
-import { Calendar, MessageSquare, Minus, Github, Layers } from "lucide-react";
+import { Calendar, Minus, Github, Layers } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { fmtDate, isOverdue } from "../utils";
 import { taskPriority } from "@lib/pm-utils";
+import { CommentCountButton } from '@components/common/CommentCountButton'
 
 export default function KanbanCard({ task, boardId, onRemove }) {
   const [ConfirmDialog, confirm] = useConfirm();
-  const { canManage } = usePermissions();
+  const { projectId } = useParams();
+  const { isManager: canManage } = usePermissions(useCurrentProject(projectId));
   const currentUserId =
     PM_Vars?.current_user?.ID ?? PM_Vars?.current_user?.data?.ID ?? null;
   const creatorId = task?.creator?.data?.id ?? task?.created_by ?? null;
@@ -59,7 +63,7 @@ export default function KanbanCard({ task, boardId, onRemove }) {
   };
 
   return (
-    <div className="relative bg-pm-surface rounded-md p-3 group shadow-sm hover:shadow-md transition-shadow duration-200 border border-pm-border/40 hover:border-pm-border">
+    <div className="relative bg-pm-surface rounded-md p-3 group shadow-xs hover:shadow-md border border-pm-border/40 hover:border-pm-border">
       <ConfirmDialog />
 
       {canEdit && (
@@ -68,7 +72,7 @@ export default function KanbanCard({ task, boardId, onRemove }) {
           onPointerDown={(e) => { e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation() }}
           onMouseDown={(e) => { e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation() }}
           onPointerUp={(e) => { e.stopPropagation(); e.nativeEvent?.stopImmediatePropagation() }}
-          className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded-lg text-pm-text-muted hover:text-destructive hover:bg-destructive/10 transition-all border-none outline-none shadow-none bg-transparent"
+          className="absolute top-2 right-2 z-10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1 rounded-lg text-pm-text-muted hover:text-destructive hover:bg-destructive/10 border-none outline-hidden shadow-none bg-transparent"
           title={__("Remove", 'wedevs-project-manager')}
           aria-label={__("Remove", 'wedevs-project-manager')}
         >
@@ -131,12 +135,7 @@ export default function KanbanCard({ task, boardId, onRemove }) {
                 {subtaskCount}
               </span>
             )}
-            {commentCount > 0 && (
-              <span className="inline-flex items-center gap-1 text-[11px] text-pm-text-muted">
-                <MessageSquare className="h-4 w-4" />
-                {commentCount}
-              </span>
-            )}
+            <CommentCountButton task={task} count={Number(commentCount)} className="gap-1 text-[11px]" />
           </div>
         </div>
       )}

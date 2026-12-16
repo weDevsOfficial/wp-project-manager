@@ -2,42 +2,41 @@
 
 namespace WeDevs\PM\Common\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\Milestone\Models\Milestone;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Meta extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    use Model_Events;
+/**
+ * A pm_meta row. meta_value reads unserialized, as the ORM accessor gave it.
+ */
+class Meta extends Base_Model {
 
-    protected $table = 'pm_meta';
+    const TABLE = 'pm_meta';
 
-    // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- These are Eloquent model column definitions for custom pm_meta table, not WordPress core meta queries.
-    protected $fillable = [
+    const FIELDS = [
         'entity_id',
         'entity_type',
-        'meta_key',
-        'meta_value',
+        'meta_key', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+        'meta_value', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column, not a WP meta query.
         'project_id',
         'created_by',
         'updated_by',
     ];
-    // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
 
-    public function milestone() {
-        return $this->belongsTo( 'WeDevs\PM\Milestone\Models\Milestone', 'entity_id' );
-    }
+    /**
+     * @param array|object $data Row.
+     */
+    public function __construct( $data = [] ) {
+        parent::__construct( $data );
 
-    public function getMetaValueAttribute( $value ) {
-        return wedevs_pm_safe_unserialize( $value );
-    }
-
-    public function setMetaValueAttribute( $value ) {
-        if( !is_serialized( $value ) ) { 
-            $value = maybe_serialize($value); 
+        if ( isset( $this->data['id'] ) ) {
+            $this->data['id'] = (int) $this->data['id'];
         }
 
-        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Eloquent model attribute setter for custom pm_meta table, not a WordPress meta query.
-        $this->attributes['meta_value'] = $value;
+        if ( isset( $this->data['meta_value'] ) && is_string( $this->data['meta_value'] ) ) {
+            $this->data['meta_value'] = wedevs_pm_safe_unserialize( $this->data['meta_value'] );
+        }
     }
 }

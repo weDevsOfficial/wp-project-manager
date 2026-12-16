@@ -12,7 +12,7 @@ import { matchPath, useLocation } from 'react-router-dom'
  * Setting `noSidebar: true` on a route hides BOTH the AppSidebar and the
  * sub-navigation (it implies `noSubNav`). Layout components consult this via
  * `useLayoutFlags()` (single subscription, returns { hideSidebar, hideSubNav }).
- * Thin wrappers `useHideSidebar()` / `useHideSubNav()` exist for back-compat.
+ * Thin wrapper `useHideSidebar()` exists for back-compat.
  */
 
 const registeredRoutes = []
@@ -42,7 +42,7 @@ export function useRegisteredRoutes() {
  * Match current pathname against registered routes; return the matching config
  * (or null). Reactive — re-runs when routes change or the URL changes.
  */
-export function useMatchedRoute() {
+function useMatchedRoute() {
   const routes = useRegisteredRoutes()
   const location = useLocation()
   return routes.find(r => matchPath({ path: '/' + r.path, end: true }, location.pathname)) || null
@@ -64,9 +64,4 @@ export function useLayoutFlags() {
 /** Back-compat: thin wrapper. Prefer `useLayoutFlags` to avoid duplicate subs. */
 export function useHideSidebar() {
   return useLayoutFlags().hideSidebar
-}
-
-/** Back-compat: thin wrapper. Prefer `useLayoutFlags` to avoid duplicate subs. */
-export function useHideSubNav() {
-  return useLayoutFlags().hideSubNav
 }

@@ -3,7 +3,7 @@
 namespace WeDevs\PM\Milestone\Observers;
 
 use WeDevs\PM\Core\Database\Model_Observer;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\Milestone\Models\Milestone;
 use Reflection;
 
@@ -24,8 +24,8 @@ class Milestone_Observer extends Model_Observer {
         $this->log_activity( $resource, 'delete_milestone', 'delete', $meta );
     }
 
-    public function updated( $resource ) {
-        $this->call_attribute_methods( $resource );
+    public function updated( $resource, $old = null ) {
+        $this->call_attribute_methods( $resource, $old );
     }
 
     public function title( Milestone $item, $old_value ) {
@@ -55,7 +55,7 @@ class Milestone_Observer extends Model_Observer {
     }
 
     private function log_activity( Milestone $item, $action, $action_type, $meta = null ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,

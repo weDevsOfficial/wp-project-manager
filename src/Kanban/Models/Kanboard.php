@@ -1,21 +1,22 @@
 <?php
+
 namespace WeDevs\PM\Kanban\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Common\Models\Meta;
-use Carbon\Carbon;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-class Kanboard extends Eloquent {
+/**
+ * A kanban column: a pm_boards row of type kanboard. Its automation and
+ * header_background live in pm_meta (entity_type kanboard).
+ */
+class Kanboard extends Base_Model {
 
-    use Model_Events;
+    const TABLE = 'pm_boards';
 
-    protected $table = 'pm_boards';
-
-    protected $fillable = [
+    const FIELDS = [
         'title',
         'description',
         'order',
@@ -23,31 +24,4 @@ class Kanboard extends Eloquent {
         'created_by',
         'updated_by',
     ];
-
-    protected $attributes = ['type' => 'kanboard'];
-
-    public function tasks() {
-
-    	return $this->belongsToMany( 'WeDevs\PM\Task\Models\Task', wedevs_pm_tb_prefix() . 'pm_boardables', 'board_id', 'boardable_id' )
-            ->where( 'board_type', 'kanboard' )
-            ->where( 'boardable_type', 'task' )
-            ->orderBy( 'order', 'ASC' );
-    }
-
-    public function boardables() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Boardable', 'board_id' )->where( 'board_type', 'kanboard' );
-    }
-
-    public function meta() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'entity_id' )->where( 'entity_type', 'kanboard' );
-    }
-
-    public static function latest_order( $project_id, $board_type ) {
-        $board = self::where( 'project_id', $project_id )
-            ->where( 'type', $board_type )
-            ->orderBy( 'order', 'DESC' )
-            ->first();
-
-        return $board ? $board->order : 0;
-    }
 }

@@ -10,14 +10,12 @@ namespace WeDevs\PM\Tools\Helpers;
 
 use WeDevs\PM\Tools\Library\PM_Asana;
 use WP_Background_Process;
-use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Role\Models\Role;
-use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Assignee;
-use WeDevs\PM\Comment\Models\Comment;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\User\DataStore\User_Role_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
 
 
 class ImportAsana extends WP_Background_Process
@@ -133,24 +131,20 @@ class ImportAsana extends WP_Background_Process
         if(isset($project_data->data)){
             $project = $project_data->data;
             error_log(print_r($project, true));
-//            $hasProject = Project::where('title', '=', trim($project->name))->get();
-//            if(isset($hasProject->title)) {
                 $project_members = $project->members;
                 // asana project to cpm project
-                $pm_project = new Project();
-                $pm_project->title = $project->name;
-                $pm_project->description = $project->notes;
-                $pm_project->status = $project->archived;
-                $pm_project->budget = null;
-                $pm_project->pay_rate = null;
-                $pm_project->est_completion_date = null;
-                $pm_project->color_code = null;
-                $pm_project->order = null;
-                $pm_project->projectable_type = null;
-                $pm_project->completed_at = null;
-                $pm_project->created_by = get_current_user_id();
-                $pm_project->updated_by = get_current_user_id();
-                $pm_project->save();
+                $pm_project = ( new Project_Store() )->create_item( [
+                    'title'               => $project->name,
+                    'description'         => $project->notes,
+                    'status'              => $project->archived,
+                    'budget'              => null,
+                    'pay_rate'            => null,
+                    'est_completion_date' => null,
+                    'color_code'          => null,
+                    'order'               => null,
+                    'projectable_type'    => null,
+                    'completed_at'        => null,
+                ] );
 
                 //migrating members to user
                 $this->migrateprojectsMembers($project_members, $pm_project->id);
@@ -158,7 +152,6 @@ class ImportAsana extends WP_Background_Process
                 $this->fetchAndSaveLists($project_id, $pm_project->id);
 
                 error_log($pm_project->name);
-//            }
         }
 
     }
@@ -173,31 +166,27 @@ class ImportAsana extends WP_Background_Process
 
     public function fetchAndSaveLists( $project_id, $pm_project_id ){
 
-            $pm_board = new Board();
-            $pm_board->title = "inbox";
-            $pm_board->description = "";
-            $pm_board->order = "1";
-            $pm_board->type = "task_list";
-            $pm_board->status = 1;//$list['closed'];
-            $pm_board->project_id = $pm_project_id;
-            $pm_board->created_by = get_current_user_id();
-            $pm_board->updated_by = get_current_user_id();
-            $pm_board->save();
+            $pm_board = ( new Board_Store() )->create_item( [
+                'title'       => "inbox",
+                'description' => "",
+                'order'       => "1",
+                'type'        => "task_list",
+                'status'      => 1, // $list['closed']
+                'project_id'  => $pm_project_id,
+            ] );
             $this->sections['inbox'] = $pm_board->id;
 
             $asana_sections_data = $this->asana->getAsana('projects/'.$project_id.'/sections');
             if(isset($asana_sections_data->data)) {
                 foreach ($asana_sections_data->data as $section) {
-                    $pm_board_pre = new Board();
-                    $pm_board_pre->title = $section->name;
-                    $pm_board_pre->description = "";
-                    $pm_board_pre->order = "1";
-                    $pm_board_pre->type = "task_list";
-                    $pm_board_pre->status = 1;//$list['closed'];
-                    $pm_board_pre->project_id = $pm_project_id;
-                    $pm_board_pre->created_by = get_current_user_id();
-                    $pm_board_pre->updated_by = get_current_user_id();
-                    $pm_board_pre->save();
+                    $pm_board_pre = ( new Board_Store() )->create_item( [
+                        'title'       => $section->name,
+                        'description' => "",
+                        'order'       => "1",
+                        'type'        => "task_list",
+                        'status'      => 1, // $list['closed']
+                        'project_id'  => $pm_project_id,
+                    ] );
                     $this->sections[$section->gid] = $pm_board_pre->id;
                 }
 
@@ -223,24 +212,24 @@ class ImportAsana extends WP_Background_Process
                     if(isset($task_d->data)){
                     $task = $task_d->data;
                         if($task->resource_subtype == "default_task") {
-                            $pm_taks = new Task();
-                            $pm_taks->title = $task->name;
-                            $pm_taks->description = $task->notes;
-                            $pm_taks->estimation = 0;
-                            $pm_taks->start_at = $task->start_on;
-                            $pm_taks->due_date = $task->due_on;
-                            $pm_taks->complexity = 0;
-                            $pm_taks->priority = 1;
-                            $pm_taks->payable = null;
-                            $pm_taks->recurrent = NULL;
-                            $pm_taks->status = 0;
-                            $pm_taks->project_id = $pm_project_id;
-                            $pm_taks->completed_by = null;
-                            $pm_taks->completed_at = null;
-                            $pm_taks->parent_id = 0;
-                            $pm_taks->created_by = get_current_user_id();
-                            $pm_taks->updated_by = get_current_user_id();
-                            $pm_taks->save();
+                            $pm_taks = ( new Task_Store() )->create_item( [
+                                'title'        => $task->name,
+                                'description'  => $task->notes,
+                                'estimation'   => 0,
+                                'start_at'     => $task->start_on,
+                                'due_date'     => $task->due_on,
+                                'complexity'   => 0,
+                                'priority'     => 1,
+                                'payable'      => null,
+                                'recurrent'    => NULL,
+                                'status'       => 0,
+                                'project_id'   => $pm_project_id,
+                                'completed_by' => null,
+                                'completed_at' => null,
+                                'parent_id'    => 0,
+                                'created_by'   => get_current_user_id(),
+                                'updated_by'   => get_current_user_id(),
+                            ] );
 
                             $boardid = $this->makeBoardable(
                                 $this->sectionType($task->memberships[0]->section),
@@ -331,7 +320,7 @@ class ImportAsana extends WP_Background_Process
                         'project_id' => $pm_project_id,
                         'assigned_by' => '0',
                     );
-                    User_Role::create($user_role);
+                    ( new User_Role_Store() )->create_item($user_role);
                 }
             }
         }
@@ -364,7 +353,7 @@ class ImportAsana extends WP_Background_Process
                             'status' => '0',
                             'project_id' => $pm_project_id
                         );
-                        Assignee::create($assignee);
+                        ( new Assignee_Store() )->create_item($assignee);
                     }
                 }
             }
@@ -439,7 +428,7 @@ class ImportAsana extends WP_Background_Process
                         'created_by' => get_current_user_id(),
                         'updated_by' => get_current_user_id()
                     );
-                    $__sub_task = Task::create($subtask);
+                    $__sub_task = ( new Task_Store() )->create_item($subtask);
 
                     $projectable = array(
                         'board_id' => $boardid,
@@ -450,7 +439,7 @@ class ImportAsana extends WP_Background_Process
                         'created_by' => get_current_user_id(),
                         'updated_by' => get_current_user_id(),
                     );
-                    Boardable::create($projectable);
+                    ( new Boardable_Store() )->create_item($projectable);
 
                     if (is_array($task->followers)) {
                         $this->migrateTaskFollowers($task->followers, $pm_project_id, $__sub_task->id);
@@ -491,15 +480,14 @@ class ImportAsana extends WP_Background_Process
         error_log('index : '.$asana_section_type);
         error_log(print_r($this->sections, TRUE));
         $board_id = $this->sections[$asana_section_type];
-        $boardable = new Boardable();
-        $boardable->board_id = $board_id;
-        $boardable->board_type = "task_list";
-        $boardable->boardable_id = $pm_task_id;
-        $boardable->boardable_type = "task";
-        $boardable->order = 1;
-        $boardable->created_by = get_current_user_id();
-        $boardable->updated_by = get_current_user_id();
-        $boardable->save();
+        // created_by/updated_by: the ORM stamped the current user over any given value.
+        ( new Boardable_Store() )->create_item( [
+            'board_id'       => $board_id,
+            'board_type'     => "task_list",
+            'boardable_id'   => $pm_task_id,
+            'boardable_type' => "task",
+            'order'          => 1,
+        ] );
         return $board_id;
     }
 

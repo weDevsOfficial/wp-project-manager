@@ -20,7 +20,7 @@ function Tile({ icon: Icon, accent, children, onClick }) {
     <Card
       onClick={onClick}
       className={cn(
-        'rounded-xl p-4 border-pm-border flex items-center gap-4 transition-shadow',
+        'rounded-xl p-4 border-pm-border flex items-center gap-4 ',
         onClick && 'cursor-pointer hover:shadow-md',
       )}
     >

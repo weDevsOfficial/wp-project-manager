@@ -15,16 +15,6 @@ use WeDevs\PM\Core\Permissions\Abstract_Permission;
 class Access_User extends Abstract_Permission {
 
     public function check() {
-        $id = intval( $this->request->get_param( 'id' ) );
-
-        if ( $id === get_current_user_id() ) {
-            return true;
-        }
-
-        if ( wedevs_pm_user_can_access() ) {
-            return true;
-        }
-
-        return new \WP_Error( 'pm_user', __( "You have no permission.", "wedevs-project-manager" ) );
+        return $this->allow( 'pm_view_user', [ $this->id_param( 'id' ) ], 'pm_user', __( "You have no permission.", "wedevs-project-manager" ) );
     }
 }

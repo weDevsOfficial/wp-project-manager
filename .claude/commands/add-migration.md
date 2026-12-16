@@ -1,31 +1,28 @@
 ---
-description: "Add a database migration (append-only schema change)."
+description: "Add a database schema change: Create_Table.php for fresh installs, a core/Upgrades class for existing sites."
 ---
 
-# /add-migration — Add a DB migration
+# /add-migration: Add a DB schema change
 
 ## Goal
-Add a new file under `db/migrations/` to evolve the schema. NEVER edit existing migration files or `db/Create_Table.php` rows for shipped tables.
+Evolve a `wp_pm_*` table. There is no `db/migrations/` folder and no `Migrater` any more. Schema lives in two places:
+- `db/Create_Table.php`: the full schema for fresh installs (`CREATE TABLE IF NOT EXISTS`). It runs on install and again when `pm_db_version` is below `config/app.php` `db_version` (`Upgrade::create_tables()`).
+- `core/Upgrades/Upgrade_X_Y.php`: versioned changes for existing sites, listed in `Upgrade::$updates`. Never edit a shipped upgrade class.
 
 ## Inputs
 - $ARGUMENTS: description, e.g. `add priority column to wp_pm_tasks`
 
 ## Procedure
 
-1. **Read existing migrations** to match naming + pattern:
-   ```
-   ls db/migrations/
-   ```
-   Migrations are timestamp- or version-prefixed PHP files run by `core/Database/Migrater.php`.
+1. **New table:** add a `create_<name>_table()` method to `db/Create_Table.php` and call it from the constructor. Use `$this->charset_collate` and `CREATE TABLE IF NOT EXISTS`. Bump `db_version` in `config/app.php` so existing sites run `Create_Table` again.
 
-2. **Pick a name** matching the convention you observe (e.g., `20260512_add_priority_to_tasks.php` or `M_0NN_add_priority_to_tasks.php` — confirm with existing files).
-
-3. **Write the migration.** Pattern (verify against the latest existing migration):
+2. **New column on an existing table:** `CREATE TABLE IF NOT EXISTS` does not add it on existing sites.
+   - Add the column to the table's `create_*` method in `db/Create_Table.php` (fresh installs).
+   - Add `core/Upgrades/Upgrade_<X_Y>.php` with an `upgrade_init()` that adds it idempotently, and register it in `Upgrade::$updates` under the new `db_version`:
    ```php
-   <?php
    global $wpdb;
 
-   $table = $wpdb->prefix . 'pm_tasks';
+   $table = esc_sql( $wpdb->prefix . 'pm_tasks' );
 
    $col_exists = $wpdb->get_var( $wpdb->prepare(
        "SHOW COLUMNS FROM {$table} LIKE %s", 'priority'
@@ -36,29 +33,27 @@ Add a new file under `db/migrations/` to evolve the schema. NEVER edit existing 
            ADD COLUMN `priority` VARCHAR(20) NOT NULL DEFAULT 'normal' AFTER `status`" );
    }
    ```
-   - Always check existence first — migrations may re-run.
-   - Use `$wpdb->prefix . 'pm_<table>'`.
+   - Always check existence first; upgrades may re-run.
    - Schema additions are forward-only; never `DROP COLUMN` without explicit user approval.
 
-4. **Update the Eloquent model** in `src/<Feature>/Models/` to expose the new field (`$fillable`, `$casts`).
+3. **Update the model.** Store-based modules: add the column to the `Base_Model` subclass's `FIELDS` (`src/<Module>/Models/`), otherwise writes drop it.
 
-5. **Update the transformer** in `src/<Feature>/Transformers/` to surface the field.
+4. **Update the response.** Add the field in the module's `prepare_*()` method. Adding a key changes the contract: say so in the PR and re-record the contract snapshots.
 
-6. **Update `db/Create_Table.php`** to include the new column for FRESH installs.
-
-7. **Run.**
-   - Deactivate + reactivate the plugin (triggers `wedevs_pm_migrate_db` via `bootstrap/loaders.php`).
-   - Or call `(new \WeDevs\PM\Core\Database\Migrater())->build_schema()` in a test.
+5. **Run.**
+   - Fresh site: activate the plugin and check the column.
+   - Existing site: bump `db_version`, open wp-admin, run the update from the notice, check the column and the default on old rows.
+   - `node tests/contract/run.mjs compare`, then `record` for the intended new key.
 
 ## Verification
-- [ ] New column visible in DB after activation
+- [ ] Column/table present on a fresh install and after upgrading an existing site
 - [ ] Existing rows have the default value
-- [ ] Re-running migration is idempotent
-- [ ] `db/Create_Table.php` includes the column for fresh installs
-- [ ] Model `$fillable`/`$casts` updated
-- [ ] Transformer exposes the field
+- [ ] Re-running the upgrade is a no-op
+- [ ] `db/Create_Table.php` includes the change
+- [ ] `FIELDS` updated
+- [ ] `prepare_*()` exposes the field; contract snapshots re-recorded on purpose
 
 ## Anti-patterns
-- ❌ Editing a shipped migration file
-- ❌ Renaming a column (write a new migration that adds new + copies + drops old in a separate step)
-- ❌ Touching `wp_pm_*` tables outside a migration
+- ❌ Editing a shipped upgrade class
+- ❌ Renaming a column (add new + copy + drop old in separate releases)
+- ❌ Touching `wp_pm_*` schema outside `Create_Table.php` / `core/Upgrades/`

@@ -18,9 +18,11 @@ export class ProjectPage extends Base {
     if (await search.inputValue()) await this.searchProject('');
   }
 
-  // The project list GET the search box fires (debounced) after typing.
-  private isProjectListFetch(r: { url(): string; request(): { method(): string } }) {
-    return /\/pm\/v2\/advanced\/projects\?/.test(r.url()) && r.request().method() === 'GET';
+  // The project list GET the search box fires (debounced) after typing `text`.
+  // The sidebar also GETs advanced/projects, without project_meta or a title.
+  private isProjectListFetch(r: { url(): string; request(): { method(): string } }, text: string) {
+    const q = new URL(r.url()).searchParams;
+    return /\/pm\/v2\/advanced\/projects\?/.test(r.url()) && r.request().method() === 'GET' && q.get('project_meta') === 'all' && (q.get('title') ?? '') === text;
   }
 
   async createProject(title: string, description = '') {
@@ -70,7 +72,7 @@ export class ProjectPage extends Base {
   // Types into the search box and waits for the list it re-fetches.
   async searchProject(text: string) {
     await Promise.all([
-      this.waitForApi((r) => this.isProjectListFetch(r)),
+      this.waitForApi((r) => this.isProjectListFetch(r, text)),
       this.validateAndFillStrings(Selectors.project.searchInput, text),
     ]);
     await this.waitForIdle();

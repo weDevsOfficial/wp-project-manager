@@ -3,14 +3,15 @@
 namespace WeDevs\PM\Dashboard\Controllers;
 
 use WP_REST_Request;
-use Carbon\Carbon;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
+use DateTimeImmutable;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\User\Models\User_Role;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 use WeDevs\PM\User\Helper\Avatar;
 use WeDevs\PM\Dashboard\Services\Activity_Feed;
 use WeDevs\PM\Dashboard\Services\Team_Workload;
+use WeDevs\PM\REST\RestController;
 
 /**
  * Aggregated data for the specialized PM Dashboard (home page).
@@ -23,9 +24,18 @@ use WeDevs\PM\Dashboard\Services\Team_Workload;
  * The single `index` endpoint returns every widget's data in one request so the
  * React dashboard mounts with one round-trip.
  */
-class Dashboard_Controller {
+class Dashboard_Controller extends RestController {
 
-    use Transformer_Manager;
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'dashboard', 'index', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'dashboard/heatmap', 'heatmap_data', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+    }
+
 
     /** @var int */
     protected $user_id;
@@ -45,7 +55,7 @@ class Dashboard_Controller {
     /** @var string admin | manager | member | client */
     protected $tier = 'member';
 
-    /** @var \Illuminate\Support\Collection|null milestones visible to the caller, loaded once */
+    /** @var array|null milestones visible to the caller, loaded once */
     protected $milestones_cache = null;
 
     /**
@@ -87,11 +97,7 @@ class Dashboard_Controller {
 
     /** Client (role 3) in every project the caller belongs to. */
     protected function is_client_only() {
-        $roles = User_Role::where( 'user_id', $this->user_id )
-            ->distinct()
-            ->pluck( 'role_id' )
-            ->map( 'absint' )
-            ->all();
+        $roles = ( new User_Role_Store() )->distinct( 'role_id', [ 'user_id' => $this->user_id ] );
 
         return ! empty( $roles ) && ! array_diff( $roles, [ 3 ] );
     }
@@ -148,12 +154,7 @@ class Dashboard_Controller {
 
     /** Projects where the caller holds the Manager role (role_id 1). */
     protected function managed_project_ids() {
-        return User_Role::where( 'user_id', $this->user_id )
-            ->where( 'role_id', 1 )
-            ->distinct()
-            ->pluck( 'project_id' )
-            ->map( 'absint' )
-            ->all();
+        return ( new User_Role_Store() )->distinct( 'project_id', [ 'user_id' => $this->user_id, 'role_id' => 1 ] );
     }
 
     /** @return array projects the caller manages (admin = every project). */
@@ -162,11 +163,7 @@ class Dashboard_Controller {
     }
 
     protected function scoped_project_ids() {
-        return User_Role::where( 'user_id', $this->user_id )
-            ->distinct()
-            ->pluck( 'project_id' )
-            ->map( 'absint' )
-            ->all();
+        return array_keys( ( new User_Role_Store() )->role_ids( $this->user_id ) );
     }
 
     /** @return array project ids the caller is limited to (admin = no limit). */
@@ -175,49 +172,124 @@ class Dashboard_Controller {
     }
 
     /**
-     * Base parent-task query honouring the caller's scope tier.
+     * Prepared conditions (" AND ...") on parent tasks aliased t for the
+     * caller's scope tier: admins see every task, others only tasks in their
+     * projects, and a member only their own outside the projects they manage.
      */
-    protected function task_query() {
-        $query = Task::parent();
-
+    protected function task_scope() {
         if ( $this->is_admin ) {
-            return $query;
+            return '';
         }
 
         // Limited to the projects they belong to either way.
-        $query->whereIn( 'project_id', $this->scope_ids() );
+        $sql = ' AND t.project_id IN (' . implode( ',', array_map( 'absint', $this->scope_ids() ) ) . ')';
 
         // A global manager sees every task in those projects. Otherwise the
         // tier is per project: all tasks where they manage, only their own
         // where they are just a member.
         if ( wedevs_pm_has_manage_capability() ) {
-            return $query;
+            return $sql;
         }
 
-        $managed = $this->managed_ids;
-        $user_id = $this->user_id;
+        $own = $this->assigned_to_me();
 
-        $query->where( function ( $q ) use ( $managed, $user_id ) {
-            $q->whereHas( 'assignees', function ( $a ) use ( $user_id ) {
-                $a->where( 'assigned_to', $user_id );
-            } );
+        if ( ! empty( $this->managed_ids ) ) {
+            $own .= ' OR t.project_id IN (' . implode( ',', array_map( 'absint', $this->managed_ids ) ) . ')';
+        }
 
-            if ( ! empty( $managed ) ) {
-                $q->orWhereIn( 'project_id', $managed );
-            }
-        } );
-
-        return $query;
+        return $sql . " AND ( {$own} )";
     }
 
-    protected function project_query() {
-        $query = Project::query();
+    /** Condition: the task (t) is assigned to the caller. */
+    protected function assigned_to_me() {
+        global $wpdb;
 
-        if ( ! $this->is_admin ) {
-            $query->whereIn( 'id', $this->scope_ids() );
+        $assignees = esc_sql( wedevs_pm_tb_prefix() . 'pm_assignees' );
+
+        return $wpdb->prepare( "EXISTS ( SELECT 1 FROM {$assignees} a WHERE t.id = a.task_id AND a.assigned_to = %d )", $this->user_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped.
+    }
+
+    /**
+     * Parent tasks in scope matching more conditions.
+     *
+     * @param string $where Prepared conditions on t (" AND ...").
+     *
+     * @return int
+     */
+    protected function count_tasks( $where = '' ) {
+        global $wpdb;
+
+        $tasks = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+
+        return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tasks} t WHERE t.parent_id = 0" . $this->task_scope() . $where ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, conditions prepared.
+    }
+
+    /**
+     * Parent tasks in scope matching more conditions, as Task rows.
+     *
+     * @param string $columns Columns of t to read, from code (the old query's, so ties sort the same).
+     * @param string $where   Prepared conditions on t (" AND ...").
+     * @param string $tail    ORDER BY / LIMIT from code, or ''.
+     *
+     * @return Task[]
+     */
+    protected function task_rows( $columns, $where, $tail = '' ) {
+        global $wpdb;
+
+        $tasks = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $rows  = $wpdb->get_results( "SELECT {$columns} FROM {$tasks} t WHERE t.parent_id = 0" . $this->task_scope() . $where . $tail, ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, conditions prepared.
+
+        return array_map( function ( $row ) {
+            return new Task( $row );
+        }, (array) $rows );
+    }
+
+    /**
+     * Project titles by id.
+     *
+     * @param int[] $ids Project ids.
+     *
+     * @return array Id => title.
+     */
+    protected function project_titles( array $ids ) {
+        global $wpdb;
+
+        $ids = array_values( array_filter( array_map( 'absint', $ids ) ) );
+
+        if ( ! $ids ) {
+            return [];
         }
 
-        return $query;
+        $projects = esc_sql( wedevs_pm_tb_prefix() . 'pm_projects' );
+
+        return wp_list_pluck( (array) $wpdb->get_results( "SELECT id, title FROM {$projects} WHERE id IN (" . implode( ',', $ids ) . ')' ), 'title', 'id' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, absint ids.
+    }
+
+    /**
+     * Correlated count of a project's parent tasks, a column for projects().
+     *
+     * @param string $where Prepared conditions on t (" AND ...").
+     * @param string $alias Column alias.
+     *
+     * @return string
+     */
+    protected function project_task_count( $where, $alias ) {
+        $tasks    = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $projects = esc_sql( wedevs_pm_tb_prefix() . 'pm_projects' );
+
+        return "( SELECT COUNT(*) FROM {$tasks} t WHERE {$projects}.id = t.project_id AND t.parent_id = 0{$where} ) AS {$alias}";
+    }
+
+    /**
+     * The scoped projects, with extra columns.
+     *
+     * @param string[] $columns Column SQL from project_task_count().
+     * @param string   $where   Prepared conditions (" AND ...").
+     *
+     * @return Project[]
+     */
+    protected function projects( array $columns, $where = '' ) {
+        return ( new Project_Store() )->with_columns( $this->is_admin ? null : $this->scope_ids(), $columns, $where );
     }
 
     // ──────────────────────────────────────────────────────────────────
@@ -247,36 +319,24 @@ class Dashboard_Controller {
     }
 
     protected function kpis( $days = 7 ) {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
-        $total       = (clone $this->task_query())->count();
-        $completed   = (clone $this->task_query())->where( 'status', Task::COMPLETE )->count();
-        $in_progress = (clone $this->task_query())->where( 'status', Task::INCOMPLETE )->count();
-        $pending     = (clone $this->task_query())->where( 'status', Task::PENDING )->count();
-        $overdue     = (clone $this->task_query())
-            ->where( 'status', '!=', Task::COMPLETE )
-            ->whereNotNull( 'due_date' )
-            ->where( 'due_date', '<', $today->toDateString() )
-            ->count();
+        global $wpdb;
+
+        $done        = $wpdb->prepare( ' AND t.status = %d', Task::COMPLETE );
+        $not_done    = $wpdb->prepare( ' AND t.status != %d', Task::COMPLETE );
+        $total       = $this->count_tasks();
+        $completed   = $this->count_tasks( $done );
+        $in_progress = $this->count_tasks( $wpdb->prepare( ' AND t.status = %d', Task::INCOMPLETE ) );
+        $pending     = $this->count_tasks( $wpdb->prepare( ' AND t.status = %d', Task::PENDING ) );
+        $overdue     = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND t.due_date < %s', $today->format( 'Y-m-d' ) ) );
         // Open = not done and not past due, so Completed + Open + Overdue = Total
         // (the same split as My Tasks' Current and Outstanding tabs).
-        $open        = (clone $this->task_query())
-            ->where( 'status', '!=', Task::COMPLETE )
-            ->where( function ( $q ) use ( $today ) {
-                $q->whereNull( 'due_date' )->orWhere( 'due_date', '>=', $today->toDateString() );
-            } )
-            ->count();
+        $open        = $this->count_tasks( $not_done . $wpdb->prepare( ' AND ( t.due_date IS NULL OR t.due_date >= %s )', $today->format( 'Y-m-d' ) ) );
 
         // Trend: this window vs the window immediately before it.
-        $this_period = (clone $this->task_query())
-            ->where( 'status', Task::COMPLETE )
-            ->whereDate( 'completed_at', '>=', $today->copy()->subDays( $days ) )
-            ->count();
-        $last_period = (clone $this->task_query())
-            ->where( 'status', Task::COMPLETE )
-            ->whereDate( 'completed_at', '>=', $today->copy()->subDays( $days * 2 ) )
-            ->whereDate( 'completed_at', '<', $today->copy()->subDays( $days ) )
-            ->count();
+        $this_period = $this->count_tasks( $done . $wpdb->prepare( ' AND DATE( t.completed_at ) >= %s', $today->modify( '-' . $days . ' days' )->format( 'Y-m-d' ) ) );
+        $last_period = $this->count_tasks( $done . $wpdb->prepare( ' AND DATE( t.completed_at ) >= %s AND DATE( t.completed_at ) < %s', $today->modify( '-' . ( $days * 2 ) . ' days' )->format( 'Y-m-d' ), $today->modify( '-' . $days . ' days' )->format( 'Y-m-d' ) ) );
 
         return [
             'total_tasks'     => $total,
@@ -294,19 +354,12 @@ class Dashboard_Controller {
     }
 
     protected function projects_status() {
-        $today    = Carbon::today();
-        $projects = (clone $this->project_query())
-            ->withCount( [
-                'tasks as overdue_count' => function ( $q ) use ( $today ) {
-                    $q->where( 'parent_id', 0 )
-                        ->where( 'status', '!=', Task::COMPLETE )
-                        ->whereNotNull( 'due_date' )
-                        ->whereDate( 'due_date', '<', $today );
-                },
-            ] )
-            ->get( [ 'id', 'status' ] );
+        global $wpdb;
 
-        $total = $projects->count();
+        $today    = new DateTimeImmutable( 'today' );
+        $projects = $this->projects( [ $this->project_task_count( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, $today->format( 'Y-m-d' ) ), 'overdue_count' ) ] );
+
+        $total = count( $projects );
         $completed = $on_track = $at_risk = $archived = 0;
 
         $late_milestone_projects = array_flip( array_column( $this->milestone_rows( true, 0 ), 'project_id' ) );
@@ -364,21 +417,23 @@ class Dashboard_Controller {
         $bucket  = $days > 30 ? 7 : 1;
         $buckets = (int) ceil( $days / $bucket );
         $label   = $days > 7 ? 'M j' : 'D';
-        $first   = Carbon::today()->subDays( $buckets * $bucket - 1 )->startOfDay();
-        $last    = Carbon::today()->endOfDay();
+        $first   = ( new DateTimeImmutable( 'today' ) )->modify( '-' . ( $buckets * $bucket - 1 ) . ' days' );
+        $last    = ( new DateTimeImmutable( 'today' ) )->setTime( 23, 59, 59 );
 
-        $completed = $this->count_by_day( (clone $this->task_query())->where( 'status', Task::COMPLETE ), 'completed_at', $first, $last );
-        $created   = 'created' === $mode ? $this->count_by_day( clone $this->task_query(), 'created_at', $first, $last ) : [];
+        global $wpdb;
+
+        $completed = $this->count_by_day( $wpdb->prepare( ' AND t.status = %d', Task::COMPLETE ), 'completed_at', $first, $last );
+        $created   = 'created' === $mode ? $this->count_by_day( '', 'created_at', $first, $last ) : [];
         $assigned  = 'created' === $mode ? [] : $this->assigned_by_day( $mode, $first, $last );
 
         $sum = function ( $series, $from, $to ) {
             $n      = 0;
-            $cursor = $from->copy();
+            $cursor = $from;
 
-            while ( $cursor->lte( $to ) ) {
+            while ( $cursor <= $to ) {
                 $key     = $cursor->format( 'Y-m-d' );
                 $n      += isset( $series[ $key ] ) ? (int) $series[ $key ] : 0;
-                $cursor->addDay();
+                $cursor  = $cursor->modify( '+1 day' );
             }
 
             return $n;
@@ -387,8 +442,8 @@ class Dashboard_Controller {
         $rows = [];
 
         for ( $i = $buckets - 1; $i >= 0; $i-- ) {
-            $day   = Carbon::today()->subDays( $i * $bucket );
-            $start = $day->copy()->subDays( $bucket - 1 );
+            $day   = ( new DateTimeImmutable( 'today' ) )->modify( '-' . ( $i * $bucket ) . ' days' );
+            $start = $day->modify( '-' . ( $bucket - 1 ) . ' days' );
 
             $rows[] = [
                 'label'     => $day->format( $label ),
@@ -402,13 +457,16 @@ class Dashboard_Controller {
         return $rows;
     }
 
-    /** [ 'Y-m-d' => count ] for a scoped task query, grouped by the given date column. */
-    protected function count_by_day( $query, $column, $first, $last ) {
-        return $query->whereBetween( $column, [ $first->toDateTimeString(), $last->toDateTimeString() ] )
-            ->selectRaw( "DATE({$column}) as d, COUNT(*) as n" )
-            ->groupBy( 'd' )
-            ->pluck( 'n', 'd' )
-            ->all();
+    /** [ 'Y-m-d' => count ] for scoped parent tasks matching $where (prepared, on t), grouped by the given date column. */
+    protected function count_by_day( $where, $column, $first, $last ) {
+        global $wpdb;
+
+        $tasks  = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $column = 'completed_at' === $column ? 'completed_at' : 'created_at';
+        $sql    = "SELECT DATE(t.{$column}) as d, COUNT(*) as n FROM {$tasks} t WHERE t.parent_id = 0" . $this->task_scope() . $where
+            . $wpdb->prepare( " AND t.{$column} BETWEEN %s AND %s GROUP BY d", $first->format( 'Y-m-d H:i:s' ), $last->format( 'Y-m-d H:i:s' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- column from code.
+
+        return wp_list_pluck( (array) $wpdb->get_results( $sql ), 'n', 'd' ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- table escaped, conditions prepared.
     }
 
     /**
@@ -426,7 +484,7 @@ class Dashboard_Controller {
             JOIN {$tasks} t ON t.id = a.task_id
             WHERE t.parent_id = 0
             AND COALESCE(a.assigned_at, t.created_at) BETWEEN %s AND %s";
-        $args  = [ $first->toDateTimeString(), $last->toDateTimeString() ];
+        $args  = [ $first->format( 'Y-m-d H:i:s' ), $last->format( 'Y-m-d H:i:s' ) ];
 
         if ( 'self' === $mode ) {
             $sql   .= ' AND a.assigned_to = %d';
@@ -457,21 +515,20 @@ class Dashboard_Controller {
      * Past-due, not-complete tasks (actionable priority list).
      */
     protected function overdue_tasks() {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
-        $tasks = (clone $this->task_query())
-            ->with( 'projects:id,title' )
-            ->where( 'status', '!=', Task::COMPLETE )
-            ->whereNotNull( 'due_date' )
-            ->whereDate( 'due_date', '<', $today )
-            ->orderBy( 'priority', 'DESC' )
-            ->orderBy( 'due_date', 'ASC' )
-            ->limit( 10 )
-            ->get( [ 'id', 'title', 'due_date', 'priority', 'project_id' ] );
+        global $wpdb;
 
-        return $tasks->map( function ( $t ) use ( $today ) {
-            $due       = Carbon::parse( $t->due_date )->startOfDay();
-            $days_over = $due->diffInDays( $today );
+        $tasks  = $this->task_rows(
+            't.id, t.title, t.due_date, t.priority, t.project_id',
+            $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, $today->format( 'Y-m-d' ) ),
+            ' ORDER BY t.priority DESC, t.due_date ASC LIMIT 10'
+        );
+        $titles = $this->project_titles( wp_list_pluck( $tasks, 'project_id' ) );
+
+        return array_map( function ( $t ) use ( $today, $titles ) {
+            $due       = ( new DateTimeImmutable( $t->due_date ) )->setTime( 0, 0 );
+            $days_over = (int) $due->diff( $today )->format( '%a' );
 
             return [
                 'id'            => absint( $t->id ),
@@ -479,27 +536,23 @@ class Dashboard_Controller {
                 'priority'      => $t->priority,
                 'days_overdue'  => $days_over,
                 'project_id'    => absint( $t->project_id ),
-                'project_title' => $t->projects ? $t->projects->title : '',
+                'project_title' => isset( $titles[ $t->project_id ] ) ? $titles[ $t->project_id ] : '',
             ];
-        } )->all();
+        }, $tasks );
     }
 
     /** Total overdue tasks in scope — the list above is capped. */
     protected function overdue_total() {
-        return (clone $this->task_query())
-            ->where( 'status', '!=', Task::COMPLETE )
-            ->whereNotNull( 'due_date' )
-            ->whereDate( 'due_date', '<', Carbon::today() )
-            ->count();
+        global $wpdb;
+
+        return $this->count_tasks( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, ( new DateTimeImmutable( 'today' ) )->format( 'Y-m-d' ) ) );
     }
 
     /** Total upcoming tasks in scope — the list above is capped. */
     protected function upcoming_total() {
-        return (clone $this->task_query())
-            ->where( 'status', '!=', Task::COMPLETE )
-            ->whereNotNull( 'due_date' )
-            ->whereDate( 'due_date', '>=', Carbon::today() )
-            ->count();
+        global $wpdb;
+
+        return $this->count_tasks( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) >= %s', Task::COMPLETE, ( new DateTimeImmutable( 'today' ) )->format( 'Y-m-d' ) ) );
     }
 
     /**
@@ -526,11 +579,11 @@ class Dashboard_Controller {
     protected function heatmap( $year = null ) {
         if ( $year ) {
             // Full calendar year — future days render as empty cells.
-            $start = Carbon::create( $year, 1, 1 )->startOfDay();
-            $end   = Carbon::create( $year, 12, 31 )->startOfDay();
+            $start = ( new DateTimeImmutable( 'today' ) )->setDate( $year, 1, 1 );
+            $end   = ( new DateTimeImmutable( 'today' ) )->setDate( $year, 12, 31 );
         } else {
-            $end   = Carbon::today();
-            $start = $end->copy()->subDays( 7 * 53 - 1 )->startOfDay();
+            $end   = new DateTimeImmutable( 'today' );
+            $start = $end->modify( '-' . ( 7 * 53 - 1 ) . ' days' );
         }
 
         if ( 'client' === $this->tier ) {
@@ -544,16 +597,16 @@ class Dashboard_Controller {
             ];
         }
 
-        $from      = $start->copy()->startOfDay()->toDateTimeString();
-        $to        = $end->copy()->endOfDay()->toDateTimeString();
+        $from      = $start->format( 'Y-m-d 00:00:00' );
+        $to        = $end->format( 'Y-m-d 23:59:59' );
         $created   = $this->contributions( 'created', $from, $to );
         $completed = $this->contributions( 'completed', $from, $to );
         $comments  = $this->contributions( 'comments', $from, $to );
 
         $days   = [];
         $total  = 0;
-        $cursor = $start->copy();
-        while ( $cursor->lte( $end ) ) {
+        $cursor = $start;
+        while ( $cursor <= $end ) {
             $d  = $cursor->format( 'Y-m-d' );
             $cr = isset( $created[ $d ] ) ? (int) $created[ $d ] : 0;
             $co = isset( $completed[ $d ] ) ? (int) $completed[ $d ] : 0;
@@ -571,7 +624,7 @@ class Dashboard_Controller {
             if ( $c > 0 ) {
                 $total++;
             }
-            $cursor->addDay();
+            $cursor = $cursor->modify( '+1 day' );
         }
 
         return [
@@ -643,21 +696,24 @@ class Dashboard_Controller {
 
     /** Years that have tasks in scope (desc), always including the current year. */
     protected function heatmap_years() {
-        $query = Task::query();
+        global $wpdb;
+
+        $tasks = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
+        $where = '';
 
         if ( 'member' === $this->tier ) {
-            $query->where( 'created_by', $this->user_id );
+            $where = $wpdb->prepare( ' WHERE created_by = %d', $this->user_id );
         } else {
             $ids = $this->team_project_ids();
 
             if ( null !== $ids ) {
-                $query->whereIn( 'project_id', $this->ids_or_zero( $ids ) );
+                $where = ' WHERE project_id IN (' . implode( ',', $this->ids_or_zero( $ids ) ) . ')';
             }
         }
 
-        $earliest = $query->min( 'created_at' );
-        $current  = (int) Carbon::today()->format( 'Y' );
-        $first    = $earliest ? (int) Carbon::parse( $earliest )->format( 'Y' ) : $current;
+        $earliest = $wpdb->get_var( "SELECT MIN(created_at) FROM {$tasks}{$where}" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- table escaped, condition prepared or ints.
+        $current  = (int) ( new DateTimeImmutable( 'today' ) )->format( 'Y' );
+        $first    = $earliest ? (int) ( new DateTimeImmutable( $earliest ) )->format( 'Y' ) : $current;
 
         $years = [];
         for ( $y = $current; $y >= $first; $y-- ) {
@@ -668,37 +724,36 @@ class Dashboard_Controller {
     }
 
     protected function task_distribution() {
-        $today   = Carbon::today()->toDateString();
-        $overdue = (clone $this->task_query())
-            ->where( 'status', '!=', Task::COMPLETE )
-            ->whereNotNull( 'due_date' )
-            ->where( 'due_date', '<', $today )
-            ->count();
-        $open    = (clone $this->task_query())->where( 'status', '!=', Task::COMPLETE )->count() - $overdue;
+        global $wpdb;
+
+        $today    = ( new DateTimeImmutable( 'today' ) )->format( 'Y-m-d' );
+        $not_done = $wpdb->prepare( ' AND t.status != %d', Task::COMPLETE );
+        $overdue  = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND t.due_date < %s', $today ) );
+        $open     = $this->count_tasks( $not_done ) - $overdue;
 
         return [
-            'completed'   => (clone $this->task_query())->where( 'status', Task::COMPLETE )->count(),
+            'completed'   => $this->count_tasks( $wpdb->prepare( ' AND t.status = %d', Task::COMPLETE ) ),
             'open'        => $open,
             'overdue'     => $overdue,
             // Deprecated keys, kept for older clients.
-            'in_progress' => (clone $this->task_query())->where( 'status', Task::INCOMPLETE )->count(),
-            'pending'     => (clone $this->task_query())->where( 'status', Task::PENDING )->count(),
+            'in_progress' => $this->count_tasks( $wpdb->prepare( ' AND t.status = %d', Task::INCOMPLETE ) ),
+            'pending'     => $this->count_tasks( $wpdb->prepare( ' AND t.status = %d', Task::PENDING ) ),
         ];
     }
 
     protected function upcoming_tasks() {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
-        $tasks = (clone $this->task_query())
-            ->with( 'projects:id,title' )
-            ->where( 'status', '!=', Task::COMPLETE )
-            ->whereNotNull( 'due_date' )
-            ->whereDate( 'due_date', '>=', $today )
-            ->orderBy( 'due_date', 'ASC' )
-            ->limit( 10 )
-            ->get( [ 'id', 'title', 'due_date', 'status', 'priority', 'project_id' ] );
+        global $wpdb;
 
-        return $tasks->map( function ( $t ) {
+        $tasks  = $this->task_rows(
+            't.id, t.title, t.due_date, t.status, t.priority, t.project_id',
+            $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) >= %s', Task::COMPLETE, $today->format( 'Y-m-d' ) ),
+            ' ORDER BY t.due_date ASC LIMIT 10'
+        );
+        $titles = $this->project_titles( wp_list_pluck( $tasks, 'project_id' ) );
+
+        return array_map( function ( $t ) use ( $titles ) {
             $due = $t->due_date ? wedevs_pm_format_date( $t->due_date ) : null;
 
             return [
@@ -707,9 +762,9 @@ class Dashboard_Controller {
                 'due_date'      => is_array( $due ) ? ( $due['formatted_date'] ?? $due['date'] ?? null ) : $due,
                 'priority'      => $t->priority,
                 'project_id'    => absint( $t->project_id ),
-                'project_title' => $t->projects ? $t->projects->title : '',
+                'project_title' => isset( $titles[ $t->project_id ] ) ? $titles[ $t->project_id ] : '',
             ];
-        } )->all();
+        }, $tasks );
     }
 
     /**
@@ -718,20 +773,23 @@ class Dashboard_Controller {
      * overdue marker so the widget can colour past-due days.
      */
     protected function calendar_month() {
-        $today       = Carbon::today();
-        $month_start = $today->copy()->startOfMonth();
-        $month_end   = $today->copy()->endOfMonth();
+        $today       = new DateTimeImmutable( 'today' );
+        $month_start = $today->modify( 'first day of this month' );
+        $month_end   = $today->modify( 'last day of this month' );
 
-        $tasks = (clone $this->task_query())
-            ->where( 'status', '!=', Task::COMPLETE )
-            ->whereNotNull( 'due_date' )
-            ->whereBetween( 'due_date', [ $month_start, $month_end->copy()->endOfDay() ] )
-            ->get( [ 'id', 'due_date' ] );
+        global $wpdb;
+
+        $tasks = $this->task_rows( 't.id, t.due_date', $wpdb->prepare(
+            ' AND t.status != %d AND t.due_date IS NOT NULL AND t.due_date BETWEEN %s AND %s',
+            Task::COMPLETE,
+            $month_start->format( 'Y-m-d H:i:s' ),
+            $month_end->format( 'Y-m-d 23:59:59' )
+        ) );
 
         $days = [];
 
         foreach ( $tasks as $t ) {
-            $date = Carbon::parse( $t->due_date )->format( 'Y-m-d' );
+            $date = ( new DateTimeImmutable( $t->due_date ) )->format( 'Y-m-d' );
 
             if ( ! isset( $days[ $date ] ) ) {
                 $days[ $date ] = [ 'total' => 0, 'overdue' => false ];
@@ -739,7 +797,7 @@ class Dashboard_Controller {
 
             $days[ $date ]['total']++;
 
-            if ( Carbon::parse( $date )->lt( $today ) ) {
+            if ( new DateTimeImmutable( $date ) < $today ) {
                 $days[ $date ]['overdue'] = true;
             }
         }
@@ -764,28 +822,17 @@ class Dashboard_Controller {
      * Scoped projects with completion progress + risk flag (Critical Projects).
      */
     protected function active_projects() {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
-        $projects = (clone $this->project_query())
-            ->where( 'status', '!=', Project::COMPLETE )
-            ->where( 'status', '!=', Project::ARCHIVED )
-            ->withCount( [
-                'tasks as total_tasks' => function ( $q ) {
-                    $q->where( 'parent_id', 0 );
-                },
-                'tasks as completed_tasks' => function ( $q ) {
-                    $q->where( 'parent_id', 0 )->where( 'status', Task::COMPLETE );
-                },
-                'tasks as overdue_tasks' => function ( $q ) use ( $today ) {
-                    $q->where( 'parent_id', 0 )
-                        ->where( 'status', '!=', Task::COMPLETE )
-                        ->whereNotNull( 'due_date' )
-                        ->whereDate( 'due_date', '<', $today );
-                },
-            ] )
-            ->get( [ 'id', 'title', 'status', 'color_code' ] );
+        global $wpdb;
 
-        $rows = $projects->map( function ( $p ) {
+        $projects = $this->projects( [
+            $this->project_task_count( '', 'total_tasks' ),
+            $this->project_task_count( $wpdb->prepare( ' AND t.status = %d', Task::COMPLETE ), 'completed_tasks' ),
+            $this->project_task_count( $wpdb->prepare( ' AND t.status != %d AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', Task::COMPLETE, $today->format( 'Y-m-d' ) ), 'overdue_tasks' ),
+        ], $wpdb->prepare( ' AND status != %d AND status != %d', Project::COMPLETE, Project::ARCHIVED ) );
+
+        $rows = array_map( function ( $p ) {
             $total = (int) $p->total_tasks;
             $done  = (int) $p->completed_tasks;
             $pct   = $total > 0 ? (int) round( ( $done / $total ) * 100 ) : 0;
@@ -800,7 +847,7 @@ class Dashboard_Controller {
                 'overdue'    => (int) $p->overdue_tasks,
                 'risk'       => $p->overdue_tasks > 0 ? 'at_risk' : 'on_track',
             ];
-        } )->all();
+        }, $projects );
 
         // Busiest / riskiest first.
         usort( $rows, function ( $a, $b ) {
@@ -835,49 +882,19 @@ class Dashboard_Controller {
 
     /**
      * Not-complete milestones the viewer may see, loaded once per request (three
-     * dashboard blocks read them). Private ones (is_private column or privacy
-     * meta) need view_private_milestone in their project.
+     * dashboard blocks read them), without the private ones Privacy hides.
      */
     protected function scoped_milestones() {
         if ( null !== $this->milestones_cache ) {
             return $this->milestones_cache;
         }
 
-        $query = \WeDevs\PM\Milestone\Models\Milestone::with( [ 'achieve_date_field', 'project' ] )
-            ->where( 'status', '!=', \WeDevs\PM\Milestone\Models\Milestone::COMPLETE )
-            ->withCount( [
-                'tasks as total_tasks',
-                'tasks as completed_tasks' => function ( $q ) {
-                    $q->where( 'status', Task::COMPLETE );
-                },
-            ] );
+        $milestones = ( new \WeDevs\PM\Milestone\DataStore\Milestone_Store() )->open_milestones( $this->is_admin ? null : $this->scope_ids() );
 
-        if ( ! $this->is_admin ) {
-            $query->whereIn( 'project_id', $this->scope_ids() );
-        }
-
-        $milestones = $query->get();
-
-        if ( ! $this->is_admin && $milestones->count() ) {
-            $private_meta = array_flip( array_map( 'intval', \WeDevs\PM\Common\Models\Meta::whereIn( 'entity_id', $milestones->pluck( 'id' )->all() )
-                ->where( 'entity_type', 'milestone' )
-                ->where( 'meta_key', 'privacy' )
-                ->where( 'meta_value', 1 )
-                ->pluck( 'entity_id' )
-                ->all() ) );
-
-            $can_private = [];
-            $milestones  = $milestones->filter( function ( $m ) use ( $private_meta, &$can_private ) {
-                if ( 1 !== (int) $m->is_private && ! isset( $private_meta[ (int) $m->id ] ) ) {
-                    return true;
-                }
-
-                $project_id = (int) $m->project_id;
-                if ( ! isset( $can_private[ $project_id ] ) ) {
-                    $can_private[ $project_id ] = wedevs_pm_user_can( 'view_private_milestone', $project_id );
-                }
-
-                return $can_private[ $project_id ];
+        if ( ! $this->is_admin && $milestones ) {
+            $hidden     = \WeDevs\PM\Common\Privacy::hidden_ids( 'milestone' );
+            $milestones = array_filter( $milestones, function ( $m ) use ( $hidden ) {
+                return ! in_array( $m->get_id(), $hidden, true );
             } );
         }
 
@@ -889,12 +906,12 @@ class Dashboard_Controller {
      * Upcoming ones (and undated) sort soonest first; overdue ones most overdue first.
      */
     protected function milestone_rows( $overdue, $limit = 5 ) {
-        $today = Carbon::today();
+        $today = new DateTimeImmutable( 'today' );
 
         $rows = [];
         foreach ( $this->scoped_milestones() as $m ) {
-            $achieve = $m->achieve_date; // Carbon|null via accessor
-            $is_late = $achieve && $achieve->copy()->startOfDay()->lt( $today );
+            $achieve = wedevs_pm_make_carbon_date( wedevs_pm_safe_unserialize( $m->achieve_date ) );
+            $is_late = $achieve && $achieve->setTime( 0, 0 ) < $today;
 
             if ( $is_late !== (bool) $overdue ) {
                 continue;
@@ -906,11 +923,11 @@ class Dashboard_Controller {
             $rows[] = [
                 'id'           => absint( $m->id ),
                 'title'        => $m->title,
-                'project'      => $m->project ? $m->project->title : '',
+                'project'      => null !== $m->project_title ? $m->project_title : '',
                 'project_id'   => absint( $m->project_id ),
                 'due_date'     => $achieve ? $achieve->format( 'M j, Y' ) : null,
-                'days_overdue' => $is_late ? $achieve->copy()->startOfDay()->diffInDays( $today ) : 0,
-                'ts'           => $achieve ? $achieve->timestamp : PHP_INT_MAX,
+                'days_overdue' => $is_late ? (int) $achieve->setTime( 0, 0 )->diff( $today->setTimezone( $achieve->getTimezone() ) )->format( '%a' ) : 0,
+                'ts'           => $achieve ? $achieve->getTimestamp() : PHP_INT_MAX,
                 'progress'     => $total > 0 ? (int) round( ( $done / $total ) * 100 ) : 0,
             ];
         }
@@ -964,29 +981,19 @@ class Dashboard_Controller {
      * get the team card, so this gives them the same read on their own work.
      */
     protected function my_workload( $days = 7 ) {
-        $today = Carbon::today();
-        $mine  = function () {
-            return (clone $this->task_query())->whereHas( 'assignees', function ( $a ) {
-                $a->where( 'assigned_to', $this->user_id );
-            } );
-        };
+        global $wpdb;
 
-        $open = $mine()->where( 'status', '!=', Task::COMPLETE )->count();
+        $today    = new DateTimeImmutable( 'today' );
+        $mine     = ' AND ' . $this->assigned_to_me();
+        $not_done = $mine . $wpdb->prepare( ' AND t.status != %d', Task::COMPLETE );
 
-        $overdue = $mine()->where( 'status', '!=', Task::COMPLETE )
-            ->whereNotNull( 'due_date' )
-            ->whereDate( 'due_date', '<', $today )
-            ->count();
+        $open = $this->count_tasks( $not_done );
 
-        $due_soon = $mine()->where( 'status', '!=', Task::COMPLETE )
-            ->whereNotNull( 'due_date' )
-            ->whereDate( 'due_date', '>=', $today )
-            ->whereDate( 'due_date', '<=', $today->copy()->addDays( $days ) )
-            ->count();
+        $overdue = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND DATE( t.due_date ) < %s', $today->format( 'Y-m-d' ) ) );
 
-        $completed = $mine()->where( 'status', Task::COMPLETE )
-            ->whereDate( 'completed_at', '>=', $today->copy()->subDays( $days ) )
-            ->count();
+        $due_soon = $this->count_tasks( $not_done . $wpdb->prepare( ' AND t.due_date IS NOT NULL AND DATE( t.due_date ) >= %s AND DATE( t.due_date ) <= %s', $today->format( 'Y-m-d' ), $today->modify( '+' . $days . ' days' )->format( 'Y-m-d' ) ) );
+
+        $completed = $this->count_tasks( $mine . $wpdb->prepare( ' AND t.status = %d AND DATE( t.completed_at ) >= %s', Task::COMPLETE, $today->modify( '-' . $days . ' days' )->format( 'Y-m-d' ) ) );
 
         return [
             'open'      => $open,

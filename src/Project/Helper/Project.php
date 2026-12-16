@@ -4,6 +4,9 @@ namespace WeDevs\PM\Project\Helper;
 use WP_REST_Request;
 use WeDevs\PM\Task_List\Helper\Task_List;
 use WeDevs\PM\User\Helper\Avatar;
+use WeDevs\PM\User\Helper\User_Response;
+use WeDevs\PM\Common\Prefetch;
+use WeDevs\PM\Common\DataStore\Meta_Store;
 
 class Project {
 
@@ -17,7 +20,6 @@ class Project {
 	private $tb_categories;
 	private $tb_category_project;
 	private $query_params;
-	private $select;
 	private $join;
 	private $where;
 	private $limit;
@@ -72,8 +74,7 @@ class Project {
 		$self = self::getInstance();
 		$self->query_params = $params;
 
-		$self->select()
-			->join()
+		$self->join()
 			->where()
 			->limit()
 			->orderby()
@@ -104,9 +105,16 @@ class Project {
 			'meta' => []
 		];
 
-		foreach ( $projects as $key => $project ) {
-			$projects[$key] = $this->fromat_project( $project );
-		}
+		// The inbox list of every project is read in one query.
+		$projects = Prefetch::run( function () use ( $projects ) {
+			Prefetch::want( 'project.inbox', wp_list_pluck( (array) $projects, 'id' ) );
+
+			foreach ( $projects as $key => $project ) {
+				$projects[$key] = $this->fromat_project( $project );
+			}
+
+			return $projects;
+		} );
 
 		$response['data']  = $projects;
 		$response ['meta'] = $this->set_projects_meta();
@@ -193,7 +201,7 @@ class Project {
 		$incomplete_project_count = $wpdb->get_var( $wpdb->prepare( 
 			"SELECT DISTINCT COUNT(id) FROM {$tb_projects} WHERE status = %d", 
 			$type 
-		) );
+		) . $this->visible_projects_sql( "{$tb_projects}.id" ) );
 
 		return $incomplete_project_count;
 	}
@@ -211,10 +219,27 @@ class Project {
 			LEFT JOIN $tb_meta ON $tb_meta.project_id = $tb_projects.id
 			WHERE $tb_meta.meta_key = %s 
 			AND $tb_meta.entity_id = %d
-			AND $tb_meta.meta_value is not null", 'favourite_project', $current_user_id ) );
+			AND $tb_meta.meta_value is not null", 'favourite_project', $current_user_id ) . $this->visible_projects_sql( "{$tb_projects}.id" ) );
 
 		return $favourite_project_count;
 
+	}
+
+	/**
+	 * Condition that keeps the projects the current user can see, as where_users() does for the list.
+	 *
+	 * @param string $id_col Project id column.
+	 *
+	 * @return string " AND ..." or '' for admins.
+	 */
+	private function visible_projects_sql( $id_col ) {
+		global $wpdb;
+
+		if ( wedevs_pm_has_admin_capability( get_current_user_id() ) ) {
+			return '';
+		}
+
+		return $wpdb->prepare( " AND {$id_col} IN ( SELECT project_id FROM {$this->tb_project_user} WHERE user_id = %d )", get_current_user_id() ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- column and table from code.
 	}
 
 	/**
@@ -225,7 +250,9 @@ class Project {
 	 * @return array
 	 */
 	public function fromat_project( $project ) {
-		$listmeta = wedevs_pm_get_meta( $project->id, $project->id, 'task_list', 'list-inbox');
+		$listmeta = Prefetch::get( 'project.inbox', $project->id, function ( $ids ) {
+			return ( new Meta_Store() )->of_projects( 'task_list', 'list-inbox', $ids );
+		} );
 
         if( $listmeta ) {
             $listmeta = $listmeta->meta_value;
@@ -905,32 +932,6 @@ class Project {
 	}
 
 	/**
-	 * Choose table select item
-	 *
-	 * @param  string $tb
-	 * @param  string $key
-	 *
-	 * @return string
-	 */
-	private function get_selectable_items( $tb, $key ) {
-		$select       = '';
-		$select_items = $this->query_params[$key];
-
-		if ( empty( $select_items ) ) {
-			$select = $tb . '.*';
-		}
-
-		$select_items = str_replace( ' ', '', $select_items );
-		$select_items = explode( ',', $select_items );
-
-		foreach ( $select_items as $key => $item ) {
-			$select .= $tb . '.' . $item . ',';
-		}
-
-		return substr( $select, 0, -1 );
-	}
-
-	/**
 	 * Set project categories
 	 *
 	 * @return self object
@@ -1118,11 +1119,15 @@ class Project {
 			);
 		}
 		
+		// The users and their meta in two queries, not two per user.
+		cache_users( array_values( array_unique( array_map( 'absint', wp_list_pluck( (array) $results, 'id' ) ) ) ) );
+
 		foreach ( $results as $key => $result ) {
 			$project_id = $result->project_id;
 			unset( $result->project_id );
 
 			$result->avatar_url = Avatar::get_url( $result->id );
+			$result->email      = User_Response::visible_email( $result->id, $result->email );
 			$result->username   = get_userdata( $result->id )->user_login ?? '';
 			$result->github     = get_user_meta( $result->id, 'github', true );
 			$result->bitbucket  = get_user_meta( $result->id, 'bitbucket', true );
@@ -1136,34 +1141,6 @@ class Project {
 		foreach ( $this->projects as $key => $project ) {
 			$project->assignees['data'] = empty( $users[$project->id] ) ? [] : $users[$project->id];
 		}
-
-		return $this;
-	}
-
-	private function select() {
-		global $wpdb;
-
-		$select = '';
-
-		if ( empty( $this->query_params['select'] ) ) {
-			$this->select = $this->tb_project . ".*, {$wpdb->prefix}pm_meta.meta_value";
-
-			return $this;
-		}
-
-		$select_items = $this->query_params['select'];
-
-		if ( ! is_array( $select_items ) ) {
-			$select_items = str_replace( ' ', '', $select_items );
-			$select_items = explode( ',', $select_items );
-		}
-
-		foreach ( $select_items as $key => $item ) {
-			$item = str_replace( ' ', '', $item );
-			$select .= $this->tb_project . '.' . $item . ',';
-		}
-
-		$this->select = "{$wpdb->prefix}pm_meta.meta_value, " . substr( $select, 0, -1 );
 
 		return $this;
 	}
@@ -1290,7 +1267,7 @@ class Project {
 			return $this;
 		}
 
-		$this->where .= $wpdb->prepare( " AND {$this->tb_project}.title LIKE %s", '%'.$title.'%' );
+		$this->where .= $wpdb->prepare( " AND {$this->tb_project}.title LIKE %s", '%' . $wpdb->esc_like( $title ) . '%' );
 
 		return $this;
 	}
@@ -1314,6 +1291,14 @@ class Project {
 			}
 
 			$inUsers = get_current_user_id();
+		}
+
+		// Non-admins only see projects they belong to; inUsers can narrow that list, never widen it.
+		if ( ! wedevs_pm_has_admin_capability( get_current_user_id() ) ) {
+			$this->where .= $wpdb->prepare(
+				" AND {$this->tb_project}.id IN ( SELECT project_id FROM {$this->tb_project_user} WHERE user_id = %d )",
+				get_current_user_id()
+			);
 		}
 
 		$inUsers = wedevs_pm_get_prepare_data( $inUsers );

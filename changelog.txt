@@ -1,5 +1,63 @@
 == Changelog ==
 
+= v4.2.0 – Dec 16, 2026 =
+
+**Update:** Big update. Please update WP Project Manager Pro to 4.2.0 at the same time. Until you do, Pro features stay switched off and Pro shows you the update.
+**Security:** Project files can no longer be opened by someone who only has the file's web address. Files now open only for people who are allowed to see the project. Files you uploaded before are moved to the protected storage after you click "Run the Update", and old file links keep working for allowed users. Reported through Patchstack. Please update right away.
+**Security:** Logged-in users who are not in a project can no longer see the list of other users or their projects and tasks. Reported through Patchstack.
+**Security:** Private tasks, task lists, milestones, discussions and files now stay hidden everywhere for people who are not allowed to see private items: in lists, search, the calendar, comments, activity, file downloads and counts. People assigned to a private task, and the person who created it, can always see it.
+**Security:** People can only see and change things inside the projects they belong to. Items, comments, files and tasks can no longer be moved or attached into another project.
+**Security:** Moving or reordering tasks, on a list or on the Kanban board, needs permission to change those tasks, and saving changes to an item can no longer change who created it.
+**Security:** Uploading files to comments and discussions follows the project's "create files" permission. Only people who may edit a task can add or remove its Google Drive files; people assigned to the task can add files too, and whoever attached a file can remove it.
+**Security:** A project manager can no longer change site-wide settings or the settings of another project.
+**Security:** Email addresses of members are shown only to admins and to the managers of their projects.
+**Security:** People removed from a project can no longer edit, complete or delete what they created there.
+**Security:** Only project members can be assigned or attached to tasks, task lists and discussions, and a project manager can add new people to a project only if they are allowed to browse the site's users.
+**Security:** The GitHub and Bitbucket webhook address of a project can no longer be guessed. Projects that already use it keep working, and with Pro a new "Regenerate webhook URL" button gives them a new address.
+**Security:** Notification emails about private items go only to people who may see them, and the creator and the people assigned to a private task now receive them.
+**Security:** Task CSV exports can no longer run formulas when opened in a spreadsheet program, and a file link can no longer be used to make changes on someone's behalf.
+**Security:** The Slack webhook address and old import tokens are no longer shown to people who cannot manage them.
+**Security:** More checks on the values sent with each change, so unexpected values are refused instead of causing an error.
+**New:** Sort the tasks on the Task Lists page by due date, priority, title or newest first.
+**New:** A quick actions menu on task rows and on My Tasks: open comments, mark complete or reopen, copy the link, assign to me, remove me, set the due date or priority, without opening the task.
+**New:** Click the comment count on a task to open the task straight on its comments.
+**New:** The Files page shows 50 files per page with page numbers, newest first.
+**New:** Without Pro, the Subtasks tab explains what Pro adds instead of showing an empty panel.
+**New:** The Milestone button on the Dashboard lets you pick a project and opens its new milestone form.
+**Improved:** A new License page shows your plan, status, expiry date and activations left, and lets you activate with just your key, refresh or deactivate.
+**Improved:** Buttons and menus now follow each person's role and the project's permission settings, so people only see what they can actually do. Project members who may create tasks can add them on the Kanban board, project managers can manage its columns, and the creator of a task list can rename or delete it.
+**Improved:** Menus with one choice, such as sort and priority, mark the current choice with a check.
+**Improved:** Faster and more reliable loading across the plugin, especially on sites with many projects, tasks and private items.
+**Improved:** Save buttons show a spinner and ignore a second click while saving, and stacked notifications show their full text.
+**Improved:** Filter buttons stay disabled until you change a filter, Cancel buttons come first and have a border, and buttons in small menus and inline forms are more compact.
+**Improved:** A calmer interface without animations; only loading indicators and drag and drop move. Icons have one consistent style.
+**Improved:** If one page has a problem, the rest of the plugin keeps working, and anything that takes too long to load stops with a clear message.
+**Improved:** Titles stop at 255 characters, task estimates must be between 0 and 9999 hours, and a value the server refuses shows a clear message under its field instead of an error.
+**Improved:** The Projects page counts only the projects you can open.
+**Fixed:** Downloading a file from the Files page works again instead of showing "Permission denied".
+**Fixed:** File names show as you uploaded them, without "Private:" in front.
+**Fixed:** Uploading an SVG file that is not a valid image shows a clear message instead of failing.
+**Fixed:** Leaving a page with a text editor, such as Invoice settings, right after it opens no longer shows "Something went wrong".
+**Fixed:** Project managers can delete and duplicate tasks created by other people.
+**Fixed:** A comment you delete no longer comes back while the task is reloading.
+**Fixed:** A project created while the Projects page is still loading no longer shows twice.
+**Fixed:** Permission changes in project settings take effect right away.
+**Fixed:** The task's Activities tab updates right after a comment or reply is added, edited or deleted.
+**Fixed:** Kanban automation no longer reopens tasks when it should not.
+**Fixed:** Removing users from a task list works again, and task list search and counts no longer fail.
+**Fixed:** Searching members by email works, and a user created from member search on a multisite network is added to the current site.
+**Fixed:** The milestone unlink button on tasks is visible without hovering.
+**Fixed:** The task CSV export fills in the task list and project name.
+**Fixed:** The first date on activity charts is no longer cut off.
+**Fixed:** Opening a project you have no access to shows only the "Access denied" message, without the project tabs.
+**Fixed:** Saving a project's GitHub settings keeps the repository the admin chose.
+**Fixed:** The file upload list scrolls, so the Upload button stays on screen when you add many files.
+**Fixed:** Activating an older WP Project Manager Pro no longer fails; it stays paused and offers its update.
+**Fixed:** On a site without Pro, your profile page no longer shows an empty WP Project Manager heading.
+**Fixed:** While a database update is waiting to be run, pages no longer redo the table setup on every load, so database errors stop filling the error log.
+**Fixed:** The Trello import handles empty boards and a missing key or token with a clear message, and warning messages in the error log are gone, also on PHP 8.1 to 8.4.
+**Update:** Requires PHP 7.4 or later. Tested up to WordPress 7.2.
+
 = v4.1.3 – Dec 14, 2026 =
 
 **Security:** Fixed three security issues reported through Patchstack: SVG uploads that could not be cleaned are now rejected (including .svgz), project files are kept out of the public media library, and API requests can no longer smuggle extra parameters through a link. We recommend updating right away.

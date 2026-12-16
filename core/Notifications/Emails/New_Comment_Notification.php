@@ -6,13 +6,14 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 * Email Notification When a new project created
 */
 use WeDevs\PM\Core\Notifications\Email;
-use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\File\Models\File;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
+use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 
 class New_Comment_Notification extends Email {
     
@@ -27,8 +28,9 @@ class New_Comment_Notification extends Email {
         $notify_users = is_array( $notify_users ) ? $notify_users : explode( ',', (string) $notify_users );
 
         if ( isset( $request['commentable_type'] ) && 'comment' === $request['commentable_type'] ) {
-            $parent = Comment::find( intval( $request['commentable_id'] ) );
-            $root   = $parent ? Comment::parent_comment( $parent->id ) : null;
+            $comments = new Comment_Store();
+            $parent   = $comments->read( intval( $request['commentable_id'] ) );
+            $root     = $parent ? $comments->parent_comment( $parent->id ) : null;
 
             if ( ! $root ) {
                 return;
@@ -50,7 +52,9 @@ class New_Comment_Notification extends Email {
             return ;
         }
         
-        $project      = Project::with('assignees', 'managers')->find( $request['project_id'] );
+        $projects     = new Project_Store();
+        $project      = $projects->read( $request['project_id'] );
+        $members      = $project ? $projects->user_ids( $project->id ) : [];
         $users        = array();
 
         foreach ( $notify_users as $u ) {
@@ -59,7 +63,7 @@ class New_Comment_Notification extends Email {
                     if ( ! $this->can_user_view_commentable( $u, $request ) ) {
                         continue;
                     }
-                    $member = $project->assignees->where( 'ID', $u )->first();
+                    $member = in_array( $u, $members ) ? get_userdata( (int) $u ) : false; // phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict -- loose, as the collection matched.
                     if ( $member ) {
                         $users[] = $member->user_email;
                     }
@@ -68,9 +72,9 @@ class New_Comment_Notification extends Email {
         }
 
         if( $this->notify_manager() ){
-            foreach ( $project->managers->toArray() as $u ) {
-                if ( !in_array( $u['user_email'], $users ) ) {
-                    $users[] = $u['user_email'];
+            foreach ( ( $project ? $projects->manager_emails( $project->id ) : [] ) as $email ) {
+                if ( ! in_array( $email, $users ) ) {
+                    $users[] = $email;
                 }
             }
         }
@@ -82,29 +86,39 @@ class New_Comment_Notification extends Email {
         if ( $request['commentable_type'] == 'discussion_board' ) {
             $type = __( 'Message', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/'.$project->id.'/discussions/'.$request['commentable_id'];
-            $title = Discussion_Board::find( $request['commentable_id'] )->title;
+            $board = ( new Discussion_Board_Store() )->read( $request['commentable_id'] );
+            $title = $board ? $board->title : '';
 
         } else if ( $request['commentable_type'] == 'task_list' ) {
             $type = __( 'Task List', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/'.$project->id.'/task-lists/'.$request['commentable_id'];
-            $title = Task_List::find( $request['commentable_id'] )->title;
+            $title = ( new Task_List_Store() )->read( $request['commentable_id'] )->title;
 
         } else if ( $request['commentable_type'] == 'task' ) {
             $type        = __( 'Task', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/'.$project->id. '/task-lists/tasks/'.$request['commentable_id'];
-            $title = Task::find( $request['commentable_id'] )->title;
+            $title = ( new Task_Store() )->read( $request['commentable_id'] )->title;
 
         } else if ( $request['commentable_type'] == 'file' ) {
             $type        = __( 'File', 'wedevs-project-manager' );
-            $file = File::find($request['commentable_id']);
+            $file = ( new File_Store() )->read( $request['commentable_id'] );
             $comment_link = $this->pm_link() . '#/projects/'. $project->id .'/files/'. $file->parent .'/'. $file->type .'/'. $request['commentable_id'];
-            $filemeta = Meta::where( 'project_id', $request['project_id'] )
-                            ->where( 'entity_type', 'file' )
-                            ->where( 'entity_id',  $request['commentable_id'])
-                            ->where( 'meta_key', 'title' )
-                            ->first();
+            $filemeta = ( new Meta_Store() )->find_first( [
+                'project_id'  => $request['project_id'],
+                'entity_type' => 'file',
+                'entity_id'   => $request['commentable_id'],
+                'meta_key'    => 'title', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+            ] );
                             
             $title = $filemeta->meta_value ?? '';
+        } else if ( $request['commentable_type'] == 'milestone' ) {
+            $type         = __( 'Milestone', 'wedevs-project-manager' );
+            $comment_link = $this->pm_link() . '#/projects/' . $project->id . '/milestones';
+            $milestone    = ( new Milestone_Store() )->read( $request['commentable_id'] );
+            $title        = $milestone ? $milestone->title : '';
+        } else {
+            // No title or link for any other type: send nothing rather than a blank mail.
+            return;
         }
 
         $template_name = apply_filters( 'wedevs_pm_new_comment_email_template_path', $this->get_template_path( '/html/new-comment.php' ) );

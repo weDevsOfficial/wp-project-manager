@@ -1,4 +1,3 @@
-import { Loader2 } from 'lucide-react'
 import { __ } from '@wordpress/i18n';
 import React, { useEffect, useState, useCallback, useRef } from "react";
 import { useParams, useNavigate } from "react-router-dom";
@@ -119,6 +118,7 @@ export default function DiscussionsPage() {
   const [stagedDrive, setStagedDrive] = useState([]);
   const [formNotifyUsers, setFormNotifyUsers] = useState([]);
   const [creating, setCreating] = useState(false);
+  const [rowBusy, setRowBusy] = useState(false);
 
   const [milestones, setMilestones] = useState([]);
   const [query, setQuery] = useState("");
@@ -221,8 +221,10 @@ export default function DiscussionsPage() {
   const handleDelete = useCallback(
     async (e, id) => {
       e.stopPropagation();
+      if (rowBusy) return;
       const ok = await confirm(__("Are you sure?", 'wedevs-project-manager'), __("Delete Discussion", 'wedevs-project-manager'));
       if (!ok) return;
+      setRowBusy(true);
       try {
         await api.post(`projects/${projectId}/discussion-boards/${id}/delete`);
         setDiscussions((prev) => prev.filter((d) => d.id !== id));
@@ -232,15 +234,19 @@ export default function DiscussionsPage() {
         toast.success(__("Discussion deleted", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to delete", 'wedevs-project-manager'));
+      } finally {
+        setRowBusy(false);
       }
     },
-    [api, projectId, discussionId, navigate, toast, __]
+    [api, projectId, discussionId, navigate, toast, __, rowBusy]
   );
 
   const handleTogglePrivacy = useCallback(
     async (e, disc) => {
       e.stopPropagation();
+      if (rowBusy) return;
       const newPrivacy = checkPrivate(disc.meta?.privacy) ? 0 : 1;
+      setRowBusy(true);
       try {
         await api.post(
           `projects/${projectId}/discussion-boards/privacy/${disc.id}`,
@@ -254,9 +260,11 @@ export default function DiscussionsPage() {
         toast.success(newPrivacy ? __("Set to private", 'wedevs-project-manager') : __("Set to public", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to update privacy", 'wedevs-project-manager'));
+      } finally {
+        setRowBusy(false);
       }
     },
-    [api, projectId, toast, __]
+    [api, projectId, toast, __, rowBusy]
   );
 
   return (
@@ -285,7 +293,7 @@ export default function DiscussionsPage() {
                   value={query}
                   onChange={(e) => handleSearch(e.target.value)}
                   placeholder={__("Search discussions", 'wedevs-project-manager')}
-                  className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-none !border-0 !p-0 !shadow-none"
+                  className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-hidden !border-0 !p-0 !shadow-none"
                 />
                 {query && (
                   <button
@@ -315,6 +323,7 @@ export default function DiscussionsPage() {
                 autoFocus
                 value={formTitle}
                 onChange={(e) => setFormTitle(e.target.value)}
+                maxLength={255}
                 placeholder={__("Enter message title", 'wedevs-project-manager')}
                 className="h-11 text-sm"
               />
@@ -362,8 +371,8 @@ export default function DiscussionsPage() {
                 >
                   {__("Cancel", 'wedevs-project-manager')}
                 </Button>
-                <Button data-testid="pm-discussion-form-submit" size="sm" type="submit" className="h-11 px-5" disabled={!formTitle.trim() || creating}>
-                  {creating ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__("Creating...", 'wedevs-project-manager')}</> : __("Add Message", 'wedevs-project-manager')}
+                <Button data-testid="pm-discussion-form-submit" size="sm" type="submit" className="h-11 px-5" busy={creating} disabled={!formTitle.trim()}>
+                  {__("Add Message", 'wedevs-project-manager')}
                 </Button>
               </div>
             </form>
@@ -403,13 +412,13 @@ export default function DiscussionsPage() {
                   <div
                     key={d.id}
                     data-testid="pm-discussion-row"
-                    className={`rounded-xl border transition-all cursor-pointer group ${active ? 'border-pm-accent bg-pm-accent-light/40 shadow-sm' : 'border-pm-border bg-card hover:border-pm-accent/40 hover:bg-muted/30'}`}
+                    className={`rounded-xl border cursor-pointer group ${active ?'border-pm-accent bg-pm-accent-light/40 shadow-xs':'border-pm-border bg-card hover:border-pm-accent/40 hover:bg-muted/30'}`}
                     onClick={() => navigate(`/projects/${projectId}/discussions/${d.id}`)}
                   >
                     <div className="p-5">
                       <div className="flex items-start gap-2">
                         <div className="flex items-center gap-1.5 min-w-0 flex-1">
-                          <h3 data-testid="pm-discussion-title" className={`min-w-0 truncate text-[15px] font-semibold transition-colors ${active ? 'text-pm-accent' : 'text-pm-text-primary group-hover:text-pm-accent'}`}>
+                          <h3 data-testid="pm-discussion-title"className={`min-w-0 truncate text-[15px] font-semibold ${active ?'text-pm-accent':'text-pm-text-primary group-hover:text-pm-accent'}`}>
                             {d.title}
                           </h3>
                           {isPrivate && <Lock className="h-3.5 w-3.5 text-pm-text-muted shrink-0" />}
@@ -418,7 +427,7 @@ export default function DiscussionsPage() {
                           <div className="shrink-0 -mr-1.5 -mt-1" onClick={(e) => e.stopPropagation()}>
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button data-testid="pm-discussion-row-actions" variant="ghost" size="icon" className="h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted" aria-label={__('Discussion actions', 'wedevs-project-manager')}>
+                                <Button data-testid="pm-discussion-row-actions"variant="ghost"size="icon"className="h-6 w-6 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__('Discussion actions','wedevs-project-manager')}>
                                   <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -437,7 +446,7 @@ export default function DiscussionsPage() {
                                   <DropdownMenuItem
                                     data-testid="pm-discussion-menu-privacy"
                                     onClick={(e) => isPro && handleTogglePrivacy(e, d)}
-                                    disabled={!isPro}
+                                    disabled={!isPro || rowBusy}
                                   >
                                     {isPrivate ? (
                                       <><Unlock className="h-4 w-4 mr-2" />{__("Make Public", 'wedevs-project-manager')}</>
@@ -451,6 +460,7 @@ export default function DiscussionsPage() {
                                   data-testid="pm-discussion-menu-delete"
                                   className="text-destructive focus:text-destructive"
                                   onClick={(e) => handleDelete(e, d.id)}
+                                  disabled={rowBusy}
                                 >
                                   <Trash2 className="h-4 w-4 mr-2" />
                                   {__("Delete", 'wedevs-project-manager')}
@@ -514,8 +524,8 @@ export default function DiscussionsPage() {
           title={__("Drag to resize", 'wedevs-project-manager')}
           className="group relative w-4 shrink-0 cursor-col-resize flex items-stretch justify-center select-none max-md:hidden"
         >
-          <div className="w-px bg-pm-border group-hover:bg-pm-accent group-active:bg-pm-accent transition-colors" />
-          <div className="absolute top-1/2 -translate-y-1/2 h-8 w-1 rounded-full bg-pm-border/0 group-hover:bg-pm-accent transition-colors" />
+          <div className="w-px bg-pm-border group-hover:bg-pm-accent group-active:bg-pm-accent"/>
+          <div className="absolute top-1/2 -translate-y-1/2 h-8 w-1 rounded-full bg-pm-border/0 group-hover:bg-pm-accent"/>
         </div>
 
         {/* RIGHT — conversation panel */}

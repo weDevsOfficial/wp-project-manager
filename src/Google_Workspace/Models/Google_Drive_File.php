@@ -1,13 +1,19 @@
 <?php
 namespace WeDevs\PM\Google_Workspace\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Google_Drive_File extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) exit;
 
-    protected $table = 'pm_google_drive_files';
+/**
+ * A Google Drive file reference attached to a task, comment, discussion,
+ * file or project (pm_google_drive_files).
+ */
+class Google_Drive_File extends Base_Model {
 
-    protected $fillable = [
+    const TABLE = 'pm_google_drive_files';
+
+    const FIELDS = [
         'project_id',
         'task_id',
         'attachable_type',

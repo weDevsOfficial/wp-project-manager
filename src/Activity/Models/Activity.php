@@ -2,44 +2,41 @@
 
 namespace WeDevs\PM\Activity\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\User\Models\User;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-class Activity extends Eloquent {
+/**
+ * A pm_activities row. meta reads unserialized, as the ORM accessor gave it.
+ */
+class Activity extends Base_Model {
 
-    protected $table = 'pm_activities';
+    const TABLE = 'pm_activities';
 
-    protected $fillable = [
+    const FIELDS = [
         'actor_id',
         'action',
         'action_type',
         'resource_id',
         'resource_type',
         'meta',
-        'project_id'
+        'project_id',
     ];
 
-    public function actor() {
-        return $this->belongsTo( 'WeDevs\PM\User\Models\User', 'actor_id' );
-    }
+    /**
+     * @param array|object $data Row.
+     */
+    public function __construct( $data = [] ) {
+        parent::__construct( $data );
 
-    public function setMetaAttribute( $value ) {
-        if ( ! empty($value) ) {
-            $this->attributes['meta'] = serialize( $value );
+        if ( isset( $this->data['id'] ) ) {
+            $this->data['id'] = (int) $this->data['id'];
         }
-    }
 
-    public function getMetaAttribute( $value ) {
-        return wedevs_pm_safe_unserialize( $value );
-    }
-
-    public function project() {
-        return $this->belongsTo( 'WeDevs\PM\Project\Models\Project', 'project_id' );
-    }
-
-    public function metas() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'entity_type', 'resource_type' );
+        if ( isset( $this->data['meta'] ) && is_string( $this->data['meta'] ) ) {
+            $this->data['meta'] = wedevs_pm_safe_unserialize( $this->data['meta'] );
+        }
     }
 }

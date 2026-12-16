@@ -1,4 +1,3 @@
-import { Loader2 } from 'lucide-react'
 import { __ } from '@wordpress/i18n';
 import React, { useState, useCallback } from 'react'
 import { useAppDispatch, useAppSelector } from '@store/index'
@@ -29,6 +28,7 @@ const EmailTab = () => {
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (emailSaving) return
     try {
       await dispatch(saveEmail(form)).unwrap()
       setIsDirty(false)
@@ -129,10 +129,8 @@ const EmailTab = () => {
       </div>
 
       <div className="flex items-center gap-3 mt-5">
-        <Button className="h-11 px-5" type="submit" disabled={!isDirty || emailSaving}>
-          {emailSaving
-            ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</>
-            : __('Save Changes', 'wedevs-project-manager')}
+        <Button className="h-11 px-5" type="submit" disabled={!isDirty} busy={emailSaving}>
+          {__('Save Changes', 'wedevs-project-manager')}
         </Button>
         {isDirty && !emailSaving && (
           <span className="text-sm text-pm-text-muted">

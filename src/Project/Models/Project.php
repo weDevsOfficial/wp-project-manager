@@ -2,134 +2,136 @@
 
 namespace WeDevs\PM\Project\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
+use ArrayAccess;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 use WeDevs\PM\Project\Project_Status;
-use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
-use WeDevs\PM\Milestone\Models\Milestone;
-use WeDevs\PM\File\Models\File;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Category\Models\Category;
-use WeDevs\PM\User\Models\User;
-use WeDevs\PM\Activity\Models\Activity;
-use WeDevs\PM\Settings\Models\Settings;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Role\Models\Role;
+use WeDevs\PM\Common\DataStore\Meta_Store;
 
-class Project extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-	use Project_Status, Model_Events;
+/**
+ * A project: a pm_projects row. status reads as its name and favourite as the
+ * current user's favourite_project meta row, as the ORM model's accessors gave
+ * them to hooks and add-ons; get_prop() reads the stored value. ArrayAccess
+ * because templates and add-ons read a project as $project['title'] too.
+ */
+class Project extends Base_Model implements ArrayAccess {
 
-	const INCOMPLETE = 0;
-	const COMPLETE   = 1;
+    use Project_Status;
+
+    const TABLE = 'pm_projects';
+
+    const INCOMPLETE = 0;
+    const COMPLETE   = 1;
     const PENDING    = 2;
     const ARCHIVED   = 3;
 
-    protected $table = 'pm_projects';
-
-    protected $fillable = [
-		'title',
-		'description',
-		'status',
-		'budget',
-		'pay_rate',
-		'est_completion_date',
-		'color_code',
-		'order',
+    const FIELDS = [
+        'title',
+        'description',
+        'status',
+        'budget',
+        'pay_rate',
+        'est_completion_date',
+        'color_code',
+        'order',
         'projectable_type',
         'completed_at',
-		'created_by',
-		'updated_by',
+        'created_by',
+        'updated_by',
     ];
 
-    protected $dates = [
-    	'est_completion_date'
-    ];
+    /**
+     * @param string $key Column, or favourite.
+     *
+     * @return mixed
+     */
+    public function __get( $key ) {
+        if ( 'status' === $key ) {
+            $value = (int) $this->get_prop( 'status' );
 
-    public function scopeSearch( $query, $search ) { 
-        $query->where('title',  'LIKE', '%'.$search.'%' )->orWhere( 'description', 'LIKE', '%'.$search.'%');
-    }
+            return array_key_exists( $value, self::$status ) ? self::$status[ $value ] : self::$status[0];
+        }
 
-    public function categories() {
-        return $this->belongsToMany( 'WeDevs\PM\Category\Models\Category', wedevs_pm_tb_prefix() . 'pm_category_project', 'project_id', 'category_id' );
+        if ( 'favourite' === $key ) {
+            return ( new Meta_Store() )->find_first( [
+                'project_id'  => $this->get_id(),
+                'meta_key'    => 'favourite_project', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+                'entity_type' => 'project',
+                'entity_id'   => get_current_user_id(),
+            ] );
+        }
+
+        return parent::__get( $key );
     }
 
     /**
-     *  we join pm_roles table with pm_role_user 
+     * @param string $key Column, or favourite.
+     *
+     * @return bool
      */
-    public function assignees() {
-        $role_id = Role::where('status', 1)->get(['id'])->toArray();
-        $role_id = wp_list_pluck($role_id, 'id');
-        
-        return $this->belongsToMany( 'WeDevs\PM\User\Models\User', wedevs_pm_tb_prefix() . 'pm_role_user', 'project_id', 'user_id' )
-            ->whereIn( 'role_id', $role_id)
-            ->withPivot( 'project_id', 'role_id' ); 
+    public function __isset( $key ) {
+        return null !== $this->__get( $key );
     }
 
-    public function task_lists() {
-        return $this->hasMany( 'WeDevs\PM\Task_List\Models\Task_List', 'project_id' );
+    /**
+     * The row as the ORM's toArray() gave it (to the wedevs_cpm_project_*
+     * hooks): id as an int, status as its name.
+     *
+     * @return array
+     */
+    public function toArray() {
+        $data = $this->to_array();
+
+        foreach ( [ 'id', 'status' ] as $key ) {
+            if ( isset( $data[ $key ] ) ) {
+                $data[ $key ] = $this->__get( $key );
+            }
+        }
+
+        return $data;
     }
 
-    public function tasks() {
-        return $this->hasMany( 'WeDevs\PM\Task\Models\Task', 'project_id' );
+    /**
+     * @param mixed $offset Column.
+     *
+     * @return bool
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetExists( $offset ) {
+        return $this->__isset( $offset );
     }
 
-    public function discussion_boards() {
-        return $this->hasMany( 'WeDevs\PM\Discussion_Board\Models\Discussion_Board', 'project_id' );
+    /**
+     * @param mixed $offset Column.
+     *
+     * @return mixed
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetGet( $offset ) {
+        return $this->__get( $offset );
     }
 
-    public function milestones() {
-        return $this->hasMany( 'WeDevs\PM\Milestone\Models\Milestone', 'project_id' );
+    /**
+     * @param mixed $offset Column.
+     * @param mixed $value  Value.
+     *
+     * @return void
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetSet( $offset, $value ) {
+        $this->set_prop( $offset, $value );
     }
 
-    public function count_milestones() {
-        return $this->hasMany( 'WeDevs\PM\Milestone\Models\Milestone', 'project_id' )
-                    ->count();
-    }
-
-    public function files() {
-        return $this->hasMany( 'WeDevs\PM\File\Models\File', 'project_id' );
-    }
-
-    public function comments() {
-        return $this->hasMany( 'WeDevs\PM\Comment\Models\Comment', 'project_id' );
-    }
-
-    public function activities() {
-        return $this->hasMany( 'WeDevs\PM\Activity\Models\Activity', 'project_id' );
-    }
-
-    public function settings() {
-        return $this->hasMany( 'WeDevs\PM\Settings\Models\Settings', 'project_id' );
-    }
-
-    public function meta() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'project_id' );
-    }
-
-    public function managers() {
-        $role_id = Role::where('slug', 'manager')->first()->id;
-        return $this->assignees()->where('role_id', $role_id);
-    }
-
-    public function co_workers() {
-        $role_id = Role::where('slug', 'co_worker')->first()->id;
-        return $this->assignees()->where('role_id', $role_id);
-    }
-
-    public function getFavouriteAttribute(  ) {
-        $user_id = get_current_user_id();
-        $favourite = $this->meta()->where('meta_key', '=', 'favourite_project' )
-                ->where( 'entity_type', 'project' )
-                ->where( 'entity_id', '=', $user_id )->first();
-        
-
-        return empty($favourite) ? null: $favourite;
-    }
-
-    public function labels() {
-        return  apply_filters( 'wedevs_pm_task_label', $this );
+    /**
+     * @param mixed $offset Column.
+     *
+     * @return void
+     */
+    #[\ReturnTypeWillChange]
+    public function offsetUnset( $offset ) {
+        unset( $this->data[ $offset ] );
     }
 }

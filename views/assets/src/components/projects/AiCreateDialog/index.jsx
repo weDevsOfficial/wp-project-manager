@@ -112,7 +112,7 @@ const AiCreateDialog = ({ open, onOpenChange }) => {
     };
 
     try {
-      const res = await api.post('projects/ai/generate', { prompt });
+      const res = await api.post('projects/ai/generate', { prompt }, { timeout: 300000 });
       clearGenTimers();
 
       if (res.message && !res.data?.title) {
@@ -254,7 +254,7 @@ const AiCreateDialog = ({ open, onOpenChange }) => {
         data-testid="pm-ai-dialog"
         side="right"
         className={cn(
-          'flex flex-col gap-0 p-0 transition-all duration-300',
+          'flex flex-col gap-0 p-0 ',
           fullscreen ? 'w-full sm:max-w-full' : 'w-full sm:max-w-[560px]',
         )}
       >
@@ -269,7 +269,7 @@ const AiCreateDialog = ({ open, onOpenChange }) => {
           <button
             type="button"
             onClick={() => setFullscreen((v) => !v)}
-            className="rounded-md p-1.5 text-pm-text-muted transition-colors hover:bg-muted hover:text-pm-text-primary"
+            className="rounded-md p-1.5 text-pm-text-muted hover:bg-muted hover:text-pm-text-primary"
             title={fullscreen ? __('Exit full screen', 'wedevs-project-manager') : __('Full screen', 'wedevs-project-manager')}
           >
             {fullscreen ? <Minimize2 className="h-5 w-5" /> : <Maximize2 className="h-5 w-5" />}
@@ -325,6 +325,7 @@ const AiCreateDialog = ({ open, onOpenChange }) => {
           )}
           <ChatComposer
             onSend={handleSend}
+            busy={generating}
             model={modelLabel}
             disabled={composerDisabled}
             placeholder={

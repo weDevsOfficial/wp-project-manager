@@ -146,6 +146,8 @@ export default function ProjectsPage({ archived = false }) {
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [projectToDelete, setProjectToDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [busyIds, setBusyIds] = useState(() => new Set());
   const [aiDialogOpen, setAiDialogOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const searchTimerRef = React.useRef(null);
@@ -202,47 +204,60 @@ export default function ProjectsPage({ archived = false }) {
     [dispatch],
   );
 
+  // Per-project in-flight lock for row actions (favourite, status, archive, duplicate).
+  const withProjectBusy = useCallback(async (projectId, fn) => {
+    if (busyIds.has(projectId)) return;
+    setBusyIds((s) => new Set(s).add(projectId));
+    try {
+      await fn();
+    } finally {
+      setBusyIds((s) => {
+        const next = new Set(s);
+        next.delete(projectId);
+        return next;
+      });
+    }
+  }, [busyIds]);
+
   const handleToggleFavourite = useCallback(
-    (projectId) => {
-      dispatch(toggleFavourite(projectId));
-    },
-    [dispatch],
+    (projectId) => withProjectBusy(projectId, () => dispatch(toggleFavourite(projectId))),
+    [dispatch, withProjectBusy],
   );
 
   const handleToggleStatus = useCallback(
-    async (projectId) => {
+    (projectId) => withProjectBusy(projectId, async () => {
       try {
         await dispatch(toggleProjectStatus(projectId)).unwrap();
         toast.success(__("Project status updated", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to update project status", 'wedevs-project-manager'));
       }
-    },
-    [dispatch, toast, __],
+    }),
+    [dispatch, toast, __, withProjectBusy],
   );
 
   const handleArchive = useCallback(
-    async (project) => {
+    (project) => withProjectBusy(project.id, async () => {
       try {
         await dispatch(setProjectArchived({ project, archived: true })).unwrap();
         toast.success(__("Project archived. Find it under Archive.", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to archive the project", 'wedevs-project-manager'));
       }
-    },
-    [dispatch, toast, __],
+    }),
+    [dispatch, toast, __, withProjectBusy],
   );
 
   const handleRestore = useCallback(
-    async (project) => {
+    (project) => withProjectBusy(project.id, async () => {
       try {
         await dispatch(setProjectArchived({ project, archived: false })).unwrap();
         toast.success(__("Project restored to Active", 'wedevs-project-manager'));
       } catch {
         toast.error(__("Failed to restore the project", 'wedevs-project-manager'));
       }
-    },
-    [dispatch, toast, __],
+    }),
+    [dispatch, toast, __, withProjectBusy],
   );
 
   const confirmDelete = useCallback((project) => {
@@ -251,31 +266,35 @@ export default function ProjectsPage({ archived = false }) {
   }, []);
 
   const handleDelete = useCallback(async () => {
-    if (!projectToDelete) return;
+    if (!projectToDelete || deleting) return;
+    setDeleting(true);
     try {
       await dispatch(deleteProject(projectToDelete.id)).unwrap();
       toast.success(__("Project deleted", 'wedevs-project-manager'));
     } catch {
       toast.error(__("Failed to delete project", 'wedevs-project-manager'));
     } finally {
+      setDeleting(false);
       setDeleteDialogOpen(false);
       setProjectToDelete(null);
     }
-  }, [dispatch, projectToDelete, toast, __]);
+  }, [dispatch, projectToDelete, deleting, toast, __]);
 
   const handleDuplicate = useCallback(async (project) => {
     if (!isPro) {
       setProModalOpen(true);
       return;
     }
-    try {
-      await proApi.post(`duplicate/project/${project.id}`);
-      toast.success(__('Project duplicated', 'wedevs-project-manager'));
-      dispatch(fetchProjects({ status: activeFilter === 'all' ? '' : activeFilter }));
-    } catch {
-      toast.error(__('Failed to duplicate project', 'wedevs-project-manager'));
-    }
-  }, [dispatch, isPro, proApi, activeFilter, setProModalOpen, toast, __]);
+    await withProjectBusy(project.id, async () => {
+      try {
+        await proApi.post(`duplicate/project/${project.id}`, {}, { timeout: 0 });
+        toast.success(__('Project duplicated', 'wedevs-project-manager'));
+        dispatch(fetchProjects({ status: activeFilter === 'all' ? '' : activeFilter }));
+      } catch {
+        toast.error(__('Failed to duplicate project', 'wedevs-project-manager'));
+      }
+    });
+  }, [dispatch, isPro, proApi, activeFilter, setProModalOpen, toast, __, withProjectBusy]);
 
   const handleViewModeChange = useCallback(
     (mode) => {
@@ -371,7 +390,7 @@ export default function ProjectsPage({ archived = false }) {
               <TooltipTrigger asChild>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium hover:bg-muted/60 hover:text-pm-accent transition-colors"
+                  className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[12px] font-medium hover:bg-muted/60 hover:text-pm-accent"
                   onClick={(e) => { e.stopPropagation(); navigate(item.route) }}
                 >
                   <item.icon className="h-4 w-4 shrink-0" />
@@ -428,7 +447,7 @@ export default function ProjectsPage({ archived = false }) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem data-testid="pm-project-menu-restore" onClick={() => handleRestore(project)}>
+            <DropdownMenuItem data-testid="pm-project-menu-restore" onClick={() => handleRestore(project)} disabled={busyIds.has(project.id)}>
               <RotateCcw className="h-4 w-4 mr-2" />
               {__("Restore", 'wedevs-project-manager')}
             </DropdownMenuItem>
@@ -457,7 +476,7 @@ export default function ProjectsPage({ archived = false }) {
           <Pencil className="h-4 w-4 mr-2" />
           {__("Edit", 'wedevs-project-manager')}
         </DropdownMenuItem>
-        <DropdownMenuItem data-testid="pm-project-menu-status" onClick={() => handleToggleStatus(project.id)}>
+        <DropdownMenuItem data-testid="pm-project-menu-status" onClick={() => handleToggleStatus(project.id)} disabled={busyIds.has(project.id)}>
           {isComplete(project) ? (
             <>
               <Undo2 className="h-4 w-4 mr-2" />
@@ -475,12 +494,12 @@ export default function ProjectsPage({ archived = false }) {
           {__("Settings", 'wedevs-project-manager')}
           {!isPro && <Crown className="h-4 w-4 ml-auto text-pm-accent" />}
         </DropdownMenuItem>
-        <DropdownMenuItem data-testid="pm-project-menu-duplicate" onClick={() => handleDuplicate(project)}>
+        <DropdownMenuItem data-testid="pm-project-menu-duplicate" onClick={() => handleDuplicate(project)} disabled={busyIds.has(project.id)}>
           <Copy className="h-4 w-4 mr-2" />
           {__("Duplicate", 'wedevs-project-manager')}
           {!isPro && <Crown className="h-4 w-4 ml-auto text-pm-accent" />}
         </DropdownMenuItem>
-        <DropdownMenuItem data-testid="pm-project-menu-archive" onClick={() => handleArchive(project)}>
+        <DropdownMenuItem data-testid="pm-project-menu-archive" onClick={() => handleArchive(project)} disabled={busyIds.has(project.id)}>
           <Archive className="h-4 w-4 mr-2" />
           {__("Archive", 'wedevs-project-manager')}
         </DropdownMenuItem>
@@ -507,14 +526,14 @@ export default function ProjectsPage({ archived = false }) {
           <div
             key={project.id}
             data-testid="pm-project-card"
-            className="group relative flex flex-col rounded-xl border bg-card overflow-hidden hover:border-pm-border/80 transition-all duration-200"
+            className="group relative flex flex-col rounded-xl border bg-card overflow-hidden hover:border-pm-border/80"
           >
             <div className="flex flex-1 flex-col gap-3 p-5">
               {/* Header: title + actions */}
               <div className="flex items-start justify-between gap-2">
                 <h3
                   data-testid="pm-project-title"
-                  className="flex-1 min-w-0 text-[15px] font-semibold text-pm-text-primary line-clamp-2 leading-snug cursor-pointer hover:text-pm-accent transition-colors"
+                  className="flex-1 min-w-0 text-[15px] font-semibold text-pm-text-primary line-clamp-2 leading-snug cursor-pointer hover:text-pm-accent"
                   role="button"
                   tabIndex={0}
                   onClick={() => navigate(`/projects/${project.id}/task-lists`)}
@@ -533,11 +552,12 @@ export default function ProjectsPage({ archived = false }) {
                     variant="ghost"
                     size="icon"
                     className={cn(
-                      "h-7 w-7 transition-opacity",
+                      "h-7 w-7 ",
                       !project.favourite && "opacity-0 group-hover:opacity-100",
                       archived && "hidden",
                     )}
                     onClick={() => handleToggleFavourite(project.id)}
+                    busy={busyIds.has(project.id)}
                     aria-pressed={!!project.favourite}
                     aria-label={project.favourite
                       ? __('Remove "%s" from favourites', 'wedevs-project-manager').replace('%s', project.title)
@@ -552,7 +572,7 @@ export default function ProjectsPage({ archived = false }) {
                       )}
                     />
                   </Button>
-                  <div className="opacity-0 group-hover:opacity-100 transition-opacity">
+                  <div className="opacity-0 group-hover:opacity-100">
                     {renderProjectDropdown(project)}
                   </div>
                 </div>
@@ -673,7 +693,7 @@ export default function ProjectsPage({ archived = false }) {
                     <tr
                       key={project.id}
                       data-testid="pm-project-row"
-                      className="group border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors"
+                      className="group border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40"
                     >
                       <td className="px-5 py-3 max-w-[260px]">
                         <div className="flex items-center gap-2.5 min-w-0">
@@ -683,7 +703,7 @@ export default function ProjectsPage({ archived = false }) {
                           />
                           <span
                             data-testid="pm-project-title"
-                            className="font-medium text-pm-text-primary truncate cursor-pointer hover:text-pm-accent transition-colors"
+                            className="font-medium text-pm-text-primary truncate cursor-pointer hover:text-pm-accent"
                             role="button"
                             tabIndex={0}
                             onClick={() =>
@@ -703,12 +723,13 @@ export default function ProjectsPage({ archived = false }) {
                             variant="ghost"
                             size="icon"
                             className={cn(
-                              "h-6 w-6 shrink-0 transition-opacity",
+                              "h-6 w-6 shrink-0 ",
                               !project.favourite &&
                                 "opacity-0 group-hover:opacity-100",
                               archived && "hidden",
                             )}
                             onClick={() => handleToggleFavourite(project.id)}
+                            busy={busyIds.has(project.id)}
                             aria-pressed={!!project.favourite}
                             aria-label={project.favourite
                               ? __('Remove "%s" from favourites', 'wedevs-project-manager').replace('%s', project.title)
@@ -862,9 +883,9 @@ export default function ProjectsPage({ archived = false }) {
                 type="button"
                 onClick={() => handleFilterChange(tab.key)}
                 className={cn(
-                  "relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200",
+                  "relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ",
                   isActive
-                    ? "bg-background text-pm-accent shadow-sm"
+                    ? "bg-background text-pm-accent shadow-xs"
                     : "text-pm-text-muted hover:text-pm-text-primary",
                 )}
               >
@@ -876,7 +897,7 @@ export default function ProjectsPage({ archived = false }) {
                 )}
                 {tab.label}
                 <span
-                  className="inline-flex items-center justify-center rounded-md px-1.5 min-w-[18px] h-[18px] text-[14px] font-medium tabular-nums transition-colors"
+                  className="inline-flex items-center justify-center rounded-md px-1.5 min-w-[18px] h-[18px] text-[14px] font-medium tabular-nums"
                   style={isActive ? { backgroundColor: tab.color + '15', color: tab.color } : { color: 'var(--pm-text-muted)' }}
                 >
                   {count}
@@ -896,7 +917,7 @@ export default function ProjectsPage({ archived = false }) {
               value={searchQuery}
               onChange={(e) => handleSearch(e.target.value)}
               placeholder={__('Search projects...', 'wedevs-project-manager')}
-              className="flex-1 min-w-0 h-full bg-transparent text-sm placeholder:text-muted-foreground/70 focus:outline-none !border-0 !p-0 !shadow-none"
+              className="flex-1 min-w-0 h-full bg-transparent text-sm placeholder:text-muted-foreground/70 focus:outline-hidden !border-0 !p-0 !shadow-none"
             />
           </div>
           <Select
@@ -941,8 +962,8 @@ export default function ProjectsPage({ archived = false }) {
               onClick={() => handleViewModeChange("grid")}
               aria-label={__("Grid view", 'wedevs-project-manager')}
               className={cn(
-                'inline-flex h-9 w-9 items-center justify-center rounded-md transition-all duration-200',
-                viewMode === "grid" ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary',
+                'inline-flex h-9 w-9 items-center justify-center rounded-md ',
+                viewMode === "grid" ? 'bg-background text-pm-accent shadow-xs' : 'text-pm-text-muted hover:text-pm-text-primary',
               )}
             >
               <LayoutGrid className="h-4 w-4" />
@@ -952,8 +973,8 @@ export default function ProjectsPage({ archived = false }) {
               onClick={() => handleViewModeChange("list")}
               aria-label={__("List view", 'wedevs-project-manager')}
               className={cn(
-                'inline-flex h-9 w-9 items-center justify-center rounded-md transition-all duration-200',
-                viewMode === "list" ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary',
+                'inline-flex h-9 w-9 items-center justify-center rounded-md ',
+                viewMode === "list" ? 'bg-background text-pm-accent shadow-xs' : 'text-pm-text-muted hover:text-pm-text-primary',
               )}
             >
               <List className="h-4 w-4" />
@@ -995,7 +1016,7 @@ export default function ProjectsPage({ archived = false }) {
             >
               {__("Cancel", 'wedevs-project-manager')}
             </Button>
-            <Button data-testid="pm-project-delete-confirm" variant="destructive" className="h-11 px-5" onClick={handleDelete}>
+            <Button data-testid="pm-project-delete-confirm" variant="destructive" className="h-11 px-5" onClick={handleDelete} busy={deleting}>
               <Trash2 className="h-4 w-4 mr-2" />
               {__("Delete", 'wedevs-project-manager')}
             </Button>

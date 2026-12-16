@@ -15,12 +15,11 @@ import { Provider } from 'react-redux'
 import * as ReactRedux from 'react-redux'
 import * as ReactRouterDom from 'react-router-dom'
 import * as ReduxToolkit from '@reduxjs/toolkit'
-import { HashRouter, Routes, Route, Navigate, useParams } from 'react-router-dom'
+import { HashRouter, Routes, Route, Navigate, useParams, useLocation } from 'react-router-dom'
 import * as SonnerLib from 'sonner'
-import '@lib/toast-custom' // patch Sonner → custom ToastCard (full-body countdown) app-wide
 const { Toaster } = SonnerLib
 import { store, injectReducer, resetProjectState } from '@store/index'
-import { fetchTask, openTaskSheet, closeTaskSheet, markTaskModified } from '@store/tasksSlice'
+import { fetchTask, openTaskSheet, focusTaskSheet, closeTaskSheet, markTaskModified } from '@store/tasksSlice'
 import { fetchTaskLists } from '@store/taskListsSlice'
 import { fetchProjectAssignees } from '@store/projectsSlice'
 import { useProjectAssignees } from '@hooks/useProjectAssignees'
@@ -73,6 +72,7 @@ import ProFeaturePlaceholder from '@components/common/ProFeaturePlaceholder'
 import { AdminRoute, ProjectRoute, LicenseRoute, ManagerRoute } from '@components/common/ProtectedRoute'
 import { ErrorBoundary } from '@components/common/ErrorBoundary'
 import { Columns3, GitBranch, Receipt, Settings as SettingsIcon, Zap, ShoppingCart, LayoutTemplate, Calendar as CalendarIcon } from 'lucide-react'
+import { CommentCountButton } from '@components/common/CommentCountButton'
 
 // ── Replaceable page wrapper — pro can override via filters ──
 function FilteredPage({ filterName, fallback: Fallback }) {
@@ -85,6 +85,13 @@ function FilteredPage({ filterName, fallback: Fallback }) {
     return null
   }
   return <Fallback />
+}
+
+// Per-route error boundary: a crashing page shows the error inside the layout
+// instead of blanking the app, and recovers when the user navigates away.
+function RouteBoundary({ children }) {
+  const { pathname } = useLocation()
+  return <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
 }
 
 function TaskDeepLinkOpener() {
@@ -110,66 +117,68 @@ function AppRoutes() {
       <Route element={<Layout />}>
         {/* ── Free routes ── */}
         <Route index element={<Navigate to="/dashboard" replace />} />
-        <Route path="dashboard" element={<DashboardPage />} />
-        <Route path="projects" element={<ProjectsPage />} />
-        <Route path="projects/archived" element={<ManagerRoute><ProjectsPage key="archived" archived /></ManagerRoute>} />
-        <Route path="projects/:projectId/task-lists" element={<ProjectRoute><TaskListsPage /></ProjectRoute>} />
-        <Route path="projects/:projectId/task-lists/tasks/:taskId" element={<ProjectRoute><TaskListsPage /><TaskDeepLinkOpener /></ProjectRoute>} />
-        <Route path="projects/:projectId/task-lists/:listId" element={<ProjectRoute><SingleTaskListPage /></ProjectRoute>} />
-        <Route path="projects/:projectId/task-lists/:listId/tasks/:taskId" element={<ProjectRoute><SingleTaskListPage /><TaskDeepLinkOpener /></ProjectRoute>} />
-        <Route path="projects/:projectId/overview" element={<ProjectRoute><ProjectOverview /></ProjectRoute>} />
-        <Route path="projects/:projectId/discussions" element={<ProjectRoute><DiscussionsPage /></ProjectRoute>} />
-        <Route path="projects/:projectId/discussions/:discussionId" element={<ProjectRoute><DiscussionsPage /></ProjectRoute>} />
-        <Route path="projects/:projectId/milestones" element={<ProjectRoute><MilestonesPage /></ProjectRoute>} />
-        <Route path="projects/:projectId/milestones/tasks/:taskId" element={<ProjectRoute><MilestonesPage /><TaskDeepLinkOpener /></ProjectRoute>} />
-        <Route path="projects/:projectId/files" element={<ProjectRoute><FilteredPage filterName="route.files.element" fallback={FilesPage} /></ProjectRoute>} />
-        <Route path="projects/:projectId/activities" element={<ProjectRoute><ActivitiesPage /></ProjectRoute>} />
-        <Route path="projects/:projectId/kanban" element={<ProjectRoute><KanbanBoard /></ProjectRoute>} />
-        <Route path="projects/:projectId/kanban/tasks/:taskId" element={<ProjectRoute><KanbanBoard /><TaskDeepLinkOpener /></ProjectRoute>} />
-        <Route path="my-tasks/*" element={<MyTasksPage />} />
+        <Route path="dashboard" element={<RouteBoundary><DashboardPage /></RouteBoundary>} />
+        <Route path="projects" element={<RouteBoundary><ProjectsPage /></RouteBoundary>} />
+        <Route path="projects/archived" element={<RouteBoundary><ManagerRoute><ProjectsPage key="archived" archived /></ManagerRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/task-lists" element={<RouteBoundary><ProjectRoute><TaskListsPage /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/task-lists/tasks/:taskId" element={<RouteBoundary><ProjectRoute><TaskListsPage /><TaskDeepLinkOpener /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/task-lists/:listId" element={<RouteBoundary><ProjectRoute><SingleTaskListPage /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/task-lists/:listId/tasks/:taskId" element={<RouteBoundary><ProjectRoute><SingleTaskListPage /><TaskDeepLinkOpener /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/overview" element={<RouteBoundary><ProjectRoute><ProjectOverview /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/discussions" element={<RouteBoundary><ProjectRoute><DiscussionsPage /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/discussions/:discussionId" element={<RouteBoundary><ProjectRoute><DiscussionsPage /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/milestones" element={<RouteBoundary><ProjectRoute><MilestonesPage /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/milestones/tasks/:taskId" element={<RouteBoundary><ProjectRoute><MilestonesPage /><TaskDeepLinkOpener /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/files" element={<RouteBoundary><ProjectRoute><FilteredPage filterName="route.files.element" fallback={FilesPage} /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/activities" element={<RouteBoundary><ProjectRoute><ActivitiesPage /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/kanban" element={<RouteBoundary><ProjectRoute><KanbanBoard /></ProjectRoute></RouteBoundary>} />
+        <Route path="projects/:projectId/kanban/tasks/:taskId" element={<RouteBoundary><ProjectRoute><KanbanBoard /><TaskDeepLinkOpener /></ProjectRoute></RouteBoundary>} />
+        <Route path="my-tasks/*" element={<RouteBoundary><MyTasksPage /></RouteBoundary>} />
 
         {/* ── Admin-only routes — gated by AdminRoute. Categories also available on frontend for admins. ── */}
-        <Route path="categories" element={<AdminRoute><CategoriesPage /></AdminRoute>} />
+        <Route path="categories" element={<RouteBoundary><AdminRoute><CategoriesPage /></AdminRoute></RouteBoundary>} />
         {/* settings/tools/welcome/modules stay wp-admin-only */}
-        {!isFrontend && <Route path="settings/*" element={<AdminRoute><SettingsPage /></AdminRoute>} />}
-        {!isFrontend && <Route path="importtools" element={<AdminRoute><ToolsPage /></AdminRoute>} />}
-        {!isFrontend && <Route path="welcome" element={<AdminRoute><WelcomePage /></AdminRoute>} />}
-        {!isFrontend && <Route path="modules" element={<AdminRoute><FilteredPage filterName="route.modules.element" fallback={ModulesPage} /></AdminRoute>} />}
-        <Route path="premium" element={<AdminRoute><PremiumPage /></AdminRoute>} />
-        <Route path="google-workspace" element={<GoogleWorkspacePage />} />
-        {!isFrontend && isProInstalled && <Route path="license" element={<LicenseRoute><LicensePage /></LicenseRoute>} />}
+        {!isFrontend && <Route path="settings/*" element={<RouteBoundary><AdminRoute><SettingsPage /></AdminRoute></RouteBoundary>} />}
+        {!isFrontend && <Route path="importtools" element={<RouteBoundary><AdminRoute><ToolsPage /></AdminRoute></RouteBoundary>} />}
+        {!isFrontend && <Route path="welcome" element={<RouteBoundary><AdminRoute><WelcomePage /></AdminRoute></RouteBoundary>} />}
+        {!isFrontend && <Route path="modules" element={<RouteBoundary><AdminRoute><FilteredPage filterName="route.modules.element" fallback={ModulesPage} /></AdminRoute></RouteBoundary>} />}
+        <Route path="premium" element={<RouteBoundary><AdminRoute><PremiumPage /></AdminRoute></RouteBoundary>} />
+        <Route path="google-workspace" element={<RouteBoundary><GoogleWorkspacePage /></RouteBoundary>} />
+        {!isFrontend && isProInstalled && <Route path="license" element={<RouteBoundary><LicenseRoute><LicensePage /></LicenseRoute></RouteBoundary>} />}
 
         {/* ── Replaceable pages — Pro overrides via registerFilter() ── */}
-        <Route path="calendar" element={<FilteredPage filterName="route.calendar.element" fallback={CalendarPlaceholder} />} />
-        <Route path="reports/*" element={<FilteredPage filterName="route.reports.element" fallback={ReportsPlaceholder} />} />
-        <Route path="progress" element={<FilteredPage filterName="route.progress.element" fallback={ProgressPlaceholder} />} />
-        {!isFrontend && <Route path="templates" element={<AdminRoute><FilteredPage filterName="route.templates.element" fallback={() => <ProFeaturePlaceholder title={__("Templates", 'wedevs-project-manager')} description={__("Create reusable project templates to streamline project setup.", 'wedevs-project-manager')} icon={LayoutTemplate} mockKey="templates" />} /></AdminRoute>} />}
+        <Route path="calendar" element={<RouteBoundary><FilteredPage filterName="route.calendar.element" fallback={CalendarPlaceholder} /></RouteBoundary>} />
+        <Route path="reports/*" element={<RouteBoundary><FilteredPage filterName="route.reports.element" fallback={ReportsPlaceholder} /></RouteBoundary>} />
+        <Route path="progress" element={<RouteBoundary><FilteredPage filterName="route.progress.element" fallback={ProgressPlaceholder} /></RouteBoundary>} />
+        {!isFrontend && <Route path="templates" element={<RouteBoundary><AdminRoute><FilteredPage filterName="route.templates.element" fallback={() => <ProFeaturePlaceholder title={__("Templates", 'wedevs-project-manager')} description={__("Create reusable project templates to streamline project setup.", 'wedevs-project-manager')} icon={LayoutTemplate} mockKey="templates" />} /></AdminRoute></RouteBoundary>} />}
 
         {/* ── Dynamic routes registered by Pro plugin ── */}
         {dynamicRoutes.map(({ path, element }, i) => (
           <Route key={`pro-${i}`} path={path} element={
-            <React.Suspense fallback={null}>{element}</React.Suspense>
+            <RouteBoundary>
+              <React.Suspense fallback={null}>{element}</React.Suspense>
+            </RouteBoundary>
           } />
         ))}
 
         {/* ── Pro feature placeholders — only shown when Pro hasn't registered the route ── */}
         {!dynamicRoutes.some(r => r.path === 'projects/:projectId/calendar') && (
-          <Route path="projects/:projectId/calendar" element={<ProjectRoute><ProFeaturePlaceholder title={__("Calendar", 'wedevs-project-manager')} description={__("See this project's tasks and milestones on a month, week or day calendar.", 'wedevs-project-manager')} icon={CalendarIcon} mockKey="calendar" /></ProjectRoute>} />
+          <Route path="projects/:projectId/calendar" element={<RouteBoundary><ProjectRoute><ProFeaturePlaceholder title={__("Calendar", 'wedevs-project-manager')} description={__("See this project's tasks and milestones on a month, week or day calendar.", 'wedevs-project-manager')} icon={CalendarIcon} mockKey="calendar" /></ProjectRoute></RouteBoundary>} />
         )}
         {!dynamicRoutes.some(r => r.path === 'projects/:projectId/gantt') && (
-          <Route path="projects/:projectId/gantt" element={<ProjectRoute><ProFeaturePlaceholder title={__("Gantt Chart", 'wedevs-project-manager')} description={__("Plan and track project timelines with interactive Gantt charts.", 'wedevs-project-manager')} icon={GitBranch} mockKey="gantt" /></ProjectRoute>} />
+          <Route path="projects/:projectId/gantt" element={<RouteBoundary><ProjectRoute><ProFeaturePlaceholder title={__("Gantt Chart", 'wedevs-project-manager')} description={__("Plan and track project timelines with interactive Gantt charts.", 'wedevs-project-manager')} icon={GitBranch} mockKey="gantt" /></ProjectRoute></RouteBoundary>} />
         )}
         {!dynamicRoutes.some(r => r.path === 'projects/:projectId/invoices') && (
-          <Route path="projects/:projectId/invoices" element={<ProjectRoute managerOnly><ProFeaturePlaceholder title={__("Invoices", 'wedevs-project-manager')} description={__("Create and manage project invoices with payment tracking.", 'wedevs-project-manager')} icon={Receipt} mockKey="invoices" /></ProjectRoute>} />
+          <Route path="projects/:projectId/invoices" element={<RouteBoundary><ProjectRoute managerOnly><ProFeaturePlaceholder title={__("Invoices", 'wedevs-project-manager')} description={__("Create and manage project invoices with payment tracking.", 'wedevs-project-manager')} icon={Receipt} mockKey="invoices" /></ProjectRoute></RouteBoundary>} />
         )}
         {!dynamicRoutes.some(r => r.path === 'projects/:projectId/settings') && (
-          <Route path="projects/:projectId/settings" element={<ProjectRoute managerOnly><ProFeaturePlaceholder title={__("Project Settings", 'wedevs-project-manager')} description={__("Configure project capabilities, integrations, and more.", 'wedevs-project-manager')} icon={SettingsIcon} mockKey="settings" /></ProjectRoute>} />
+          <Route path="projects/:projectId/settings" element={<RouteBoundary><ProjectRoute managerOnly><ProFeaturePlaceholder title={__("Project Settings", 'wedevs-project-manager')} description={__("Configure project capabilities, integrations, and more.", 'wedevs-project-manager')} icon={SettingsIcon} mockKey="settings" /></ProjectRoute></RouteBoundary>} />
         )}
         {!dynamicRoutes.some(r => r.path === 'sprints') && (
-          <Route path="sprints" element={<ProFeaturePlaceholder title={__("Sprints", 'wedevs-project-manager')} description={__("Plan and manage agile sprints to organize your team's work into focused iterations.", 'wedevs-project-manager')} icon={Zap} mockKey="sprints" />} />
+          <Route path="sprints" element={<RouteBoundary><ProFeaturePlaceholder title={__("Sprints", 'wedevs-project-manager')} description={__("Plan and manage agile sprints to organize your team's work into focused iterations.", 'wedevs-project-manager')} icon={Zap} mockKey="sprints" /></RouteBoundary>} />
         )}
         {!dynamicRoutes.some(r => r.path === 'woo-project') && (
-          <Route path="woo-project" element={<ProFeaturePlaceholder title={__("WooCommerce Project", 'wedevs-project-manager')} description={__("Automatically create projects from WooCommerce orders with product-based templates.", 'wedevs-project-manager')} icon={ShoppingCart} mockKey="woo-project" />} />
+          <Route path="woo-project" element={<RouteBoundary><ProFeaturePlaceholder title={__("WooCommerce Project", 'wedevs-project-manager')} description={__("Automatically create projects from WooCommerce orders with product-based templates.", 'wedevs-project-manager')} icon={ShoppingCart} mockKey="woo-project" /></RouteBoundary>} />
         )}
 
         <Route path="*" element={
@@ -188,6 +197,9 @@ function RoutedToaster({ position = 'bottom-center' }) {
     <Toaster
       position={position}
       richColors
+      // Expanded: Sonner's collapsed stack fades the back toasts' text with
+      // transitions, which the app turns off, so stacked toasts showed blank.
+      expand
       toastOptions={{ style: { zIndex: 99999 } }}
       style={{ zIndex: 99999 }}
     />,
@@ -274,14 +286,24 @@ window.PM = {
     getAuthUrl:  require('@store/googleWorkspaceSlice').getAuthUrl,
     disconnect:  require('@store/googleWorkspaceSlice').disconnect,
   },
-  actions: { resetProjectState, openTaskSheet, closeTaskSheet, markTaskModified },
+  actions: { resetProjectState, openTaskSheet, closeTaskSheet, markTaskModified, focusTaskSheet },
 
-  // Free hooks that pro may use (same Redux store context)
-  hooks: { useProjectAssignees },
+  // Free hooks that pro may use (same Redux store context).
+  // useApi … useConfirm are whole modules: Pro's webpack externals map its
+  // `@hooks/<name>` imports onto them, so both plugins share one client/cache.
+  hooks: {
+    useProjectAssignees,
+    useApi:            require('@hooks/useApi'),
+    useProApi:         require('@hooks/useProApi'),
+    usePermissions:    require('@hooks/usePermissions'),
+    useCurrentProject: require('@hooks/useCurrentProject'),
+    useConfirm:        require('@hooks/useConfirm'),
+  },
 
   // Components that pro needs to use (exposed for cross-plugin integration)
   components: {
     UserAvatar,
+    CommentCountButton,
     TaskLabelBadges,
     ErrorBoundary,
     AdminRoute,

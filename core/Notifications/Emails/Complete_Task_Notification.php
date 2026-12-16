@@ -6,7 +6,7 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 * Email Notification When a new project created
 */
 use WeDevs\PM\Core\Notifications\Email;
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Project\DataStore\Project_Store;
 
 class Complete_Task_Notification extends Email {
 
@@ -21,21 +21,24 @@ class Complete_Task_Notification extends Email {
         $task_raw = $task_raw['data'];
         $task_raw['completed_by'] = wp_get_current_user(); 
 
-        $task->load('assignees.assigned_user', 'projects.managers', 'creator', 'updater');
+        $project = ( new Project_Store() )->read( $task->project_id );
         $users = array();
         
-        foreach ($task->assignees->toArray() as $assignee ) {
+        foreach ( ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->query( [ 'where' => [ 'task_id' => $task->id ] ] ) as $row ) {
+            $assignee = $row->to_array();
+
             if( $this->is_enable_user_notification( $assignee['assigned_to'] ) ){
                 if( $this->is_enable_user_notification_for_notification_type( $assignee['assigned_to'], '_cpm_email_notification_complete_task' ) ){
-                    $users[] = $assignee['assigned_user']['user_email'];
+                    $user    = get_userdata( (int) $assignee['assigned_to'] );
+                    $users[] = $user ? $user->user_email : null;
                 }
             }
         }
 
         if ( $this->notify_manager() ) {
-            foreach ( $task->projects->managers->toArray() as $u ) {
-                if( !in_array($u['user_email'], $users )){
-                    $users[] = $u['user_email'];
+            foreach ( ( $project ? ( new Project_Store() )->manager_emails( $project->id ) : [] ) as $email ) {
+                if( !in_array( $email, $users ) ){
+                    $users[] = $email;
                 }
             }
         }
@@ -46,7 +49,7 @@ class Complete_Task_Notification extends Email {
 
         $template_name = apply_filters( 'wedevs_pm_complete_task_email_template_path', $this->get_template_path( '/html/complete-task.php' ) );
         /* translators: 1: Blog name, 2: Task title, 3: Task status, 4: Project title */
-        $subject = sprintf( __( '[%1$s] %2$s Task mark as %3$s in %4$s', 'wedevs-project-manager' ), $this->get_blogname(), $task->title, $task->status, $task->projects->title );
+        $subject = sprintf( __( '[%1$s] %2$s Task mark as %3$s in %4$s', 'wedevs-project-manager' ), $this->get_blogname(), $task->title, $task->status, $project ? $project->title : '' );
         $message = $this->get_content_html( $template_name, $task_raw );
 
         $this->send( $users, $subject, $message );

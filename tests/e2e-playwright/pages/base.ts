@@ -4,6 +4,8 @@ import { expect, type Locator, type Page, type Response } from '@playwright/test
 import { Urls, AdminPaths } from '../utils/testData';
 import { API_TIMEOUT, waitForApi, waitForIdle, waitForPmSpa } from '../utils/waits';
 import { faker } from '@faker-js/faker';
+import { assertNoFullPageLoad, guardSpa } from '../utils/spaGuard';
+import { slowApi } from '../utils/slowApi';
 
 export class Base {
   readonly page: Page;
@@ -30,6 +32,8 @@ export class Base {
 
   constructor(page: Page) {
     this.page = page;
+    guardSpa(page);
+    slowApi(page);
   }
 
   // Locate by data-testid; with `text`, keep only the matches whose visible text
@@ -41,15 +45,18 @@ export class Base {
 
   // REST response wait with the shared server round-trip budget.
   waitForApi(predicate: (r: Response) => boolean): Promise<Response> {
+    assertNoFullPageLoad(this.page);
     return waitForApi(this.page, predicate);
   }
 
   // Wait until the page (or `scope`) shows no loading placeholder.
   async waitForIdle(scope?: Locator) {
+    assertNoFullPageLoad(this.page);
     await waitForIdle(scope ?? this.page);
   }
 
   async navigateToURL(url: string) {
+    assertNoFullPageLoad(this.page);
     try {
       await this.waitForLoading();
       await this.page.goto(url);
@@ -77,6 +84,7 @@ export class Base {
   }
 
   async validateAndClick(locator: string) {
+    assertNoFullPageLoad(this.page);
     try {
       await this.waitForLoading();
       const element = this.page.locator(locator).first();
@@ -92,6 +100,7 @@ export class Base {
 
   // Clicks the first match that becomes visible (waits for one to render).
   async validateAndClickAny(locator: string) {
+    assertNoFullPageLoad(this.page);
     try {
       await this.page.locator(locator).filter({ visible: true }).first().click({ timeout: API_TIMEOUT });
       console.log('\x1b[35m%s\x1b[0m', `✅ Clicked visible: ${locator}`);
@@ -108,6 +117,7 @@ export class Base {
   }
 
   async validateAndFillStrings(locator: string, value: string) {
+    assertNoFullPageLoad(this.page);
     try {
       await this.waitForLoading();
       const element = this.page.locator(locator).first();
@@ -122,6 +132,7 @@ export class Base {
   }
 
   async validateAndCheckBox(locator: string) {
+    assertNoFullPageLoad(this.page);
     const element = this.page.locator(locator).first();
     await element.waitFor();
     await element.check();
@@ -153,6 +164,7 @@ export class Base {
   }
 
   async waitForLoading() {
+    assertNoFullPageLoad(this.page);
     await this.page.waitForLoadState('domcontentloaded');
   }
 
@@ -172,6 +184,7 @@ export class Base {
 
   // See utils/waits.ts waitForPmSpa.
   async waitForPmSpa() {
+    assertNoFullPageLoad(this.page);
     try {
       await waitForPmSpa(this.page);
     } catch (error) {

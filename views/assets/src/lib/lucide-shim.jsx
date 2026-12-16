@@ -30,7 +30,7 @@ import {
   PlusSignIcon as Hi_PlusSignIcon,
   BarChartIcon as Hi_BarChartIcon,
   BellIcon as Hi_BellIcon,
-  Invoice01Icon as Hi_Invoice01Icon,
+  Invoice02Icon as Hi_Invoice02Icon,
   MailSend01Icon as Hi_MailSend01Icon,
   BoldIcon as Hi_BoldIcon,
   BookOpen01Icon as Hi_BookOpen01Icon,
@@ -57,8 +57,8 @@ import {
   CircleIcon as Hi_CircleIcon,
   CirclePlusIcon as Hi_CirclePlusIcon,
   CircleXIcon as Hi_CircleXIcon,
-  ClipboardCheckIcon as Hi_ClipboardCheckIcon,
-  ClipboardListIcon as Hi_ClipboardListIcon,
+  TaskDone01Icon as Hi_TaskDone01Icon,
+  Task01Icon as Hi_Task01Icon,
   Clock01Icon as Hi_Clock01Icon,
   CloudIcon as Hi_CloudIcon,
   CodeIcon as Hi_CodeIcon,
@@ -96,8 +96,8 @@ import {
   GripVerticalIcon as Hi_GripVerticalIcon,
   HardDriveIcon as Hi_HardDriveIcon,
   Heading01Icon as Hi_Heading01Icon,
-  Heading1Icon as Hi_Heading1Icon,
-  Heading2Icon as Hi_Heading2Icon,
+  Heading02Icon as Hi_Heading02Icon,
+  Heading03Icon as Hi_Heading03Icon,
   HighlighterIcon as Hi_HighlighterIcon,
   HistoryIcon as Hi_HistoryIcon,
   Home01Icon as Hi_Home01Icon,
@@ -233,8 +233,8 @@ export const Circle = /*#__PURE__*/ make(Hi_CircleIcon);
 export const CircleCheck = /*#__PURE__*/ make(Hi_CircleCheckIcon);
 export const CircleDot = /*#__PURE__*/ make(Hi_CircleDotIcon);
 export const CircleX = /*#__PURE__*/ make(Hi_CircleXIcon);
-export const ClipboardCheck = /*#__PURE__*/ make(Hi_ClipboardCheckIcon);
-export const ClipboardList = /*#__PURE__*/ make(Hi_ClipboardListIcon);
+export const ClipboardCheck = /*#__PURE__*/ make(Hi_TaskDone01Icon);
+export const ClipboardList = /*#__PURE__*/ make(Hi_Task01Icon);
 export const Clock = /*#__PURE__*/ make(Hi_Clock01Icon);
 export const Cloud = /*#__PURE__*/ make(Hi_CloudIcon);
 export const Code = /*#__PURE__*/ make(Hi_CodeIcon);
@@ -268,9 +268,9 @@ export const Github = /*#__PURE__*/ make(Hi_Github01Icon);
 export const Globe = /*#__PURE__*/ make(Hi_GlobeIcon);
 export const GripVertical = /*#__PURE__*/ make(Hi_GripVerticalIcon);
 export const HardDrive = /*#__PURE__*/ make(Hi_HardDriveIcon);
-export const Heading1 = /*#__PURE__*/ make(Hi_Heading1Icon);
-export const Heading2 = /*#__PURE__*/ make(Hi_Heading2Icon);
-export const Heading3 = /*#__PURE__*/ make(Hi_Heading01Icon);
+export const Heading1 = /*#__PURE__*/ make(Hi_Heading01Icon);
+export const Heading2 = /*#__PURE__*/ make(Hi_Heading02Icon);
+export const Heading3 = /*#__PURE__*/ make(Hi_Heading03Icon);
 export const Highlighter = /*#__PURE__*/ make(Hi_HighlighterIcon);
 export const History = /*#__PURE__*/ make(Hi_HistoryIcon);
 export const Home = /*#__PURE__*/ make(Hi_Home01Icon);
@@ -325,7 +325,7 @@ export const Presentation = /*#__PURE__*/ make(Hi_Presentation01Icon);
 export const Puzzle = /*#__PURE__*/ make(Hi_PuzzleIcon);
 export const Quote = /*#__PURE__*/ make(Hi_QuoteDownIcon);
 export const Radio = /*#__PURE__*/ make(Hi_Radio01Icon);
-export const Receipt = /*#__PURE__*/ make(Hi_Invoice01Icon);
+export const Receipt = /*#__PURE__*/ make(Hi_Invoice02Icon);
 export const Redo = /*#__PURE__*/ make(Hi_RedoIcon);
 export const RefreshCw = /*#__PURE__*/ make(Hi_RefreshIcon);
 export const RemoveFormatting = /*#__PURE__*/ make(Hi_TextClearIcon);
@@ -365,6 +365,7 @@ export const Unlock = /*#__PURE__*/ make(Hi_SquareUnlock01Icon);
 export const Upload = /*#__PURE__*/ make(Hi_Upload01Icon);
 export const User = /*#__PURE__*/ make(Hi_UserIcon);
 export const UserPlus = /*#__PURE__*/ make(Hi_UserAdd01Icon);
+export const UserMinus = /*#__PURE__*/ make(Hi_UserRemove01Icon);
 export const UserX = /*#__PURE__*/ make(Hi_UserRemove01Icon);
 export const Users = /*#__PURE__*/ make(Hi_UserMultiple02Icon);
 export const Users2 = /*#__PURE__*/ make(Hi_UserGroupIcon);

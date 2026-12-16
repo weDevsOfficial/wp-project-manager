@@ -58,7 +58,7 @@ function MockActivityItem({ item }) {
   const navigate = useNavigate()
   const Icon = ACTION_ICONS[item.type] || Activity
   return (
-    <div className="flex items-start gap-3 py-3 px-4 hover:bg-pm-hover/50 rounded-lg transition-colors">
+    <div className="flex items-start gap-3 py-3 px-4 hover:bg-pm-hover/50 rounded-lg">
       <Avatar className="h-8 w-8 shrink-0 mt-0.5">
         <AvatarFallback className="text-[15px] font-semibold bg-pm-accent-light text-pm-accent">
           {item.initials}
@@ -69,7 +69,7 @@ function MockActivityItem({ item }) {
           <button
             type="button"
             onClick={() => navigate('/my-tasks')}
-            className="text-sm font-medium text-pm-text hover:text-pm-accent transition-colors cursor-pointer"
+            className="text-sm font-medium text-pm-text hover:text-pm-accent cursor-pointer"
           >
             {item.user}
           </button>
@@ -174,7 +174,7 @@ export default function ProgressPage() {
         {/* Pro overlay */}
         {!isPro && (
           <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center cursor-pointer rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+            className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center cursor-pointer rounded-lg opacity-0 group-hover:opacity-100"
             onClick={() => setOpen(true)}
           >
             <div className="bg-pm-surface rounded-2xl px-8 py-6 shadow-xl text-center">

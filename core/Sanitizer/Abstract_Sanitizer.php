@@ -6,6 +6,17 @@ use WeDevs\PM\Core\Sanitizer\Sanitizer;
 use WP_REST_Request;
 
 abstract class Abstract_Sanitizer implements Sanitizer {
+    const ALLOWED_FILTERS = [
+        'wedevs_pm_absolute',
+        'wedevs_pm_id_list',
+        'wedevs_pm_trimer',
+        'wedevs_pm_html_esc',
+        'wedevs_pm_rgb_to_hex',
+        'wedevs_pm_kses',
+        'sanitize_text_field',
+        'esc_url_raw',
+    ];
+
     /**
      * Current WP_REST_Request object to the application.
      *
@@ -110,6 +121,11 @@ abstract class Abstract_Sanitizer implements Sanitizer {
         
         if ( function_exists( $prefixed_fn_name ) ) {
             $fn_name = $prefixed_fn_name;
+        }
+
+        // Filter strings can carry request data: run only known sanitizers, never a raw function name.
+        if ( ! in_array( $fn_name, self::ALLOWED_FILTERS, true ) || ! function_exists( $fn_name ) ) {
+            return $value;
         }
 
         if ( count( $fn_parts ) > 1 ) {

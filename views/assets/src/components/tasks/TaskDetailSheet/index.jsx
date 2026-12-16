@@ -2,7 +2,7 @@ import { __, _n, sprintf } from '@wordpress/i18n';
 import React, { useEffect, useCallback, useState, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useAppDispatch, useAppSelector } from '@store/index'
-import { openTaskSheet, closeTaskSheet, fetchTask, updateTask, changeTaskStatus, addTaskComment, updateTaskComment, deleteTaskComment, deleteTask, markTaskModified, setCommentReplies } from '@store/tasksSlice'
+import { openTaskSheet, closeTaskSheet, fetchTask, updateTask, changeTaskStatus, addTaskComment, updateTaskComment, deleteTaskComment, deleteTask, markTaskModified, setCommentReplies, focusTaskSheet } from '@store/tasksSlice'
 import { toggleTaskInList, removeTaskFromList } from '@store/taskListsSlice'
 import { useApi } from '@hooks/useApi'
 import { cn } from '@lib/utils'
@@ -141,7 +141,8 @@ export default function TaskDetailSheet() {
   const prePathRef = useRef(null)
   const toast = useToast()
   const [ConfirmDialog, confirm] = useConfirm()
-  const { currentTask, taskSheetOpen, loading, saving } = useAppSelector(s => s.tasks)
+  const { currentTask, taskSheetOpen, loading, saving, sheetFocus } = useAppSelector(s => s.tasks)
+  const tabsRef = useRef(null)
   const storeProjectId = useAppSelector(s => s.taskLists.projectId)
 
   const projectId = storeProjectId || currentTask?.project_id || currentTask?.project?.id
@@ -157,6 +158,10 @@ export default function TaskDetailSheet() {
   const [editingDesc, setEditingDesc] = useState(false)
   const [description, setDescription] = useState('')
   const [savingDesc, setSavingDesc] = useState(false)
+  const [togglingStatus, setTogglingStatus] = useState(false)
+  const [savingDates, setSavingDates] = useState(false)
+  const [deletingCommentId, setDeletingCommentId] = useState(null)
+  const [deletingTask, setDeletingTask] = useState(false)
 
   const [editingDates, setEditingDates] = useState(false)
   const [startDate, setStartDate] = useState('')
@@ -338,7 +343,7 @@ export default function TaskDetailSheet() {
   }, [dispatch, projectId, currentTask, title, toast, __])
 
   const handleDescSave = useCallback(async () => {
-    if (!currentTask || !projectId) return
+    if (savingDesc || !currentTask || !projectId) return
     setSavingDesc(true)
     try {
       await dispatch(updateTask({ projectId, taskId: currentTask.id, data: { description } })).unwrap()
@@ -348,7 +353,7 @@ export default function TaskDetailSheet() {
       toast.error(__('Failed to update description', 'wedevs-project-manager'))
     }
     setSavingDesc(false)
-  }, [dispatch, projectId, currentTask, description, toast, __])
+  }, [dispatch, projectId, currentTask, description, toast, __, savingDesc])
 
   const handleDescCancel = useCallback(() => {
     setDescription(currentTask?.description?.html || currentTask?.description?.content || '')
@@ -356,7 +361,8 @@ export default function TaskDetailSheet() {
   }, [currentTask])
 
   const handleToggleStatus = useCallback(async () => {
-    if (!currentTask || !projectId) return
+    if (togglingStatus || !currentTask || !projectId) return
+    setTogglingStatus(true)
     const newStatus = isTaskComplete(currentTask.status) ? 0 : 1
     dispatch(toggleTaskInList({ listId: currentTask.task_list_id, taskId: currentTask.id, newStatus }))
     try {
@@ -364,16 +370,19 @@ export default function TaskDetailSheet() {
       toast.success(newStatus === 1 ? __('Task completed', 'wedevs-project-manager') : __('Task reopened', 'wedevs-project-manager'))
     } catch {
       toast.error(__('Failed to update status', 'wedevs-project-manager'))
+    } finally {
+      setTogglingStatus(false)
     }
-  }, [dispatch, projectId, currentTask, toast, __])
+  }, [dispatch, projectId, currentTask, toast, __, togglingStatus])
 
   const handleDateSave = useCallback(async () => {
-    if (!currentTask || !projectId || !canEditCurrentTask) return
+    if (savingDates || !currentTask || !projectId || !canEditCurrentTask) return
     // Local validation: due date can't be before start date.
     if (startDate && dueDate && dueDate < startDate) {
       toast.warning(__('Due date cannot be earlier than the start date', 'wedevs-project-manager'))
       return
     }
+    setSavingDates(true)
     try {
       await dispatch(updateTask({
         projectId, taskId: currentTask.id,
@@ -384,8 +393,10 @@ export default function TaskDetailSheet() {
       setEditingDates(false)
     } catch {
       toast.error(__('Failed to update dates', 'wedevs-project-manager'))
+    } finally {
+      setSavingDates(false)
     }
-  }, [dispatch, projectId, currentTask, startDate, dueDate, toast, __, canEditCurrentTask])
+  }, [dispatch, projectId, currentTask, startDate, dueDate, toast, __, canEditCurrentTask, savingDates])
 
   useEffect(() => {
     if (!canEditCurrentTask) setEditingDates(false)
@@ -489,8 +500,12 @@ export default function TaskDetailSheet() {
     }
   }, [projectId, currentTask, currentAssigneeIds, saveAssignees, projectMembers, toast, __])
 
+  // Comment writes add activity rows server-side; the feed loader is defined
+  // further down, so the handlers reach it through this ref.
+  const reloadActivities = useRef(() => {})
+
   const handleSubmitComment = useCallback(async () => {
-    if (!currentTask || !projectId || !newComment.trim()) return
+    if (submittingComment || !currentTask || !projectId || !newComment.trim()) return
     setSubmittingComment(true)
     const mentionedUsers = extractMentionedUsers(newComment)
     try {
@@ -512,12 +527,13 @@ export default function TaskDetailSheet() {
       setCommentFiles([])
       setCommentNotifyUsers([])
       toast.success(__('Comment added', 'wedevs-project-manager'))
+      reloadActivities.current()
     } catch (err) {
       // Show the server's reason (for example the file size limit).
       toast.error(__('Failed to add comment', 'wedevs-project-manager'), typeof err === 'string' ? err : err?.message)
     }
     setSubmittingComment(false)
-  }, [dispatch, projectId, currentTask, newComment, commentFiles, commentNotifyUsers, api, toast, __])
+  }, [dispatch, projectId, currentTask, newComment, commentFiles, commentNotifyUsers, api, toast, __, submittingComment])
 
   const startEditComment = useCallback((c) => {
     setEditingCommentId(c.id)
@@ -540,7 +556,7 @@ export default function TaskDetailSheet() {
   }, [])
 
   const handleUpdateComment = useCallback(async () => {
-    if (!editCommentText.trim() || !editingCommentId || !projectId) return
+    if (savingEditComment || !editCommentText.trim() || !editingCommentId || !projectId) return
     setSavingEditComment(true)
     try {
       const mentionedUsers = extractMentionedUsers(editCommentText)
@@ -557,15 +573,16 @@ export default function TaskDetailSheet() {
       }
       cancelEditComment()
       toast.success(__('Comment updated', 'wedevs-project-manager'))
+      reloadActivities.current()
     } catch (err) {
       // Show the server's reason (for example the file size limit).
       toast.error(__('Failed to update comment', 'wedevs-project-manager'), typeof err === 'string' ? err : err?.message)
     }
     setSavingEditComment(false)
-  }, [dispatch, projectId, editingCommentId, editCommentText, editCommentNewFiles, editCommentDeletedFileIds, currentTask?.id, toast, __, cancelEditComment])
+  }, [dispatch, projectId, editingCommentId, editCommentText, editCommentNewFiles, editCommentDeletedFileIds, currentTask?.id, toast, __, cancelEditComment, savingEditComment])
 
   const handleDeleteComment = useCallback(async (commentId) => {
-    if (!projectId) return
+    if (deletingCommentId || !projectId) return
     const replyCount = comments.find(c => c.id === commentId)?.replies?.data?.length ?? 0
     if (replyCount > 0) {
       const ok = await confirm(
@@ -574,16 +591,21 @@ export default function TaskDetailSheet() {
       )
       if (!ok) return
     }
+    setDeletingCommentId(commentId)
     try {
       await dispatch(deleteTaskComment({ projectId, commentId, taskId: currentTask?.id })).unwrap()
       toast.success(__('Comment deleted', 'wedevs-project-manager'))
+      reloadActivities.current()
     } catch {
       toast.error(__('Failed to delete comment', 'wedevs-project-manager'))
+    } finally {
+      setDeletingCommentId(null)
     }
-  }, [dispatch, projectId, comments, confirm, toast, __])
+  }, [dispatch, projectId, comments, confirm, toast, __, deletingCommentId])
 
   const handleRepliesChange = useCallback((commentId, replies) => {
     dispatch(setCommentReplies({ commentId, replies }))
+    reloadActivities.current()
   }, [dispatch])
 
   const handleLoadActivities = useCallback(async () => {
@@ -599,6 +621,20 @@ export default function TaskDetailSheet() {
     } catch { setActivities([]); setActivityTotal(0) }
     setLoadingActivities(false)
   }, [api, projectId, currentTask])
+  reloadActivities.current = handleLoadActivities
+
+  // A comment count or "Comments" menu item opened the sheet: show the
+  // Comments tab and bring it into view, once the sheet content is there.
+  useEffect(() => {
+    if (!taskSheetOpen || sheetFocus !== 'comments' || !currentTask || loading) return
+    if (detailTab !== 'comments') setDetailTab('comments')
+    const timer = setTimeout(() => {
+      if (!tabsRef.current) return // still rendering: the effect runs again
+      tabsRef.current.scrollIntoView({ block: 'start' })
+      dispatch(focusTaskSheet(null))
+    }, 50)
+    return () => clearTimeout(timer)
+  }, [taskSheetOpen, sheetFocus, currentTask?.id, loading]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // A task edit writes a new activity server-side, so refresh the feed when a
   // save completes. `saving` going true then false is the edge every mutation
@@ -630,9 +666,10 @@ export default function TaskDetailSheet() {
   }, [detailTab, showActivities, currentTask, projectId, handleLoadActivities])
 
   const handleDelete = useCallback(async () => {
-    if (!currentTask || !projectId) return
+    if (deletingTask || !currentTask || !projectId) return
     const ok = await confirm(__('Are you sure you want to delete this task?', 'wedevs-project-manager'), __('Delete Task', 'wedevs-project-manager'))
     if (!ok) return
+    setDeletingTask(true)
     // Delete before closing: every page behind the sheet refetches the moment
     // it closes with a change, and that request used to reach the server
     // before the delete did, so the task came straight back into the list.
@@ -641,12 +678,14 @@ export default function TaskDetailSheet() {
     } catch {
       toast.error(__('Failed to delete task', 'wedevs-project-manager'))
       return
+    } finally {
+      setDeletingTask(false)
     }
     dispatch(removeTaskFromList({ listId: currentTask.task_list_id, taskId: currentTask.id }))
     dispatch(markTaskModified())
     dispatch(closeTaskSheet())
     toast.success(__('Task deleted', 'wedevs-project-manager'))
-  }, [dispatch, projectId, currentTask, toast, __, confirm])
+  }, [dispatch, projectId, currentTask, toast, __, confirm, deletingTask])
 
   const handleCopyLink = useCallback(async () => {
     const listId = currentTask?.task_list_id || currentTask?.task_list?.data?.id
@@ -683,7 +722,7 @@ export default function TaskDetailSheet() {
         data-pm-dialog
         data-testid="pm-task-sheet"
         className={cn(
-          'flex flex-col gap-0 overflow-hidden p-0 border-pm-border transition-all duration-200',
+          'flex flex-col gap-0 overflow-hidden p-0 border-pm-border ',
           fullscreen ? 'w-[98vw] max-w-[98vw] h-[96vh]' : 'w-[95vw] max-w-6xl h-[88vh]',
         )}
         onPointerDownOutside={(e) => { if (isGooglePickerInteraction(e)) e.preventDefault() }}
@@ -723,14 +762,14 @@ export default function TaskDetailSheet() {
               <button
                 type="button"
                 onClick={() => setFullscreen(v => !v)}
-                className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary transition-colors"
+                className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary"
                 title={fullscreen ? __('Exit full screen', 'wedevs-project-manager') : __('Full screen', 'wedevs-project-manager')}
               >
                 {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
               </button>
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <button data-testid="pm-task-sheet-actions" aria-label={__('Task actions', 'wedevs-project-manager')} className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary transition-colors">
+                  <button data-testid="pm-task-sheet-actions"aria-label={__('Task actions','wedevs-project-manager')} className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted hover:text-pm-text-primary">
                     <MoreHorizontal className="h-4 w-4" />
                   </button>
                 </DropdownMenuTrigger>
@@ -739,7 +778,7 @@ export default function TaskDetailSheet() {
                     <Link2 className="h-4 w-4 mr-2" />{__('Copy Link', 'wedevs-project-manager')}
                   </DropdownMenuItem>
                   {canEditTask(currentTask) && (
-                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={handleDelete}>
+                    <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={handleDelete} disabled={deletingTask}>
                       <Trash2 className="h-4 w-4 mr-2" />{__('Delete', 'wedevs-project-manager')}
                     </DropdownMenuItem>
                   )}
@@ -764,7 +803,7 @@ export default function TaskDetailSheet() {
                         dispatch(closeTaskSheet())
                         navigate(`/projects/${pid}/task-lists`)
                       }}
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-pm-accent hover:text-pm-accent/80 transition-colors truncate min-w-0"
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-pm-accent hover:text-pm-accent/80 truncate min-w-0"
                       title={currentTask.project?.data?.title || currentTask.project?.title}
                     >
                       <FolderKanban className="h-4 w-4 shrink-0" />
@@ -774,16 +813,16 @@ export default function TaskDetailSheet() {
                   <span className="font-mono text-[12px] text-muted-foreground/60">#{currentTask.id}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <button type="button" onClick={handleToggleStatus} className="shrink-0 group/status">
+                  <button type="button" onClick={handleToggleStatus} disabled={togglingStatus} aria-busy={togglingStatus || undefined} className="shrink-0 group/status disabled:opacity-50">
                     <TaskStatusCircle complete={complete} size="lg" groupHover />
                   </button>
                   {editingTitle && canEditTask(currentTask) ? (
-                    <Input autoFocus value={title} onChange={e => setTitle(e.target.value)} onBlur={handleTitleSave}
+                    <Input maxLength={255} autoFocus value={title} onChange={e => setTitle(e.target.value)} onBlur={handleTitleSave}
                       onKeyDown={e => { if (e.key === 'Enter') handleTitleSave(); if (e.key === 'Escape') { setTitle(currentTask.title); setEditingTitle(false) } }}
                       className="text-lg font-semibold h-auto py-0.5 border-none shadow-none focus-visible:ring-1 flex-1"
                     />
                   ) : (
-                    <h2 className={cn('text-lg font-bold leading-snug break-words', canEditTask(currentTask) && 'cursor-pointer hover:text-pm-accent transition-colors', complete && 'line-through text-pm-text-muted')}
+                    <h2 className={cn('text-lg font-bold leading-snug break-words', canEditTask(currentTask) &&'cursor-pointer hover:text-pm-accent', complete &&'line-through text-pm-text-muted')}
                       title={currentTask.title}
                       {...(canEditTask(currentTask) ? {
                         role: 'button',
@@ -799,7 +838,7 @@ export default function TaskDetailSheet() {
 
               <h4 className="flex items-center gap-1.5 px-2 pt-2 text-[12px] font-medium uppercase tracking-wide text-muted-foreground/70"><Settings2 className="h-4 w-4" />{__('Attributes', 'wedevs-project-manager')}</h4>
               <div className="flex flex-col divide-y divide-pm-border/40 -mt-2">
-                <div className="group flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors cursor-pointer" onClick={handleToggleStatus}>
+                <div className="group flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 cursor-pointer"onClick={handleToggleStatus}>
                   <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
                     <Check className="h-4 w-4" /><span className="text-sm">{__('Status', 'wedevs-project-manager')}</span>
                   </div>
@@ -809,7 +848,7 @@ export default function TaskDetailSheet() {
                   </span>
                 </div>
 
-                <div data-testid="pm-task-sheet-dates" className={cn('flex min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors', editingDates ? 'items-start py-2' : 'items-center')}>
+                <div data-testid="pm-task-sheet-dates"className={cn('flex min-h-11 px-2 rounded-md hover:bg-muted/40', editingDates ?'items-start py-2':'items-center')}>
                   {/* While editing, the label lines up with the Start row instead of the middle of the block. */}
                   <div className={cn('flex items-center gap-2 text-pm-text-muted w-28 shrink-0', editingDates && 'h-7')}>
                     <CalendarRange className="h-4 w-4" /><span className="text-sm">{__('Dates', 'wedevs-project-manager')}</span>
@@ -865,8 +904,8 @@ export default function TaskDetailSheet() {
                         )}
                       </div>
                       <div className="flex items-center gap-2 pl-11">
-                        <Button data-testid="pm-task-sheet-dates-save" size="sm" className="h-8 text-[14px] px-3" onClick={handleDateSave}>{__('Save', 'wedevs-project-manager')}</Button>
-                        <Button variant="ghost" size="sm" className="h-8 text-[14px] px-3" onClick={() => setEditingDates(false)}>{__('Cancel', 'wedevs-project-manager')}</Button>
+                        <Button variant="outline" size="sm" className="h-8 text-[14px] px-3" onClick={() => setEditingDates(false)}>{__('Cancel', 'wedevs-project-manager')}</Button>
+                        <Button data-testid="pm-task-sheet-dates-save" size="sm" className="h-8 text-[14px] px-3" onClick={handleDateSave} busy={savingDates}>{__('Save', 'wedevs-project-manager')}</Button>
                       </div>
                     </div>
                   ) : (
@@ -889,7 +928,7 @@ export default function TaskDetailSheet() {
                   )}
                 </div>
 
-                <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors">
+                <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40">
                   <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
                     <Users className="h-4 w-4" /><span className="text-sm">{__('Assignees', 'wedevs-project-manager')}</span>
                   </div>
@@ -930,7 +969,7 @@ export default function TaskDetailSheet() {
                               onClick={() => setShowAssigneeSearch(true)}
                               title={__('Edit assignees', 'wedevs-project-manager')}
                               aria-label={sprintf(/* translators: %d is the number of users assigned to the task. */ _n('%d assignee, edit', '%d assignees, edit', assignees.length, 'wedevs-project-manager'), assignees.length)}
-                              className="inline-flex items-center gap-2 text-sm rounded-md hover:text-pm-accent transition-colors"
+                              className="inline-flex items-center gap-2 text-sm rounded-md hover:text-pm-accent"
                             >
                               {stack}
                             </button>
@@ -953,7 +992,7 @@ export default function TaskDetailSheet() {
                         <button
                           type="button"
                           onClick={() => { setShowAssigneeSearch(false); setAssigneeQuery('') }}
-                          className="absolute right-1 inset-y-0 flex items-center px-0.5 text-pm-text-muted hover:text-destructive transition-colors"
+                          className="absolute right-1 inset-y-0 flex items-center px-0.5 text-pm-text-muted hover:text-destructive"
                           title={__('Close', 'wedevs-project-manager')}
                         >
                           <X className="h-4 w-4" />
@@ -971,7 +1010,7 @@ export default function TaskDetailSheet() {
                             const isAssigned = assignees.some(a => parseInt(a.id || a.assigned_to) === parseInt(u.id))
                             return (
                               <button key={u.id} type="button" data-testid="pm-task-sheet-member-option"
-                                className={cn("w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left transition-colors", isAssigned ? "bg-pm-accent/5" : "hover:bg-muted/60")}
+                                className={cn("w-full flex items-center gap-2.5 rounded-md px-2 py-1.5 text-left", isAssigned ?"bg-pm-accent/5":"hover:bg-muted/60")}
                                 onClick={() => isAssigned ? handleRemoveAssignee(u.id) : handleAddAssignee(u)}
                               >
                                 <UserAvatar user={u} size="md" className="shrink-0" />
@@ -990,7 +1029,7 @@ export default function TaskDetailSheet() {
                 </div>
 
                 {currentTask.creator?.data && (
-                  <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors">
+                  <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40">
                     <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
                       <User className="h-4 w-4" /><span className="text-sm">{__('Created by', 'wedevs-project-manager')}</span>
                     </div>
@@ -1000,7 +1039,7 @@ export default function TaskDetailSheet() {
                       <button
                         type="button"
                         onClick={() => { dispatch(closeTaskSheet()); navigate(`/my-tasks?user=${currentTask.creator.data.id}`); }}
-                        className="inline-flex items-center gap-1.5 text-sm text-pm-text-primary hover:text-pm-accent transition-colors"
+                        className="inline-flex items-center gap-1.5 text-sm text-pm-text-primary hover:text-pm-accent"
                       >
                         <UserAvatar user={currentTask.creator.data} size="sm" />
                         {currentTask.creator.data.display_name}
@@ -1015,7 +1054,7 @@ export default function TaskDetailSheet() {
                 )}
 
                 {currentTask.created_at && (
-                  <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors">
+                  <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40">
                     <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
                       <CalendarClock className="h-4 w-4" /><span className="text-sm">{__('Created', 'wedevs-project-manager')}</span>
                     </div>
@@ -1058,7 +1097,7 @@ export default function TaskDetailSheet() {
                   <Button
                     data-testid="pm-task-sheet-description-edit"
                     size="sm"
-                    className="h-11 px-4 text-sm gap-1.5"
+                    className="h-8 px-3 text-[13px] gap-1.5"
                     onClick={() => { setDescription(currentTask.description?.html || currentTask.description?.content || ''); setEditingDesc(true) }}
                   >
                     {currentTask.description?.content ? (<>
@@ -1074,13 +1113,13 @@ export default function TaskDetailSheet() {
                 <div className="space-y-3">
                   <RichTextEditor data-testid="pm-task-sheet-description-editor" content={description} placeholder={__('Write a description...', 'wedevs-project-manager')} onChange={html => setDescription(html)} autofocus minHeight="100px" users={project?.assignees?.data ?? []} />
                   <div className="flex items-center gap-2">
-                    <Button data-testid="pm-task-sheet-description-save" size="sm" className="h-11 text-sm" onClick={handleDescSave} disabled={savingDesc}>{savingDesc ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save', 'wedevs-project-manager')}</Button>
-                    <Button variant="ghost" size="sm" className="h-11 text-sm" onClick={handleDescCancel}>{__('Cancel', 'wedevs-project-manager')}</Button>
+                    <Button variant="outline" size="sm" className="h-8 px-3 text-[13px]" onClick={handleDescCancel}>{__('Cancel', 'wedevs-project-manager')}</Button>
+                    <Button data-testid="pm-task-sheet-description-save" size="sm" className="h-8 px-3 text-[13px]" onClick={handleDescSave} busy={savingDesc}>{__('Save', 'wedevs-project-manager')}</Button>
                   </div>
                 </div>
               ) : (
                 <div
-                  className={cn('rounded-lg p-3 min-h-[48px] transition-colors', currentTask.description?.html ? 'bg-muted/20' : 'bg-muted/10 border border-dashed border-border/60', canEditTask(currentTask) && !currentTask.description?.html && 'cursor-text hover:bg-muted/40')}
+                  className={cn('rounded-lg p-3 min-h-[48px]', currentTask.description?.html ?'bg-muted/20':'bg-muted/10 border border-dashed border-border/60', canEditTask(currentTask) && !currentTask.description?.html &&'cursor-text hover:bg-muted/40')}
                   {...(canEditTask(currentTask) && !currentTask.description?.html ? {
                     role: 'button',
                     tabIndex: 0,
@@ -1098,6 +1137,7 @@ export default function TaskDetailSheet() {
                   ) : (
                     <EmptyState
                       compact
+                      bordered={false}
                       className="py-4"
                       icon={FileText}
                       title={__('No description yet', 'wedevs-project-manager')}
@@ -1112,7 +1152,7 @@ export default function TaskDetailSheet() {
 
             <Separator />
 
-            <div className="px-6 pt-4">
+            <div className="px-6 pt-4" ref={tabsRef}>
               <div className="inline-flex max-w-full items-center rounded-lg border border-pm-border bg-muted/60 p-1 gap-0.5 overflow-x-auto scrollbar-none max-md:flex-wrap max-md:overflow-visible">
                 {[
                   { key: 'subtasks', label: __('Subtasks', 'wedevs-project-manager'), count: subtaskCount, pro: !isPro, icon: ListChecks },
@@ -1124,7 +1164,7 @@ export default function TaskDetailSheet() {
                     data-testid={`pm-task-sheet-tab-${t.key}`}
                     type="button"
                     onClick={() => { setDetailTab(t.key); if (t.key === 'activities' && !showActivities) handleLoadActivities() }}
-                    className={cn('relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200', detailTab === t.key ? 'bg-background text-pm-accent shadow-sm' : 'text-pm-text-muted hover:text-pm-text-primary')}
+                    className={cn('relative inline-flex shrink-0 whitespace-nowrap items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium', detailTab === t.key ?'bg-background text-pm-accent shadow-xs':'text-pm-text-muted hover:text-pm-text-primary')}
                   >
                     {t.icon && <t.icon className="h-4 w-4" />}
                     {t.label}
@@ -1166,20 +1206,20 @@ export default function TaskDetailSheet() {
                             <button
                               type="button"
                               onClick={() => { if (comment.creator?.data?.id) { dispatch(closeTaskSheet()); navigate('/my-tasks'); } }}
-                              className="text-sm font-medium text-pm-text-primary hover:text-pm-accent transition-colors cursor-pointer"
+                              className="text-sm font-medium text-pm-text-primary hover:text-pm-accent cursor-pointer"
                             >
                               {comment.creator?.data?.display_name}
                             </button>
                             <span className="text-[13px] text-pm-text-muted">{formatPmDateTime(comment.created_at)}</span>
                             {!isEditing && (
-                              <span className="opacity-0 group-hover/comment:opacity-100 focus-within:opacity-100 transition-opacity flex items-center gap-1 ml-auto">
+                              <span className="opacity-0 group-hover/comment:opacity-100 focus-within:opacity-100 flex items-center gap-1 ml-auto">
                                 <CopyMarkdownButton html={comment.content} className="p-0.5" />
                                 {canEdit && (<>
                                 <button type="button" data-testid="pm-comment-edit" onClick={() => startEditComment(comment)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent" title={__('Edit', 'wedevs-project-manager')}>
                                   <Pencil className="h-4 w-4" />
                                 </button>
-                                <button type="button" data-testid="pm-comment-delete" onClick={() => handleDeleteComment(comment.id)} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-destructive" title={__('Delete', 'wedevs-project-manager')}>
-                                  <Trash2 className="h-4 w-4" />
+                                <button type="button" data-testid="pm-comment-delete" onClick={() => handleDeleteComment(comment.id)} disabled={deletingCommentId === comment.id} aria-busy={deletingCommentId === comment.id || undefined} className="p-0.5 rounded hover:bg-muted text-pm-text-muted hover:text-destructive disabled:opacity-50" title={__('Delete', 'wedevs-project-manager')}>
+                                  {deletingCommentId === comment.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                                 </button>
                                 </>)}
                               </span>
@@ -1197,10 +1237,10 @@ export default function TaskDetailSheet() {
                               )}
                               <FileUploadArea files={editCommentNewFiles} onFilesChange={setEditCommentNewFiles} compact />
                               <div className="flex items-center gap-2">
-                                <Button data-testid="pm-comment-save" size="sm" className="h-11 text-[15px]" onClick={handleUpdateComment} disabled={savingEditComment || !editCommentText.trim()}>
-                                  {savingEditComment ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save', 'wedevs-project-manager')}
+                                <Button size="sm" variant="outline" className="h-8 px-3 text-[13px]" onClick={cancelEditComment} disabled={savingEditComment}>{__('Cancel', 'wedevs-project-manager')}</Button>
+                                <Button data-testid="pm-comment-save" size="sm" className="h-8 px-3 text-[13px]" onClick={handleUpdateComment} disabled={!editCommentText.trim()} busy={savingEditComment}>
+                                  {__('Save', 'wedevs-project-manager')}
                                 </Button>
-                                <Button size="sm" variant="ghost" className="h-11 text-[15px]" onClick={cancelEditComment} disabled={savingEditComment}>{__('Cancel', 'wedevs-project-manager')}</Button>
                                 <CommentLinkActions projectId={projectId} onInsert={(html) => setEditCommentText(prev => (prev || '') + html)} />
                               </div>
                             </div>
@@ -1251,8 +1291,8 @@ export default function TaskDetailSheet() {
                     value={commentNotifyUsers}
                     onChange={setCommentNotifyUsers}
                   />
-                  <Button data-testid="pm-comment-submit" size="sm" className="h-11 text-sm gap-1" onClick={handleSubmitComment} disabled={!newComment.trim() || submittingComment}>
-                    <Plus className="h-4 w-4" />{submittingComment ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Sending...', 'wedevs-project-manager')}</> : __('Add Comment', 'wedevs-project-manager')}
+                  <Button data-testid="pm-comment-submit" size="sm" className="h-11 text-sm gap-1" onClick={handleSubmitComment} disabled={!newComment.trim()} busy={submittingComment}>
+                    <Plus className="h-4 w-4" />{__('Add Comment', 'wedevs-project-manager')}
                   </Button>
                   <CommentLinkActions projectId={projectId} onInsert={(html) => setNewComment(prev => (prev || '') + html)} />
                 </div>
@@ -1310,7 +1350,7 @@ export default function TaskDetailSheet() {
                                   <button
                                     type="button"
                                     onClick={() => { dispatch(closeTaskSheet()); navigate('/my-tasks'); }}
-                                    className="border-0 bg-transparent p-0 align-baseline font-medium text-pm-text-primary hover:text-pm-accent transition-colors cursor-pointer mr-1"
+                                    className="border-0 bg-transparent p-0 align-baseline font-medium text-pm-text-primary hover:text-pm-accent cursor-pointer mr-1"
                                   >
                                     {actActor.display_name}
                                   </button>
@@ -1319,7 +1359,7 @@ export default function TaskDetailSheet() {
                                   <button
                                     type="button"
                                     onClick={handleActClick}
-                                    className="border-0 bg-transparent p-0 align-baseline text-left text-pm-text-muted hover:text-pm-accent transition-colors cursor-pointer"
+                                    className="border-0 bg-transparent p-0 align-baseline text-left text-pm-text-muted hover:text-pm-accent cursor-pointer"
                                   >
                                     {parseActivityMessage(act) || act.action}
                                   </button>

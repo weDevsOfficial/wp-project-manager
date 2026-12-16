@@ -132,13 +132,13 @@ export default function ModulesPage() {
           return (
             <div
               key={m.id}
-              className="group relative rounded-lg border bg-card overflow-hidden hover:shadow-md transition-shadow"
+              className="group relative rounded-lg border bg-card overflow-hidden hover:shadow-md"
             >
               <div className="p-5">
                 {/* Header: icon + toggle */}
                 <div className="flex items-start justify-between mb-3">
                   <div
-                    className={`p-3 rounded-lg ${bg} group-hover:scale-110 transition-transform`}
+                    className={`p-3 rounded-lg ${bg} group-hover:scale-110`}
                   >
                     <m.icon className={`h-6 w-6 ${fg}`} />
                   </div>
@@ -148,7 +148,7 @@ export default function ModulesPage() {
                     <button
                       type="button"
                       onClick={() => setOpen(true)}
-                      className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted/50 hover:text-pm-accent transition-colors"
+                      className="p-1.5 rounded-md hover:bg-muted text-pm-text-muted/50 hover:text-pm-accent"
                       title={__("Upgrade to Pro", 'wedevs-project-manager')}
                     >
                       <Lock className="h-5 w-5" />
@@ -168,7 +168,7 @@ export default function ModulesPage() {
               {/* Hover overlay for free users */}
               {!isPro && (
                 <div
-                  className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer rounded-lg"
+                  className="absolute inset-0 bg-black/50 flex items-center justify-center opacity-0 group-hover:opacity-100 cursor-pointer rounded-lg"
                   onClick={() => setOpen(true)}
                 >
                   <div className="flex items-center gap-2 bg-pm-surface rounded-md px-4 py-2 shadow-lg">

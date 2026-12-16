@@ -14,7 +14,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@components/ui/dialog'
-import { Loader2 } from 'lucide-react'
 
 export default function CreateUserDialog({ open, onOpenChange, defaultSeed = '', onCreated }) {
   const dispatch = useAppDispatch()
@@ -36,6 +35,7 @@ export default function CreateUserDialog({ open, onOpenChange, defaultSeed = '',
 
   const handleSubmit = async (e) => {
     e.preventDefault()
+    if (submitting) return
     if (!form.username.trim() || !form.email.trim()) {
       toast.error(__('Username and email are required', 'wedevs-project-manager'))
       return
@@ -123,9 +123,8 @@ export default function CreateUserDialog({ open, onOpenChange, defaultSeed = '',
             <Button className="h-11 px-5" type="button" variant="outline" onClick={() => onOpenChange?.(false)} disabled={submitting}>
               {__('Cancel', 'wedevs-project-manager')}
             </Button>
-            <Button className="h-11 px-5" type="submit" disabled={submitting}>
-              {submitting && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
-              {submitting ? __('Creating...', 'wedevs-project-manager') : __('Create User', 'wedevs-project-manager')}
+            <Button className="h-11 px-5" type="submit" busy={submitting}>
+              {__('Create User', 'wedevs-project-manager')}
             </Button>
           </DialogFooter>
         </form>

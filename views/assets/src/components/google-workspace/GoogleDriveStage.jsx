@@ -6,7 +6,7 @@ import { __ } from '@wordpress/i18n'
  */
 import React, { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@store/index'
-import { fetchStatus, fetchCanUse } from '@store/googleWorkspaceSlice'
+import { ensureStatus, fetchCanUse } from '@store/googleWorkspaceSlice'
 import { Button } from '@components/ui/button'
 import { Plus, X, FileText, Link2 } from 'lucide-react'
 import { DriveSolidGlyph } from '@components/google-workspace/GoogleIcons'
@@ -19,7 +19,7 @@ export default function GoogleDriveStage({ projectId, value = [], onChange }) {
   const [pickerOpen, setPickerOpen] = useState(false)
 
   useEffect(() => {
-    if (!status.configured && !status.connected) dispatch(fetchStatus())
+    if (!status.configured && !status.connected) dispatch(ensureStatus())
   }, [dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

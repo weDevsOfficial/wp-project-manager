@@ -6,13 +6,14 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-use Carbon\Carbon;
-use WeDevs\PM\Activity\Models\Activity;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\File\Models\File;
-use WeDevs\PM\Task\Models\Task;
+use DateTimeImmutable;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\User\Helper\Avatar;
 
 /**
@@ -44,7 +45,6 @@ class Activity_Feed {
     protected $task_lists   = [];
     protected $boards       = [];
     protected $files        = [];
-    protected $private      = [];
     protected $capabilities = [];
 
     public function __construct( $user_id, $is_admin, $project_ids = null ) {
@@ -62,23 +62,13 @@ class Activity_Feed {
      */
     public function items( $days = 7, $limit = 10 ) {
         $definitions = $this->definitions();
-        $from        = Carbon::today()->subDays( (int) $days )->toDateTimeString();
+        $from        = ( new DateTimeImmutable( 'today' ) )->modify( '-' . (int) $days . ' days' )->format( 'Y-m-d H:i:s' );
         $items       = [];
 
         for ( $round = 0; $round < self::ROUNDS && count( $items ) < $limit; $round++ ) {
-            $query = Activity::with( [ 'actor', 'project' ] )
-                ->whereIn( 'action', array_keys( $definitions ) )
-                ->where( 'created_at', '>=', $from )
-                ->orderBy( 'created_at', 'DESC' )
-                ->orderBy( 'id', 'DESC' )
-                ->skip( $round * self::BATCH )
-                ->take( self::BATCH );
+            $rows = ( new Activity_Store() )->feed( array_keys( $definitions ), $from, $this->project_ids, $round * self::BATCH, self::BATCH );
 
-            if ( null !== $this->project_ids ) {
-                $query->whereIn( 'project_id', empty( $this->project_ids ) ? [ 0 ] : $this->project_ids );
-            }
-
-            $rows = $query->get();
+            $this->attach_actor_and_project( $rows );
 
             $this->prime( $rows, $definitions );
 
@@ -94,7 +84,7 @@ class Activity_Feed {
                 }
             }
 
-            if ( $rows->count() < self::BATCH ) {
+            if ( count( $rows ) < self::BATCH ) {
                 break;
             }
         }
@@ -217,6 +207,30 @@ class Activity_Feed {
     }
 
     /**
+     * Give each row its actor (WP_User or null) and project (Project or
+     * null), as the eager-loaded actor and project relations did.
+     *
+     * @param \WeDevs\PM\Activity\Models\Activity[] $rows Rows.
+     */
+    protected function attach_actor_and_project( array $rows ) {
+        $project_ids = array_values( array_unique( array_map( function ( $row ) {
+            return (int) $row->project_id;
+        }, $rows ) ) );
+        $projects    = [];
+
+        foreach ( $project_ids ? ( new Project_Store() )->query( [ 'where' => [ 'id' => $project_ids ] ] ) : [] as $project ) {
+            $projects[ $project->get_id() ] = $project;
+        }
+
+        foreach ( $rows as $row ) {
+            $actor = $row->actor_id ? get_userdata( (int) $row->actor_id ) : false;
+
+            $row->set_prop( 'actor', $actor ? $actor : null );
+            $row->set_prop( 'project', isset( $projects[ (int) $row->project_id ] ) ? $projects[ (int) $row->project_id ] : null );
+        }
+    }
+
+    /**
      * Load the items the rows point at in a few queries, so privacy and
      * existence checks do not query per row.
      */
@@ -239,15 +253,18 @@ class Activity_Feed {
         $task_ids = array_diff( array_unique( $ids['task'] ), array_keys( $this->tasks ) );
 
         if ( $task_ids ) {
-            foreach ( Task::whereIn( 'id', $task_ids )->get( [ 'id', 'title', 'is_private', 'project_id' ] ) as $task ) {
+            foreach ( ( new Task_Store() )->query( [ 'where' => [ 'id' => array_values( $task_ids ) ] ] ) as $task ) {
                 $this->tasks[ (int) $task->id ] = $task;
             }
 
             // Subtasks are linked to their list as 'sub_task'.
-            $links = Boardable::whereIn( 'boardable_id', $task_ids )
-                ->whereIn( 'boardable_type', [ 'task', 'sub_task' ] )
-                ->where( 'board_type', 'task_list' )
-                ->get( [ 'board_id', 'boardable_id' ] );
+            $links = ( new Boardable_Store() )->query( [
+                'where' => [
+                    'boardable_id'   => array_values( $task_ids ),
+                    'boardable_type' => [ 'task', 'sub_task' ],
+                    'board_type'     => 'task_list',
+                ],
+            ] );
 
             foreach ( $links as $link ) {
                 $this->task_lists[ (int) $link->boardable_id ] = (int) $link->board_id;
@@ -258,40 +275,17 @@ class Activity_Feed {
         $board_ids = array_diff( array_unique( $ids['board'] ), array_keys( $this->boards ) );
 
         if ( $board_ids ) {
-            foreach ( Board::whereIn( 'id', $board_ids )->get( [ 'id', 'title', 'type', 'project_id', 'is_private' ] ) as $board ) {
+            foreach ( ( new Board_Store() )->query( [ 'where' => [ 'id' => array_values( $board_ids ) ] ] ) as $board ) {
                 $this->boards[ (int) $board->id ] = $board;
-
-                // Lists, milestones and discussions made private on create or
-                // update carry the column; the privacy toggle writes the meta.
-                if ( 1 === (int) $board->is_private ) {
-                    $this->private[ 'board:' . (int) $board->id ] = true;
-                }
             }
-
-            $this->prime_private( 'board', $board_ids, [ 'task_list', 'milestone', 'discussion_board' ], 'privacy' );
         }
 
         $file_ids = array_diff( array_unique( $ids['file'] ), array_keys( $this->files ) );
 
         if ( $file_ids ) {
-            foreach ( File::whereIn( 'id', $file_ids )->pluck( 'id' )->all() as $file_id ) {
-                $this->files[ (int) $file_id ] = true;
+            foreach ( ( new File_Store() )->paginate( [ 'id' => array_values( $file_ids ) ] )['items'] as $file ) {
+                $this->files[ $file->get_id() ] = true;
             }
-
-            $this->prime_private( 'file', $file_ids, [ 'file' ], 'private' );
-        }
-    }
-
-    protected function prime_private( $group, $ids, $entity_types, $meta_key ) {
-        $private = Meta::whereIn( 'entity_id', $ids )
-            ->whereIn( 'entity_type', $entity_types )
-            ->where( 'meta_key', $meta_key )
-            ->where( 'meta_value', 1 )
-            ->pluck( 'entity_id' )
-            ->all();
-
-        foreach ( $private as $id ) {
-            $this->private[ $group . ':' . (int) $id ] = true;
         }
     }
 
@@ -356,7 +350,7 @@ class Activity_Feed {
             'project_id'      => $project_id,
             'task_id'         => ( $clickable && 'task' === $type ) ? $id : 0,
             'time'            => $this->human_time( $row->created_at ),
-            'created_at'      => $row->created_at ? Carbon::parse( $row->created_at )->toIso8601String() : '',
+            'created_at'      => $row->created_at ? ( new DateTimeImmutable( $row->created_at ) )->format( DATE_ATOM ) : '',
         ];
     }
 
@@ -381,30 +375,7 @@ class Activity_Feed {
     }
 
     protected function visible( $type, $id, $project_id ) {
-        $caps = [
-            'task_list'        => 'view_private_list',
-            'milestone'        => 'view_private_milestone',
-            'discussion_board' => 'view_private_message',
-            'file'             => 'view_private_file',
-        ];
-
-        if ( 'task' === $type ) {
-            if ( 1 === (int) $this->tasks[ $id ]->is_private && ! $this->can( 'view_private_task', $project_id ) ) {
-                return false;
-            }
-
-            $list_id = isset( $this->task_lists[ $id ] ) ? $this->task_lists[ $id ] : 0;
-
-            return ! $list_id || ! isset( $this->private[ 'board:' . $list_id ] ) || $this->can( 'view_private_list', $project_id );
-        }
-
-        if ( ! isset( $caps[ $type ] ) ) {
-            return true;
-        }
-
-        $group = 'file' === $type ? 'file' : 'board';
-
-        return ! isset( $this->private[ $group . ':' . $id ] ) || $this->can( $caps[ $type ], $project_id );
+        return ! isset( Privacy::TYPES[ $type ] ) || ! in_array( (int) $id, Privacy::hidden_ids( $type, $this->user_id ), true );
     }
 
     protected function title( $type, $id, $row, $meta, $exists ) {
@@ -441,20 +412,6 @@ class Activity_Feed {
         if ( ! isset( $this->capabilities[ $key ] ) ) {
             $this->capabilities[ $key ] = wedevs_pm_has_manage_capability( $this->user_id )
                 || wedevs_pm_is_manager( $project_id, $this->user_id );
-        }
-
-        return $this->capabilities[ $key ];
-    }
-
-    protected function can( $cap, $project_id ) {
-        if ( $this->is_admin ) {
-            return true;
-        }
-
-        $key = $cap . ':' . $project_id;
-
-        if ( ! isset( $this->capabilities[ $key ] ) ) {
-            $this->capabilities[ $key ] = (bool) wedevs_pm_user_can( $cap, $project_id, $this->user_id );
         }
 
         return $this->capabilities[ $key ];

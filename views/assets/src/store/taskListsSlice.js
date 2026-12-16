@@ -127,54 +127,6 @@ export const reorderLists = createAsyncThunk(
   },
 )
 
-// ── List comment thunks ──────────────────────────────
-
-export const addListComment = createAsyncThunk(
-  'taskLists/addListComment',
-  async ({ projectId, listId, content }, { rejectWithValue }) => {
-    try {
-      const res = await api.post(`projects/${projectId}/comments`, {
-        content,
-        commentable_id: listId,
-        commentable_type: 'task_list',
-        mentioned_users: '',
-        notify_users: '',
-        project_id: projectId,
-      })
-      return { listId, comment: res.data }
-    } catch (e) {
-      return rejectWithValue(e.message ?? 'Failed to add comment')
-    }
-  },
-)
-
-export const updateListComment = createAsyncThunk(
-  'taskLists/updateListComment',
-  async ({ projectId, commentId, content }, { rejectWithValue }) => {
-    try {
-      const res = await api.post(`projects/${projectId}/comments/${commentId}`, {
-        content,
-        project_id: projectId,
-      })
-      return { commentId, content, data: res.data }
-    } catch (e) {
-      return rejectWithValue(e.message ?? 'Failed to update comment')
-    }
-  },
-)
-
-export const deleteListComment = createAsyncThunk(
-  'taskLists/deleteListComment',
-  async ({ projectId, commentId }, { rejectWithValue }) => {
-    try {
-      await api.post(`projects/${projectId}/comments/${commentId}/delete`)
-      return { commentId }
-    } catch (e) {
-      return rejectWithValue(e.message ?? 'Failed to delete comment')
-    }
-  },
-)
-
 // ── Slice ─────────────────────────────────────────────
 
 const taskListsSlice = createSlice({
@@ -197,16 +149,6 @@ const taskListsSlice = createSlice({
     },
     collapseAll(state) {
       state.expandedIds = []
-    },
-    clearLists(state) {
-      state.lists = []
-      state.currentList = null
-      state.listComments = []
-      state.expandedIds = []
-      state.projectId = null
-    },
-    clearListComments(state) {
-      state.listComments = []
     },
     // Optimistic: push a new task into a list's incomplete_tasks
     // incrementTotal: true when creating a new task, false when loading more existing tasks
@@ -277,6 +219,19 @@ const taskListsSlice = createSlice({
       }
       state.lists.forEach(list => updateIn(list))
       if (state.currentList) updateIn(state.currentList)
+    },
+    // Apply fields the server returned for one task (quick actions in a row).
+    patchTaskInList(state, action) {
+      const { taskId, patch } = action.payload
+      const apply = (list) => {
+        if (!list) return
+        ;['incomplete_tasks', 'complete_tasks'].forEach((key) => {
+          const task = list[key]?.data?.find((t) => t.id === taskId)
+          if (task) Object.assign(task, patch)
+        })
+      }
+      state.lists.forEach(apply)
+      if (state.currentList) apply(state.currentList)
     },
     // Optimistic: update a list's own privacy meta so the Lock icon shows at once
     updateListPrivacy(state, action) {
@@ -422,30 +377,15 @@ const taskListsSlice = createSlice({
       if (action.payload) syncTaskInLists(state, action.payload, { preservePrivacy: true })
     })
 
-    // ── List comment reducers ──
-    builder.addCase(addListComment.fulfilled, (state, action) => {
-      if (action.payload?.comment) {
-        state.listComments.push(action.payload.comment)
-      }
-    })
-    builder.addCase(updateListComment.fulfilled, (state, action) => {
-      const { commentId, content } = action.payload
-      const idx = state.listComments.findIndex(c => c.id === commentId)
-      if (idx >= 0) state.listComments[idx] = { ...state.listComments[idx], content }
-    })
-    builder.addCase(deleteListComment.fulfilled, (state, action) => {
-      state.listComments = state.listComments.filter(c => c.id !== action.payload.commentId)
-    })
-
     // Global project reset — clear all project-scoped data
     builder.addCase(resetProjectState, () => initialState)
   },
 })
 
 export const {
-  setProjectId, toggleExpand, expandAll, collapseAll, clearLists,
-  addTaskToList, removeTaskFromList, updateTaskPrivacy, updateListPrivacy, toggleTaskInList,
-  reorderListsLocal, reorderTasksLocal, clearListComments,
+  setProjectId, toggleExpand, expandAll, collapseAll,
+  addTaskToList, removeTaskFromList, updateTaskPrivacy, patchTaskInList, updateListPrivacy, toggleTaskInList,
+  reorderListsLocal, reorderTasksLocal,
 } = taskListsSlice.actions
 
 export default taskListsSlice.reducer

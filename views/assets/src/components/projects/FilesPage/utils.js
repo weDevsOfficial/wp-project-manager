@@ -106,44 +106,7 @@ export function getAttachedURL(file, projectId) {
   }
 }
 
-// Vue files.vue checkPermissionAndDownload(): HEAD request before downloading
-// to verify backend permission. Mirrors that flow.
-export async function checkPermissionAndDownload(permissionUrl, downloadUrl, __) {
-  if (!downloadUrl) return;
-  if (!permissionUrl) {
-    window.open(downloadUrl, "_blank");
-    return;
-  }
-  try {
-    const res = await fetch(permissionUrl, {
-      method: "GET",
-      credentials: "same-origin",
-      cache: "no-store",
-      headers: {
-        "Content-Type": "application/json",
-        "X-WP-Nonce": (typeof PM_Vars !== "undefined" && PM_Vars.permission) || "",
-      },
-    });
-    if (res.ok) {
-      const a = document.createElement("a");
-      a.href = downloadUrl;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-    } else {
-      alert(__ ? __("Permission denied.", 'wedevs-project-manager') : "Permission denied.");
-    }
-  } catch {
-    window.open(downloadUrl, "_blank");
-  }
-}
-
-// Vue mixin getDownloadUrl(): pm/v2/projects/X/files/permission_check?attachment_id=
-export function getDownloadPermissionUrl(file, projectId) {
-  if (!file?.attachment_id) return "";
-  const base = (typeof PM_Vars !== "undefined" && PM_Vars.rest_url) || "";
-  if (!base) return "";
-  return `${base}projects/${projectId}/files/permission_check?attachment_id=${file.attachment_id}`;
+// file.url is the gated download route: the server checks access and the nonce.
+export function openDownload(downloadUrl) {
+  if (downloadUrl) window.open(downloadUrl, "_blank", "noopener,noreferrer");
 }

@@ -133,7 +133,7 @@ function FeatureCard({ feature, __, index = 0 }) {
         videoId={feature.video}
       />
       <Card
-        className="group overflow-hidden border hover:border-primary/30 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 motion-reduce:animate-none motion-reduce:transition-none"
+        className="group overflow-hidden border hover:border-primary/30 hover:shadow-xl hover:-translate-y-1"
         style={{ animationDelay: `${index * 70}ms`, animationFillMode: 'both' }}
       >
         <div
@@ -144,17 +144,17 @@ function FeatureCard({ feature, __, index = 0 }) {
           <img
             src={getAssetUrl('images/welcome/' + feature.thumb)}
             alt={feature.name}
-            className="w-full h-auto block transition-transform duration-500 group-hover:scale-105"
+            className="w-full h-auto block group-hover:scale-105"
           />
-          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 transition-opacity bg-black/20">
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-pink-400 to-purple-500 flex items-center justify-center shadow-lg">
+          <div className="absolute inset-0 flex items-center justify-center opacity-0 group-hover:opacity-100 bg-black/20">
+            <div className="h-12 w-12 rounded-full bg-linear-to-br/srgb from-pink-400 to-purple-500 flex items-center justify-center shadow-lg">
               <Play className="h-5 w-5 text-white ml-0.5" fill="white" />
             </div>
           </div>
         </div>
         <CardContent className="p-5 text-center">
           <div
-            className="inline-flex items-center justify-center h-10 w-10 rounded-lg mb-3 mx-auto transition-transform duration-300 group-hover:scale-110"
+            className="inline-flex items-center justify-center h-10 w-10 rounded-lg mb-3 mx-auto group-hover:scale-110"
             style={{ background: feature.bg }}
           >
             <feature.icon className={`h-5 w-5 ${feature.fg}`} />
@@ -208,12 +208,12 @@ export default function WelcomePage() {
         style={{ backgroundImage: 'linear-gradient(139deg, #8A6FBB 0%, #6F56A3 100%)' }}
       >
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_30%_50%,rgba(255,255,255,0.12),transparent_70%)]" />
-        <div className="absolute -top-16 -right-10 h-56 w-56 rounded-full bg-white/10 blur-3xl animate-pulse motion-reduce:animate-none" />
-        <div className="absolute -bottom-20 left-1/4 h-48 w-48 rounded-full bg-fuchsia-300/20 blur-3xl animate-pulse motion-reduce:animate-none" style={{ animationDelay: '1.2s' }} />
+        <div className="absolute -top-16 -right-10 h-56 w-56 rounded-full bg-white/10 blur-3xl animate-pulse"/>
+        <div className="absolute -bottom-20 left-1/4 h-48 w-48 rounded-full bg-fuchsia-300/20 blur-3xl animate-pulse"style={{ animationDelay:'1.2s'}} />
 
         <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
           {/* Left - text */}
-          <div className="animate-in fade-in slide-in-from-bottom-4 duration-700 motion-reduce:animate-none">
+          <div className="">
             <span className="inline-flex items-center gap-1.5 rounded-md bg-white/15 px-3 py-1 text-xs font-medium text-yellow-200 mb-4 backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5" />
               {__('Welcome to', 'wedevs-project-manager')}
@@ -227,15 +227,15 @@ export default function WelcomePage() {
             <div className="flex flex-wrap gap-3">
               <Button
                 onClick={() => navigate('/projects')}
-                className="group bg-white text-purple-600 hover:bg-white hover:shadow-lg hover:-translate-y-0.5 transition-all font-semibold text-sm no-underline h-11 px-5"
+                className="group bg-white text-purple-600 hover:bg-white hover:shadow-lg hover:-translate-y-0.5 font-semibold text-sm no-underline h-11 px-5"
               >
-                <Rocket className="h-5 w-5 mr-1.5 transition-transform group-hover:-translate-y-0.5 group-hover:rotate-12" />
+                <Rocket className="h-5 w-5 mr-1.5 group-hover:-translate-y-0.5 group-hover:rotate-12"/>
                 {__('Create Your First Project', 'wedevs-project-manager')}
               </Button>
               <Button
                 variant="ghost"
                 asChild
-                className="group border border-white/40 text-white hover:bg-white/10 hover:text-white hover:-translate-y-0.5 transition-all font-medium text-sm h-11 px-5"
+                className="group border border-white/40 text-white hover:bg-white/10 hover:text-white hover:-translate-y-0.5 font-medium text-sm h-11 px-5"
               >
                 <a
                   href="https://wedevs.com/docs/wp-project-manager/"
@@ -243,7 +243,7 @@ export default function WelcomePage() {
                   rel="noopener noreferrer"
                   className="no-underline"
                 >
-                  <BookOpen className="h-5 w-5 mr-1.5 transition-transform group-hover:scale-110" />
+                  <BookOpen className="h-5 w-5 mr-1.5 group-hover:scale-110"/>
                   {__('Read Full Guide', 'wedevs-project-manager')}
                 </a>
               </Button>
@@ -263,9 +263,9 @@ export default function WelcomePage() {
           </div>
 
           {/* Right - video thumbnail */}
-          <div className="flex justify-center md:justify-end animate-in fade-in slide-in-from-bottom-4 duration-700 delay-150 motion-reduce:animate-none">
+          <div className="flex justify-center md:justify-end">
             <div
-              className="relative cursor-pointer group rounded-lg overflow-hidden shadow-2xl ring-1 ring-white/20 transition-transform hover:scale-[1.02]"
+              className="relative cursor-pointer group rounded-lg overflow-hidden shadow-2xl ring-1 ring-white/20 hover:scale-[1.02]"
               onClick={() => setBannerVideoOpen(true)}
             >
               <img
@@ -273,8 +273,8 @@ export default function WelcomePage() {
                 alt={__('Introduction Video', 'wedevs-project-manager')}
                 className="max-w-full h-auto block rounded-lg"
               />
-              <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/20 transition-colors">
-                <div className="h-16 w-16 rounded-full bg-white/95 flex items-center justify-center shadow-lg group-hover:scale-110 transition-transform">
+              <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/20">
+                <div className="h-16 w-16 rounded-full bg-white/95 flex items-center justify-center shadow-lg group-hover:scale-110">
                   <Play className="h-7 w-7 text-purple-600 ml-1" fill="currentColor" />
                 </div>
               </div>
@@ -304,7 +304,7 @@ export default function WelcomePage() {
               className="no-underline"
             >
               {__('View All Features', 'wedevs-project-manager')}
-              <ExternalLink className="h-4 w-4 ml-1.5 transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+              <ExternalLink className="h-4 w-4 ml-1.5 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"/>
             </a>
           </Button>
         </div>
@@ -321,13 +321,13 @@ export default function WelcomePage() {
           {RESOURCES.map((resource, index) => (
             <Card
               key={resource.title}
-              className="group text-center border hover:border-primary/40 hover:shadow-xl hover:-translate-y-1 transition-all duration-300 animate-in fade-in slide-in-from-bottom-3 motion-reduce:animate-none motion-reduce:transition-none"
+              className="group text-center border hover:border-primary/40 hover:shadow-xl hover:-translate-y-1"
               style={{ animationDelay: `${index * 90}ms`, animationFillMode: 'both' }}
             >
               <CardContent className="p-6 flex flex-col items-center">
                 <div className="flex items-center justify-center mb-4">
                   <resource.icon
-                    className="h-10 w-10 text-pm-text-primary transition-all duration-300 group-hover:text-primary group-hover:scale-110"
+                    className="h-10 w-10 text-pm-text-primary group-hover:text-primary group-hover:scale-110"
                     strokeWidth={1.5}
                   />
                 </div>
@@ -345,7 +345,7 @@ export default function WelcomePage() {
                     className="no-underline"
                   >
                     {resource.buttonLabel}
-                    <ArrowRight className="h-4 w-4 ml-1.5 transition-transform group-hover:translate-x-1" />
+                    <ArrowRight className="h-4 w-4 ml-1.5 group-hover:translate-x-1"/>
                   </a>
                 </Button>
               </CardContent>

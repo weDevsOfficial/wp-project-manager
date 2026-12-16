@@ -2,16 +2,20 @@
 
 namespace WeDevs\PM\Role\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Role extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    use Model_Events;
+/**
+ * A project role (pm_roles): manager, co-worker, client or custom.
+ */
+class Role extends Base_Model {
 
-    protected $table = 'pm_roles';
+    const TABLE = 'pm_roles';
 
-    protected $fillable = [
+    const FIELDS = [
         'title',
         'description',
         'slug',
@@ -19,6 +23,4 @@ class Role extends Eloquent {
         'created_by',
         'updated_by',
     ];
-
-    
 }

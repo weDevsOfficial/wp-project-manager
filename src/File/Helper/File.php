@@ -99,6 +99,9 @@ class File {
 		// 	return $response;
 		// }
 
+		// Attachment posts and their meta in two queries, not two per file.
+		_prime_post_caches( array_filter( array_map( 'absint', wp_list_pluck( (array) $files, 'attachment_id' ) ) ), false, true );
+
 		foreach ( $files as $key => $file ) {
 			$files[$key] = $this->fromat_file( $file );
 		}
@@ -326,6 +329,11 @@ class File {
 
         foreach ( $orders as $key => $value ) {
 			$order[] =  $tb_pj . '.' . esc_sql($key) . ' ' . esc_sql($value);
+        }
+
+        // No allowed column given: keep the default order, not an empty ORDER BY.
+        if ( ! $order ) {
+            return $this;
         }
 
         $this->orderby = "ORDER BY " . implode( ', ', $order);

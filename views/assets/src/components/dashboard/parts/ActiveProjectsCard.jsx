@@ -31,7 +31,7 @@ export default function ActiveProjectsCard({ projects }) {
             >
               <div className="flex items-center gap-2 mb-1.5">
                 <span className="w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: p.color || 'rgb(var(--pm-accent-rgb))' }} />
-                <span className="text-[14px] font-medium text-pm-text-primary truncate flex-1 group-hover:text-pm-accent transition-colors">
+                <span className="text-[14px] font-medium text-pm-text-primary truncate flex-1 group-hover:text-pm-accent">
                   {p.title}
                 </span>
                 <Badge

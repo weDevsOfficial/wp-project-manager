@@ -1,38 +1,16 @@
-/* DO NOT use @tailwind base — Preflight is disabled in config */
-@tailwind components;
-@tailwind utilities;
-
-/* Preflight is disabled, so Tailwind never initialises its per-element
-   transform variables. Without these defaults a single-axis utility like
-   -translate-y-1/2 compiles to `transform: translate(, -50%)` — invalid, so
-   the browser drops it and the element isn't centered. Seed the same
-   defaults Preflight would (low specificity, so transform utilities still
-   win). Only Tailwind's own transform utilities read these vars, so setting
-   them globally is inert for the rest of wp-admin. */
-*,
-::before,
-::after {
-  --tw-translate-x: 0;
-  --tw-translate-y: 0;
-  --tw-rotate: 0;
-  --tw-skew-x: 0;
-  --tw-skew-y: 0;
-  --tw-scale-x: 1;
-  --tw-scale-y: 1;
-  /* Same reason for backdrop filters: `backdrop-blur` sets only
-     --tw-backdrop-blur and then composes eight more vars. With Preflight off
-     none of them exist, the shorthand is invalid and the blur silently does
-     nothing (the scrim behind the Kanban board header). */
-  --tw-backdrop-blur: ;
-  --tw-backdrop-brightness: ;
-  --tw-backdrop-contrast: ;
-  --tw-backdrop-grayscale: ;
-  --tw-backdrop-hue-rotate: ;
-  --tw-backdrop-invert: ;
-  --tw-backdrop-opacity: ;
-  --tw-backdrop-saturate: ;
-  --tw-backdrop-sepia: ;
-}
+/* Tailwind 4. Preflight (Tailwind's base reset) is never imported: it would reset
+   WP admin styles globally. The imports carry no layer(), so theme variables and
+   utilities stay unlayered and cascade against WordPress CSS as Tailwind 3 output
+   did. source(none) limits class scanning to the content paths in the config. */
+@import 'tailwindcss/theme.css';
+@import 'tailwindcss/utilities.css' source(none);
+@config '../../../tailwind.config.js';
+/* Tailwind 3 hover (v4 wraps it in @media (hover: hover)). */
+@custom-variant hover (&:hover);
+/* No motion in the app: the transition utilities generate nothing (Tailwind 3
+   had them off through corePlugins, which v4 dropped). Loading indicators keep
+   animate-spin / animate-pulse. */
+@source not inline('{,hover:,focus:,focus-visible:,group-hover:,data-[state=open]:,data-[state=closed]:}{transition{,-all,-colors,-opacity,-shadow,-transform,-none},duration-{0,75,100,150,200,300,500,700,1000},ease-{linear,in,out,in-out},delay-{0,75,100,150,200,300,500,700,1000}}');
 
 /* Inter — self-hosted variable font (OFL) */
 @font-face {
@@ -451,7 +429,6 @@ body:not(.wp-admin) #wedevs-project-manager {
     border-radius: 9999px;
     border: 2px solid transparent !important;
     background-color: hsl(var(--input));
-    transition: background-color 0.2s ease;
   }
 
   button[role="switch"][data-state="checked"] {
@@ -466,7 +443,6 @@ body:not(.wp-admin) #wedevs-project-manager {
     border-radius: 9999px;
     background-color: white !important;
     box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1) !important;
-    transition: transform 0.2s ease !important;
     transform: translateX(0) !important;
   }
 
@@ -488,7 +464,6 @@ body:not(.wp-admin) #wedevs-project-manager {
 .pm-sidebar-scroll {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
-  transition: scrollbar-color 0.3s ease;
 }
 
 .pm-sidebar-scroll:hover {
@@ -506,7 +481,6 @@ body:not(.wp-admin) #wedevs-project-manager {
 .pm-sidebar-scroll::-webkit-scrollbar-thumb {
   background: transparent;
   border-radius: 9999px;
-  transition: background 0.3s ease;
 }
 
 .pm-sidebar-scroll:hover::-webkit-scrollbar-thumb {
@@ -582,12 +556,10 @@ body.pm-fullscreen-settings:not(.pm-mode-wordpress) #wpcontent {
 body.pm-fullscreen-settings.pm-mode-wordpress #adminmenuwrap,
 body.pm-fullscreen-settings.pm-mode-wordpress #adminmenuback {
   display: block !important;
-  transition: all 0.2s ease;
 }
 
 body.pm-fullscreen-settings.pm-mode-wordpress #wpcontent {
   margin-left: 160px !important;
-  transition: margin-left 0.2s ease;
 }
 
 body.pm-fullscreen-settings.pm-mode-wordpress.folded #wpcontent {
@@ -617,7 +589,6 @@ body.pm-fullscreen-settings #wedevs-pm {
   bottom: 0 !important;
   z-index: 100 !important;
   background: var(--pm-surface-muted);
-  transition: left 0.2s ease;
   overflow: hidden !important;
 }
 
@@ -749,6 +720,15 @@ body.pm-fullscreen-settings.pm-mode-wordpress.folded #wedevs-pm {
   transform: translate(-50%, -50%) !important;
 }
 
+/* Tailwind 4 translate-* utilities set the separate `translate` property, which
+   would stack on the transforms above. Kept in its own rule: Lightning CSS folds a
+   `translate` next to a `transform` into the transform. */
+[data-pm-dialog],
+[data-pm-alert-content],
+#wedevs-project-manager button[role="switch"] > span {
+  translate: none !important;
+}
+
 /* Radix dialogs only — exclude WP media modal (.media-modal) */
 [role="dialog"][data-state]:not(.media-modal) *:not(button[role="radio"]),
 [role="dialog"][data-state]:not(.media-modal) *::before,
@@ -765,11 +745,11 @@ ol[data-sonner-toaster],
   z-index: 99999 !important;
 }
 
-/* ── Full-body countdown fill on custom toasts (see ToastCard.jsx) ──
-   The .pm-toast-fill layer drains left → right over the toast's duration.
-   Pause it on toaster hover to match Sonner pausing its dismiss timer. ── */
-[data-sonner-toaster]:hover .pm-toast-fill {
-  animation-play-state: paused !important;
+/* Toasts appear and leave without motion (Sonner's own CSS slides and fades them). */
+[data-sonner-toast],
+[data-sonner-toast] * {
+  transition: none !important;
+  animation: none !important;
 }
 
 /* Sonner's toaster is an <ol>; WP admin's list styling leaks a "1." marker
@@ -786,8 +766,8 @@ ol[data-sonner-toaster],
 
 /* Toasts render in a document.body portal — OUTSIDE #wedevs-project-manager —
    so WP admin's global button styling (border + box-shadow + focus box) leaks
-   onto our toast buttons. Neutralize it here. */
-.pm-toast button {
+   onto Sonner's toast buttons. Neutralize it here. */
+[data-sonner-toast] button {
   border: 0;
   background: transparent;
   box-shadow: none;
@@ -796,106 +776,22 @@ ol[data-sonner-toaster],
   line-height: normal;
   text-shadow: none;
 }
-.pm-toast button:hover,
-.pm-toast button:focus,
-.pm-toast button:active,
-.pm-toast button:focus-visible {
+[data-sonner-toast] button:hover,
+[data-sonner-toast] button:focus,
+[data-sonner-toast] button:active,
+[data-sonner-toast] button:focus-visible {
   box-shadow: none;
   outline: none;
 }
-.pm-toast button:focus-visible {
+[data-sonner-toast] button:focus-visible {
   box-shadow: 0 0 0 2px hsl(var(--ring));
 }
-@keyframes pm-toast-progress {
-  from { transform: scaleX(1); }
-  to   { transform: scaleX(0); }
+/* Sonner's icon slot is 16px; a user avatar (useToast opts.user) needs its own size. */
+[data-sonner-toast] [data-icon]:has(.pm-toast-avatar) {
+  width: 28px;
+  height: 28px;
+  margin-inline-end: 10px;
 }
-
-/* ── Page transitions — on navigation the page fades and its top-level
-   sections cascade in, so components arrive smoothly instead of snapping. ── */
-.pm-page-transition {
-  animation: pm-fade-in 200ms ease both;
-}
-/* Stagger the page root's direct sections (root = `<div class="p-6 space-y-6">`). */
-.pm-page-transition > * > * {
-  animation: pm-page-in 380ms cubic-bezier(0.16, 1, 0.3, 1) both;
-}
-.pm-page-transition > * > *:nth-child(1) { animation-delay: 30ms; }
-.pm-page-transition > * > *:nth-child(2) { animation-delay: 75ms; }
-.pm-page-transition > * > *:nth-child(3) { animation-delay: 120ms; }
-.pm-page-transition > * > *:nth-child(4) { animation-delay: 165ms; }
-.pm-page-transition > * > *:nth-child(5) { animation-delay: 210ms; }
-.pm-page-transition > * > *:nth-child(n+6) { animation-delay: 240ms; }
-@keyframes pm-fade-in {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-@keyframes pm-page-in {
-  from { opacity: 0; transform: translateY(10px); }
-  to   { opacity: 1; transform: translateY(0); }
-}
-
-/* Process step pops in from below when it becomes active. No fill-forwards so
-   the row's own transitions still drive the shrink/blur when it completes. */
-.pm-step-pop { animation: pm-step-pop 320ms cubic-bezier(0.16, 1, 0.3, 1); }
-@keyframes pm-step-pop {
-  from { opacity: 0; transform: translateY(10px) scale(0.96); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pm-step-pop { animation: none; }
-}
-
-/* ── Download progress popup ── */
-.pm-download-in { animation: pm-download-in 220ms cubic-bezier(0.16, 1, 0.3, 1) both; }
-@keyframes pm-download-in {
-  from { opacity: 0; transform: translateY(8px) scale(0.98); }
-  to   { opacity: 1; transform: translateY(0) scale(1); }
-}
-/* A sliver that sweeps the track while the download size is unknown.
-   Driven by transform, not margin-left: margin animates layout on every
-   frame, and this one loops forever. translateX is a percentage of the
-   sliver's own width, so -100% parks it just off the left edge and 250%
-   carries it fully past the right. */
-.pm-download-indeterminate {
-  width: 40%;
-  animation: pm-download-indeterminate 1.1s ease-in-out infinite;
-}
-@keyframes pm-download-indeterminate {
-  from { transform: translateX(-100%); }
-  to   { transform: translateX(250%); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pm-download-in, .pm-download-indeterminate { animation: none; }
-}
-/* Overlays (task sheet, dialogs, popovers, toasts) portal out of the page and
-   must never inherit page motion — guard in case one ever renders inline. */
-.pm-page-transition [role="dialog"],
-.pm-page-transition [data-radix-popper-content-wrapper],
-.pm-page-transition [data-sonner-toaster] { animation: none !important; }
-@media (prefers-reduced-motion: reduce) {
-  .pm-page-transition,
-  .pm-page-transition > * > * { animation: none; }
-}
-
-/* Radix overlays (dialog, sheet, dropdown, select, popover, tooltip) animate
-   through tailwindcss-animate's enter/exit keyframes, which carry no motion
-   query of their own, so the OS setting was honoured everywhere except the
-   overlays. Matching the class substring catches every variant form
-   (`data-[state=open]:animate-in` and friends). Radix unmounts synchronously
-   when the computed animation-name is none, so exits stay correct.
-   `animate-spin`/`animate-pulse` deliberately keep running: a loading
-   indicator is essential feedback, not decorative motion. */
-@media (prefers-reduced-motion: reduce) {
-  /* The repeated [class] is a specificity bump, not a typo: the config sets
-     `important: true`, so Tailwind's own rule already carries !important and
-     its compiled variant selector (.data-\[state\=open\]\:animate-in[data-state="open"])
-     scores 0,2,0. A plain [class*=...] is 0,1,0 and loses, leaving the
-     override silently dead. */
-  [class*="animate-in"][class][class],
-  [class*="animate-out"][class][class] { animation: none !important; }
-}
-
 /* ── Logged-in/admin-bar mode — bump PM portals above
      WP admin bar (z-index 99999) and optional WP sidebar ── */
 body.pm-mode-wordpress [data-state].fixed,
@@ -1052,12 +948,15 @@ body.admin-bar [data-sonner-toaster] {
   letter-spacing: normal !important;
   cursor: pointer !important;
   vertical-align: middle !important;
-  transition: background-color 0.15s, color 0.15s, border-color 0.15s, opacity 0.15s !important;
 }
 /* Restore border for the outline (Cancel) button */
 [role="alertdialog"] button.border {
   border-width: 1px !important;
   border-style: solid !important;
+  /* zinc-300 in light mode, like the outline button; the input colour in dark. */
+  border-color: #d4d4d8 !important;
+}
+.dark [role="alertdialog"] button.border {
   border-color: hsl(var(--input)) !important;
 }
 [role="alertdialog"] button:focus,
@@ -1331,8 +1230,8 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose h6,
 [role="dialog"][data-state] .pm-rich-comment-content h6,
 [role="dialog"][data-state] .ProseMirror h6 {
-  font-weight: theme('fontWeight.semibold');
-  margin: theme('spacing.4') 0 theme('spacing.2');
+  font-weight: 600;
+  margin: 1rem 0 0.5rem;
 }
 #wedevs-project-manager .prose h1,
 #wedevs-project-manager .pm-rich-comment-content h1,
@@ -1340,8 +1239,8 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose h1,
 [role="dialog"][data-state] .pm-rich-comment-content h1,
 [role="dialog"][data-state] .ProseMirror h1 {
-  font-size: theme('fontSize.lg');
-  line-height: theme('lineHeight.7');
+  font-size: 1.125rem;
+  line-height: 1.75rem;
 }
 #wedevs-project-manager .prose h2,
 #wedevs-project-manager .pm-rich-comment-content h2,
@@ -1349,8 +1248,8 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose h2,
 [role="dialog"][data-state] .pm-rich-comment-content h2,
 [role="dialog"][data-state] .ProseMirror h2 {
-  font-size: theme('fontSize.base');
-  line-height: theme('lineHeight.6');
+  font-size: 1rem;
+  line-height: 1.5rem;
 }
 #wedevs-project-manager .prose h3,
 #wedevs-project-manager .pm-rich-comment-content h3,
@@ -1376,8 +1275,8 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose h6,
 [role="dialog"][data-state] .pm-rich-comment-content h6,
 [role="dialog"][data-state] .ProseMirror h6 {
-  font-size: theme('fontSize.sm');
-  line-height: theme('lineHeight.5');
+  font-size: 0.875rem;
+  line-height: 1.25rem;
 }
 #wedevs-project-manager .prose > h1:first-child,
 #wedevs-project-manager .pm-rich-comment-content > h1:first-child,
@@ -1432,7 +1331,7 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose pre,
 [role="dialog"][data-state] .pm-rich-comment-content pre,
 [role="dialog"][data-state] .ProseMirror pre {
-  font-size: theme('fontSize.xs');
+  font-size: 0.75rem;
 }
 #wedevs-project-manager .prose pre,
 #wedevs-project-manager .pm-rich-comment-content pre,
@@ -1440,7 +1339,7 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose pre,
 [role="dialog"][data-state] .pm-rich-comment-content pre,
 [role="dialog"][data-state] .ProseMirror pre {
-  line-height: theme('lineHeight.5');
+  line-height: 1.25rem;
 }
 #wedevs-project-manager .prose pre code,
 #wedevs-project-manager .pm-rich-comment-content pre code,
@@ -1476,9 +1375,9 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] .prose blockquote,
 [role="dialog"][data-state] .pm-rich-comment-content blockquote,
 [role="dialog"][data-state] .ProseMirror blockquote {
-  margin: theme('spacing.2') 0;
-  padding-left: theme('spacing.3');
-  box-shadow: inset theme('borderWidth.4') 0 0 hsl(var(--border));
+  margin: 0.5rem 0;
+  padding-left: 0.75rem;
+  box-shadow: inset 4px 0 0 hsl(var(--border));
   color: rgb(var(--pm-text-muted-rgb));
   font-style: normal;
   quotes: none;
@@ -1530,18 +1429,18 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] ul[data-type="taskList"] {
   list-style: none;
   padding-left: 0;
-  margin: theme('spacing.2') 0;
+  margin: 0.5rem 0;
 }
 #wedevs-project-manager ul[data-type="taskList"] ul[data-type="taskList"],
 [role="dialog"][data-state] ul[data-type="taskList"] ul[data-type="taskList"] {
-  margin: theme('spacing.1') 0 0;
+  margin: 0.25rem 0 0;
 }
 #wedevs-project-manager li[data-type="taskItem"],
 [role="dialog"][data-state] li[data-type="taskItem"] {
   display: flex;
   align-items: flex-start;
-  gap: theme('spacing.2');
-  margin: theme('spacing.1') 0;
+  gap: 0.5rem;
+  margin: 0.25rem 0;
   padding-left: 0;
 }
 #wedevs-project-manager li[data-type="taskItem"] > div,
@@ -1560,10 +1459,10 @@ body.admin-bar [data-sonner-toaster] {
   content: '';
   flex: none;
   box-sizing: border-box;
-  width: theme('spacing.[3.5]');
-  height: theme('spacing.[3.5]');
+  width: 0.875rem;
+  height: 0.875rem;
   /* centre the box on the first line of body text */
-  margin: calc((theme('lineHeight.5') - theme('spacing.[3.5]')) / 2) 0 0;
+  margin: calc((1.25rem - 0.875rem) / 2) 0 0;
   border: 1.5px solid rgb(var(--pm-text-muted-rgb) / 0.6);
   border-radius: calc(var(--radius) - 4px);
   background: hsl(var(--background));
@@ -1600,7 +1499,7 @@ body.admin-bar [data-sonner-toaster] {
    has to allow inline SVG. */
 #wedevs-project-manager a.pm-integration-link,
 [role="dialog"][data-state] a.pm-integration-link {
-  font-weight: theme('fontWeight.medium');
+  font-weight: 500;
   word-break: normal;
   overflow-wrap: anywhere;
 }
@@ -1608,9 +1507,9 @@ body.admin-bar [data-sonner-toaster] {
 [role="dialog"][data-state] a.pm-integration-link::before {
   content: '';
   display: inline-block;
-  width: theme('spacing.[3.5]');
-  height: theme('spacing.[3.5]');
-  margin-right: theme('spacing.1');
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-right: 0.25rem;
   vertical-align: -0.15em;
   background-color: currentColor;
   -webkit-mask: var(--pm-integration-icon) center / contain no-repeat;

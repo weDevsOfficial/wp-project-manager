@@ -207,7 +207,7 @@ export default function TaskFilterBar({ projectId, lists, onFilterResults, onCle
           value={searchTitle}
           onChange={(e) => handleSearchChange(e.target.value)}
           placeholder={__('Search tasks...', 'wedevs-project-manager')}
-          className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-none !border-0 !p-0 !shadow-none"
+          className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-hidden !border-0 !p-0 !shadow-none"
         />
       </div>
 
