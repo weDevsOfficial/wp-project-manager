@@ -23,12 +23,14 @@ function TrelloImportCard() {
   const [done, setDone]           = useState(false)
 
   const callStep = useCallback(async (endpoint, data) => {
-    const res = await api.post(endpoint, data)
+    // Import steps run as long as the remote board takes (the server lifts its time limit).
+    const res = await api.post(endpoint, data, { timeout: 0 })
     return res
   }, [api])
 
   const handleImport = async (e) => {
     e.preventDefault()
+    if (importing) return
     if (!appKey.trim() || !appToken.trim()) {
       toast.warning(__('Please provide both App Key and App Token', 'wedevs-project-manager'))
       return
@@ -122,7 +124,7 @@ function TrelloImportCard() {
   return (
     <Card>
       <CardHeader
-        className="cursor-pointer hover:bg-muted/50 transition-colors"
+        className="cursor-pointer hover:bg-muted/50"
         onClick={() => setOpen((o) => !o)}
       >
         <div className="flex items-center justify-between">
@@ -210,20 +212,11 @@ function TrelloImportCard() {
               <div className="flex justify-end">
                 <Button
                   type="submit"
-                  disabled={importing}
+                  busy={importing}
                   className="bg-pm-accent hover:bg-pm-accent/90 h-11 px-5"
                 >
-                  {importing ? (
-                    <>
-                      <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                      {__('Importing...', 'wedevs-project-manager')}
-                    </>
-                  ) : (
-                    <>
-                      <Upload className="w-5 h-5 mr-2" />
-                      {__('Import', 'wedevs-project-manager')}
-                    </>
-                  )}
+                  <Upload className="w-5 h-5 mr-2" />
+                  {__('Import', 'wedevs-project-manager')}
                 </Button>
               </div>
             </form>

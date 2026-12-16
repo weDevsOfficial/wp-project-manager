@@ -6,8 +6,8 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 * Email Notification When a new project created
 */
 use WeDevs\PM\Core\Notifications\Email;
-use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Comment\Models\Comment;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
 
 class Update_Comment_Notification extends Email {
     
@@ -24,7 +24,7 @@ class Update_Comment_Notification extends Email {
 
         // The edit request carries no commentable_type, so read it from the stored
         // comment; a reply takes the task, list or discussion of its thread.
-        $thread = Comment::parent_comment( intval( $commentData['data']['id'] ) );
+        $thread = ( new Comment_Store() )->parent_comment( intval( $commentData['data']['id'] ) );
 
         if ( ! $thread ) {
             return;
@@ -33,7 +33,9 @@ class Update_Comment_Notification extends Email {
         $request['commentable_type'] = $thread->commentable_type;
         $request['commentable_id']   = $thread->commentable_id;
 
-        $project      = Project::with('assignees', 'managers')->find( $request['project_id'] );
+        $projects     = new Project_Store();
+        $project      = $projects->read( $request['project_id'] );
+        $members      = $project ? $projects->user_ids( $project->id ) : [];
         $users        = array();
         $notify_users = is_array( $request['notify_users'] )
             ? $request['notify_users']
@@ -45,7 +47,7 @@ class Update_Comment_Notification extends Email {
                     if ( ! $this->can_user_view_commentable( $u, $request ) ) {
                         continue;
                     }
-                    $member = $project->assignees->where( 'ID', $u )->first();
+                    $member = in_array( $u, $members ) ? get_userdata( (int) $u ) : false; // phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict -- loose, as the collection matched.
                     if ( $member ) {
                         $users[] = $member->user_email;
                     }
@@ -54,9 +56,9 @@ class Update_Comment_Notification extends Email {
         }
 
         if(  $this->notify_manager() ){
-            foreach ($project->managers->toArray() as $u) {
-                if(!in_array($u['user_email'], $users)){
-                    $users[] = $u['user_email'];
+            foreach ( ( $project ? $projects->manager_emails( $project->id ) : [] ) as $email ) {
+                if ( ! in_array( $email, $users ) ) {
+                    $users[] = $email;
                 }
             }
         }

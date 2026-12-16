@@ -16,6 +16,7 @@ import {
 import { api } from "@hooks/useApi";
 import { useConfirm } from "@hooks/useConfirm";
 import { usePermissions } from "@hooks/usePermissions";
+import { useCurrentProject } from "@hooks/useCurrentProject";
 import { useProjectAssignees } from "@hooks/useProjectAssignees";
 import TaskDetailSheet from "@components/tasks/TaskDetailSheet";
 import { Button } from "@components/ui/button";
@@ -40,7 +41,8 @@ export default function KanbanBoard() {
   const { projectId } = useParams();
   const dispatch = useAppDispatch();
   const [ConfirmDialog, confirm] = useConfirm();
-  const { canManage } = usePermissions();
+  // Column tools follow the project role: a project manager (or a PM manager).
+  const { isManager: canManage } = usePermissions(useCurrentProject(projectId));
   const { boards, loading } = useAppSelector((s) => s.kanban);
   const [newColTitle, setNewColTitle] = useState("");
   const [filterOpen, setFilterOpen] = useState(false);
@@ -58,6 +60,7 @@ export default function KanbanBoard() {
   const [bgDialogOpen, setBgDialogOpen] = useState(false);
   const [bgFiles, setBgFiles] = useState([]);
   const [bgUploading, setBgUploading] = useState(false);
+  const [clearingBg, setClearingBg] = useState(false);
 
   useEffect(() => {
     if (!projectId) return;
@@ -75,13 +78,13 @@ export default function KanbanBoard() {
   const persistBg = useCallback((url, attachmentId = 0) => {
     setBoardBg(url);
     setBoardBgId(attachmentId);
-    api.post(`projects/${projectId}/kanboard-background`, { background: url, attachment_id: attachmentId })
+    return api.post(`projects/${projectId}/kanboard-background`, { background: url, attachment_id: attachmentId })
       .catch(() => toast.error(__("Couldn't save background", 'wedevs-project-manager')));
   }, [projectId]);
 
   const handleBgUpload = useCallback(async () => {
     const file = bgFiles[0];
-    if (!file) return;
+    if (!file || bgUploading) return;
     setBgUploading(true);
     try {
       const fd = new FormData();
@@ -99,16 +102,22 @@ export default function KanbanBoard() {
     } finally {
       setBgUploading(false);
     }
-  }, [bgFiles, projectId, persistBg]);
+  }, [bgFiles, bgUploading, projectId, persistBg]);
 
   const clearBoardBg = useCallback(async () => {
+    if (clearingBg) return;
     const ok = await confirm(
       __("Remove the board background image? The uploaded image will be deleted.", 'wedevs-project-manager'),
       __("Remove background", 'wedevs-project-manager'),
     );
     if (!ok) return;
-    persistBg("", 0); // server deletes the previously stored asset
-  }, [persistBg, confirm]);
+    setClearingBg(true);
+    try {
+      await persistBg("", 0); // server deletes the previously stored asset
+    } finally {
+      setClearingBg(false);
+    }
+  }, [clearingBg, persistBg, confirm]);
 
   const loadAllBoards = useCallback(() => {
     if (!projectId) return;
@@ -390,7 +399,7 @@ export default function KanbanBoard() {
           data-testid="pm-kanban-heading"
           className={cn(
             "text-xl font-bold text-pm-text-primary",
-            boardBg && "rounded-lg bg-pm-surface/90 px-3 py-1.5 shadow-sm backdrop-blur",
+            boardBg && "rounded-lg bg-pm-surface/90 px-3 py-1.5 shadow-xs backdrop-blur-sm",
           )}
         >
           {__("Kanban Board", 'wedevs-project-manager')}
@@ -398,8 +407,8 @@ export default function KanbanBoard() {
         <div className="flex items-center gap-2">
           {/* Search is scoped to this project by the route it posts to. */}
           <div className={cn(
-            "flex items-center gap-1.5 h-11 rounded-md border border-input bg-background px-2.5 w-[200px] sm:w-[260px] focus-within:border-pm-accent focus-within:ring-1 focus-within:ring-pm-accent/40 transition-colors",
-            boardBg && "bg-pm-surface/90 backdrop-blur",
+            "flex items-center gap-1.5 h-11 rounded-md border border-input bg-background px-2.5 w-[200px] sm:w-[260px] focus-within:border-pm-accent focus-within:ring-1 focus-within:ring-pm-accent/40 ",
+            boardBg && "bg-pm-surface/90 backdrop-blur-sm",
           )}>
             <Search className="h-4 w-4 text-pm-text-muted shrink-0" />
             <input
@@ -408,7 +417,7 @@ export default function KanbanBoard() {
               onChange={(e) => setSearch(e.target.value)}
               placeholder={__("Search tasks…", 'wedevs-project-manager')}
               aria-label={__("Search tasks on this board", 'wedevs-project-manager')}
-              className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-none !border-0 !p-0 !shadow-none [&::-webkit-search-cancel-button]:appearance-none"
+              className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-hidden !border-0 !p-0 !shadow-none [&::-webkit-search-cancel-button]:appearance-none"
             />
             {searching ? (
               <Loader2 className="h-3.5 w-3.5 text-pm-text-muted shrink-0 animate-spin" />
@@ -418,7 +427,7 @@ export default function KanbanBoard() {
                 onClick={clearSearch}
                 title={__("Clear search and filters", 'wedevs-project-manager')}
                 aria-label={__("Clear search and filters", 'wedevs-project-manager')}
-                className="shrink-0 rounded p-0.5 text-pm-text-muted hover:text-pm-text-primary transition-colors"
+                className="shrink-0 rounded p-0.5 text-pm-text-muted hover:text-pm-text-primary"
               >
                 <X className="h-3.5 w-3.5" />
               </button>
@@ -442,6 +451,7 @@ export default function KanbanBoard() {
                   variant="ghost"
                   className="h-8 w-8 p-0 text-pm-text-muted hover:text-pm-text-primary"
                   onClick={clearBoardBg}
+                  busy={clearingBg}
                   title={__("Remove background", 'wedevs-project-manager')}
                   aria-label={__("Remove background", 'wedevs-project-manager')}
                 >
@@ -469,12 +479,14 @@ export default function KanbanBoard() {
 
       <FilterPanel
         onActiveCountChange={setFilterCount}
+        busy={searching}
         open={filterOpen}
         onClose={() => setFilterOpen(false)}
         projectId={projectId}
         users={users}
         onFilter={handleFilter}
         onClear={clearSearch}
+        appliedFilters={panelFilters}
       />
 
       <KanbanDndBoard
@@ -508,8 +520,8 @@ export default function KanbanBoard() {
             <Button className="h-11 px-5" variant="outline" onClick={() => { setBgDialogOpen(false); setBgFiles([]); }}>
               {__("Cancel", 'wedevs-project-manager')}
             </Button>
-            <Button className="h-11 px-5" onClick={handleBgUpload} disabled={!bgFiles.length || bgUploading}>
-              {bgUploading ? __("Uploading…", 'wedevs-project-manager') : __("Set background", 'wedevs-project-manager')}
+            <Button className="h-11 px-5" onClick={handleBgUpload} disabled={!bgFiles.length} busy={bgUploading}>
+              {__("Set background", 'wedevs-project-manager')}
             </Button>
           </DialogFooter>
         </DialogContent>

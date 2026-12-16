@@ -420,7 +420,8 @@ const projectsSlice = createSlice({
     builder.addCase(createProject.fulfilled, (state, action) => {
       state.creating = false
       if (action.payload.data) {
-        if (state.status === 'incomplete') {
+        // A list load that finished during the create can already hold it.
+        if (state.status === 'incomplete' && !state.projects.some(p => p.id === action.payload.data.id)) {
           state.projects.unshift(action.payload.data)
           state.total++
         }

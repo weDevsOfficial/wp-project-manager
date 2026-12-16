@@ -568,7 +568,7 @@ class Upgrade_2_3 extends WP_Background_Process {
         $new_reslts = [];
 
         foreach ( $results as $key => $result ) {
-            $new_reslts[$result->id] = maybe_unserialize( $result->value );
+            $new_reslts[$result->id] = wedevs_pm_safe_unserialize( $result->value );
         }
 
         $query = "SELECT * FROM {$wpdb->prefix}pm_role_project";

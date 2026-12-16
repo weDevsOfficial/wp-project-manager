@@ -69,7 +69,7 @@ export default function ActivityItem({ act, projectId: fallbackProjectId }) {
   };
 
   return (
-    <div className="flex items-start gap-3 py-2.5 px-4 hover:bg-pm-hover/50 rounded-lg transition-colors">
+    <div className="flex items-start gap-3 py-2.5 px-4 hover:bg-pm-hover/50 rounded-lg">
       <div className={cn('h-7 w-7 rounded-md flex items-center justify-center shrink-0 -mt-1', tone)}>
         <Icon className="h-3.5 w-3.5" />
       </div>
@@ -86,7 +86,7 @@ export default function ActivityItem({ act, projectId: fallbackProjectId }) {
             <button
               type="button"
               onClick={handleActorClick}
-              className="border-0 bg-transparent p-0 font-medium text-pm-text-primary hover:text-pm-accent transition-colors cursor-pointer align-baseline"
+              className="border-0 bg-transparent p-0 font-medium text-pm-text-primary hover:text-pm-accent cursor-pointer align-baseline"
             >
               {actor.display_name || __('Unknown', 'wedevs-project-manager')}
             </button>
@@ -99,7 +99,7 @@ export default function ActivityItem({ act, projectId: fallbackProjectId }) {
             <button
               type="button"
               onClick={handleMessageClick}
-              className="border-0 bg-transparent p-0 text-pm-text-muted hover:text-pm-accent transition-colors cursor-pointer text-left align-baseline"
+              className="border-0 bg-transparent p-0 text-pm-text-muted hover:text-pm-accent cursor-pointer text-left align-baseline"
             >
               {parseMessage(act)}
             </button>

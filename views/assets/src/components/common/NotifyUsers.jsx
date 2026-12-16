@@ -58,7 +58,7 @@ export default function NotifyUsers({ users = [], value = [], onChange, classNam
             <Bell className="h-4 w-4 text-pm-text-muted" />
             {__("Notify users", 'wedevs-project-manager')}
           </span>
-          <label className="flex items-center gap-1.5 text-xs font-medium text-pm-text-muted cursor-pointer select-none hover:text-pm-text-primary transition-colors">
+          <label className="flex items-center gap-1.5 text-xs font-medium text-pm-text-muted cursor-pointer select-none hover:text-pm-text-primary">
             <Checkbox checked={allSelected} onCheckedChange={toggleAll} />
             {__("Select all", 'wedevs-project-manager')}
           </label>
@@ -70,7 +70,7 @@ export default function NotifyUsers({ users = [], value = [], onChange, classNam
             return (
               <li key={u.id}>
                 <label
-                  className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-pm-text-primary cursor-pointer select-none transition-colors ${
+                  className={`flex items-center gap-2.5 rounded-md px-2 py-1.5 text-sm text-pm-text-primary cursor-pointer select-none ${
                     checked ? "bg-pm-accent/5" : "hover:bg-muted/50"
                   }`}
                 >

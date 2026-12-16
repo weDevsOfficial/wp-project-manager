@@ -2,7 +2,6 @@
 
 namespace WeDevs\PM\Common\Traits;
 
-use WeDevs\PM\User\Models\User;
 use WeDevs\PM\Activity\Activity_Log;
 
 trait Model_Events {
@@ -18,13 +17,5 @@ trait Model_Events {
         }
 
         $this->save();
-    }
-
-    public function creator() {
-        return $this->belongsTo( 'WeDevs\PM\User\Models\User', 'created_by' );
-    }
-
-    public function updater() {
-        return $this->belongsTo( 'WeDevs\PM\User\Models\User', 'updated_by' );
     }
 }

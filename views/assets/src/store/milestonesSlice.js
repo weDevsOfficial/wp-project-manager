@@ -11,7 +11,6 @@ const initialState = {
   loading:     false,
   formOpen:    false,
   editingId:   null,
-  detailId:    null,
   filter:      'all',    // all | upcoming | at-risk | overdue | completed
   sort:        'date',   // date | progress | title
 }
@@ -102,12 +101,6 @@ const milestonesSlice = createSlice({
     closeForm(state) {
       state.formOpen = false
       state.editingId = null
-    },
-    openDetail(state, action) {
-      state.detailId = action.payload
-    },
-    closeDetail(state) {
-      state.detailId = null
     },
     setFilter(state, action) {
       state.filter = action.payload
@@ -236,8 +229,6 @@ const milestonesSlice = createSlice({
 export const {
   openForm,
   closeForm,
-  openDetail,
-  closeDetail,
   setFilter,
   setSort,
   removeTaskFromMilestone,

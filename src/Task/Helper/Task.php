@@ -3,6 +3,8 @@ namespace WeDevs\PM\Task\Helper;
 
 use WP_REST_Request;
 use WeDevs\PM\User\Helper\Avatar;
+use WeDevs\PM\User\Helper\User_Response;
+use WeDevs\PM\Common\Privacy;
 
 // data: {
 // 	with: 'assignees,categories, total_comments, task_type',
@@ -27,7 +29,6 @@ class Task {
 	private $tb_lists;
 	private $tb_tasks;
 	private $query_params;
-	private $select;
 	private $join;
 	private $where;
 	private $orderby;
@@ -89,8 +90,23 @@ class Task {
 	 * @return void
 	 */
 	public static function get_taskscsv( WP_REST_Request $request ) {
-		$self = self::getInstance();
-		$tasks = self::get_results( $request->get_params() );
+		$self   = self::getInstance();
+		$params = $request->get_params();
+		$params['with'] = 'task_list,project';
+		$single = wedevs_pm_is_single_query( $params );
+
+		if ( $single && ! absint( $params['id'] ) ) {
+			return new \WP_Error( 'rest_invalid_param', __( 'Invalid task id.', 'wedevs-project-manager' ), [ 'status' => 400 ] );
+		}
+
+		$tasks = self::get_results( $params );
+
+		if ( $single && empty( $tasks['data'] ) ) {
+			return new \WP_Error( 'not_found', __( 'Task not found.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
+		}
+
+		// A single id answers one task, not a list.
+		$rows = $single ? [ $tasks['data'] ] : $tasks['data'];
 
 		// Initialize WP_Filesystem
 		global $wp_filesystem;
@@ -115,13 +131,13 @@ class Task {
 		];
 
 		// Add data rows
-        foreach ( $tasks['data'] as $key => $result ) {
+        foreach ( $rows as $key => $result ) {
 	        $csv_data[] = [
 				$result['title'],
-				html_entity_decode( (string) $result['task_list']->title, ENT_QUOTES, 'UTF-8' ),
-				html_entity_decode( (string) $result['project']->title, ENT_QUOTES, 'UTF-8' ),
-				$result['due_date'],
-				$result['created_at'],
+				html_entity_decode( (string) ( ( (array) ( $result['task_list']['data'] ?? [] ) )['title'] ?? '' ), ENT_QUOTES, 'UTF-8' ),
+				html_entity_decode( (string) ( ( (array) ( $result['project']['data'] ?? [] ) )['title'] ?? '' ), ENT_QUOTES, 'UTF-8' ),
+				$result['due_date']['date'] ?? '',
+				$result['created_at']['date'] ?? '',
 			];
         }
 
@@ -129,10 +145,10 @@ class Task {
 		// Note: php://temp is a memory stream, not a file system operation
 		$output = fopen('php://temp', 'r+'); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fopen
 		foreach ( $csv_data as $row ) {
-			fputcsv( $output, $row );
+			wedevs_pm_fputcsv( $output, $row );
 		}
 		rewind( $output );
-		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV content is already escaped by fputcsv
+		// phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- CSV content is already escaped by wedevs_pm_fputcsv
 		echo stream_get_contents( $output );
 		fclose( $output ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_fclose
 
@@ -151,7 +167,6 @@ class Task {
 		$self->query_params = $params;
 
 		$self
-            ->select()
 			->join()
 			->where()
 			->limit()
@@ -353,7 +368,7 @@ class Task {
 			'id'                => (int) $user->ID,
 			'username'          => $user->user_login,
 			'nicename'          => $user->user_nicename,
-			'email'             => $user->user_email,
+			'email'             => User_Response::visible_email( $user->ID, $user->user_email ),
 			'profile_url'       => $user->user_url,
 			'display_name'      => $user->display_name,
 			'manage_capability' => (int) wedevs_pm_has_manage_capability($user->ID),
@@ -881,7 +896,7 @@ class Task {
 				FROM {$tb_tasks}
 				where parent_id IN ({$task_placeholders})",
 				$task_ids_safe
-			)
+			) . \WeDevs\PM\Task\DataStore\Task_Store::visible_sql( $tb_tasks ) // Private sub-tasks the user may not see stay out, as tasks do.
 		);
 		$subtasks = [];
 
@@ -1114,6 +1129,7 @@ class Task {
 			unset( $result->task_id );
 			
 			$result->avatar_url = Avatar::get_url( $result->id );
+			$result->email      = User_Response::visible_email( $result->id, $result->email );
 
 			$users[$task_id][] = $result;
 		}
@@ -1211,58 +1227,6 @@ class Task {
 		
 	}
 
-	/**
-	 * Choose table select item
-	 * 
-	 * @param  string $tb
-	 * @param  string $key
-	 * 
-	 * @return string
-	 */
-	private function get_selectable_items( $tb, $key ) {
-		$select = '';
-		$select_items = $this->query_params[$key];
-		
-		if ( empty( $select_items ) ) {
-			$select = $tb . '.*';
-		}
-
-		$select_items = str_replace( ' ', '', $select_items );
-		$select_items = explode( ',', $select_items );
-
-		foreach ( $select_items as $key => $item ) {
-			$select .= $tb . '.' . $item . ',';
-		}
-
-		return substr( $select, 0, -1 );
-	}
-
-	private function select() {
-		$select = '';
-		
-		if ( empty( $this->query_params['select'] ) ) {
-			$this->select = $this->tb_tasks . '.*';
-
-			return $this;
-		}
-
-		$select_items = $this->query_params['select'];
-
-		if ( ! is_array( $select_items ) ) {
-			$select_items = str_replace( ' ', '', $select_items );
-			$select_items = explode( ',', $select_items );
-		}
-
-		foreach ( $select_items as $key => $item ) {
-			$item = str_replace( ' ', '', $item );
-			$select .= $this->tb_tasks . '.' . $item . ',';
-		}
-		
-		$this->select = substr( $select, 0, -1 );
-		
-		return $this;
-	}
-
 	private function join() {
 		// Initialize join as empty string to prevent unescaped parameter warnings
 		$this->join = '';
@@ -1288,6 +1252,7 @@ class Task {
 			->where_created_at()
 			->where_project_id()
 			->where_membership()
+			->where_privacy()
 			->where_users()
 			->where_lists()
 			->where_milestone()
@@ -1471,15 +1436,9 @@ class Task {
 		}
 
 		global $wpdb;
-		$user_id      = get_current_user_id();
-		$tb_role_user = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
 
-		$project_ids = $wpdb->get_col( $wpdb->prepare(
-			"SELECT DISTINCT project_id FROM {$tb_role_user} WHERE user_id = %d",
-			$user_id
-		) );
-
-		$project_ids = array_map( 'absint', (array) $project_ids );
+		// The projects the user may view (Core\Caps view_project), as the project routes allow.
+		$project_ids = array_keys( ( new \WeDevs\PM\User\DataStore\User_Role_Store() )->role_ids( get_current_user_id() ) );
 
 		if ( empty( $project_ids ) ) {
 			// Member of no project sees no tasks.
@@ -1490,6 +1449,19 @@ class Task {
 
 		$format = implode( ',', array_fill( 0, count( $project_ids ), '%d' ) );
 		$this->where .= $wpdb->prepare( " AND {$this->tb_tasks}.project_id IN ($format)", $project_ids );
+
+		return $this;
+	}
+
+	/**
+	 * Hide private tasks, and tasks in private lists, in the projects where the
+	 * caller lacks view_private_task / view_private_list (clients by default).
+	 * The creator and the assignees of a task still see it.
+	 *
+	 * @return self
+	 */
+	private function where_privacy() {
+		$this->where .= Privacy::where_visible( 'task', "{$this->tb_tasks}.id" );
 
 		return $this;
 	}
@@ -1850,7 +1822,7 @@ class Task {
 
 		global $wpdb;
 
-		$this->where .= $wpdb->prepare( " AND {$this->tb_tasks}.title LIKE %s", '%' . $title . '%'  );
+		$this->where .= $wpdb->prepare( " AND {$this->tb_tasks}.title LIKE %s", '%' . $wpdb->esc_like( $title ) . '%'  );
 
 		return $this;
 	}
@@ -2060,7 +2032,8 @@ class Task {
 			$order[] =  $tb_pj . '.' . esc_sql($key) . ' ' . esc_sql($value);
 	    }
 
-	    $this->orderby = "ORDER BY " . implode( ', ', $order);
+	    // No allowed column given: keep the default order, not an empty ORDER BY.
+	    $this->orderby = $order ? "ORDER BY " . implode( ', ', $order) : ' ORDER BY boardable.order DESC';
 	    
 		return $this;
 	}

@@ -47,12 +47,6 @@ export const ACTION_ICON_MAP = {
   create_meet: Video,
 };
 
-export const ACTION_COLOR_MAP = {
-  create: 'bg-emerald-500',
-  update: 'bg-blue-500',
-  delete: 'bg-red-500',
-};
-
 export const ACTION_SOFT_MAP = {
   create: 'bg-emerald-500/15 text-emerald-600',
   update: 'bg-blue-500/15 text-blue-600',

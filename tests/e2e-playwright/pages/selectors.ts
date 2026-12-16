@@ -23,6 +23,8 @@ export const TestIds = {
   projectMenuEdit: 'pm-project-menu-edit',
   projectMenuStatus: 'pm-project-menu-status',
   projectMenuDelete: 'pm-project-menu-delete',
+  projectMenuArchive: 'pm-project-menu-archive',
+  projectMenuRestore: 'pm-project-menu-restore',
   projectDeleteDialog: 'pm-project-delete-dialog',
   projectDeleteConfirm: 'pm-project-delete-confirm',
   projectSheet: 'pm-project-sheet',
@@ -70,6 +72,13 @@ export const TestIds = {
   taskActions: 'pm-task-actions',
   taskMenuDuplicate: 'pm-task-menu-duplicate',
   taskMenuDelete: 'pm-task-menu-delete',
+  taskMenuComplete: 'pm-task-menu-complete',
+  taskMenuAssignMe: 'pm-task-menu-assign-me',
+  taskMenuUnassign: 'pm-task-menu-unassign',
+  taskMenuDue: 'pm-task-menu-due',
+  taskMenuDueOption: (key: string) => `pm-task-menu-due-${key}`,
+  taskMenuPriority: 'pm-task-menu-priority',
+  taskMenuPriorityOption: (value: string) => `pm-task-menu-priority-${value}`,
 
   // Task detail sheet
   taskSheet: 'pm-task-sheet',
@@ -171,6 +180,7 @@ export const TestIds = {
   myTasksSearch: 'pm-my-tasks-search',
   myTaskRow: 'pm-my-task-row',
   myTaskTitle: 'pm-my-task-title',
+  myTaskActions: 'pm-my-task-actions',
 
   // Project overview
   overview: 'pm-overview',

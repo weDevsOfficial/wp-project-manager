@@ -3,13 +3,14 @@ namespace WeDevs\PM\Google_Workspace\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Google_Workspace\Google_Service;
-use WeDevs\PM\Google_Workspace\Models\Google_Drive_File;
-use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
-use WeDevs\PM\File\Models\File;
-use WeDevs\PM\Activity\Models\Activity;
-use Carbon\Carbon;
+use WeDevs\PM\Google_Workspace\DataStore\Google_Drive_File_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\REST\RestController;
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
@@ -17,7 +18,25 @@ if ( ! defined( 'ABSPATH' ) ) exit;
  * Hands the user their own access token + Picker keys, and stores file
  * references (drive.file scope) attached to tasks. No file content is copied.
  */
-class Drive_Controller {
+class Drive_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'google-workspace/drive/picker-config', 'picker_config', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'projects/{project_id}/google-workspace/access', 'get_access', [ \WeDevs\PM\Core\Permissions\Project_Settings_Page_Access::class ] );
+        $this->route( 'POST', 'projects/{project_id}/google-workspace/access', 'save_access', [ \WeDevs\PM\Core\Permissions\Project_Settings_Page_Access::class ] );
+        $this->route( 'GET', 'projects/{project_id}/google-workspace/can-use', 'can_use', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'projects/{project_id}/google-drive', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/google-drive', 'attach', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'DELETE', 'projects/{project_id}/google-drive/{id}', 'destroy', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'GET', 'projects/{project_id}/tasks/{task_id}/google-drive', 'index', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{project_id}/tasks/{task_id}/google-drive', 'attach', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+    }
+
 
     /** GET google-workspace/drive/picker-config */
     public function picker_config( WP_REST_Request $request ) {
@@ -72,7 +91,8 @@ class Drive_Controller {
 
     /**
      * Resolve the real project that owns a polymorphic attachable target.
-     * Returns 0 when the target does not exist or the type is not verifiable.
+     * Returns 0 when the target does not exist, is a private item the user may
+     * not see, or the type is not verifiable.
      */
     private function attachable_project_id( $type, $id ) {
         $id = (int) $id;
@@ -83,20 +103,20 @@ class Drive_Controller {
 
         switch ( $type ) {
             case 'task':
-                $model = Task::find( $id );
-                return $model ? (int) $model->project_id : 0;
+                $model = ( new Task_Store() )->read( $id );
+                return $model && ! Privacy::hides( 'task', $model ) ? (int) $model->project_id : 0;
 
             case 'comment':
-                $model = Comment::find( $id );
-                return $model ? (int) $model->project_id : 0;
+                $model = ( new Comment_Store() )->read( $id );
+                return $model && ! in_array( $id, Privacy::hidden_comments(), true ) ? (int) $model->project_id : 0;
 
             case 'discussion':
-                $model = Discussion_Board::find( $id );
-                return $model ? (int) $model->project_id : 0;
+                $model = ( new Discussion_Board_Store() )->read( $id );
+                return $model && ! Privacy::hides( 'discussion_board', $model ) ? (int) $model->project_id : 0;
 
             case 'file':
-                $model = File::find( $id );
-                return $model ? (int) $model->project_id : 0;
+                $model = ( new File_Store() )->read( $id );
+                return $model && ! Privacy::hides( 'file', $model ) ? (int) $model->project_id : 0;
 
             case 'project':
                 return $id;
@@ -107,25 +127,22 @@ class Drive_Controller {
     }
 
     /**
-     * For comment attachments, restrict add/remove to the comment author or a
-     * project manager (mirrors who can edit the comment). Other entity types
-     * are gated by project-level Drive access only.
+     * Adding or removing a Drive file changes its item: whoever may edit it
+     * (its creator or a project manager); project-level files need a project manager.
      */
     private function can_manage_attachable( $type, $id, $project_id ) {
-        if ( $type !== 'comment' ) {
+        if ( current_user_can( 'pm_manage_project', $project_id ) ) {
             return true;
         }
 
-        global $wpdb;
-        $created_by = (int) $wpdb->get_var( $wpdb->prepare(
-            "SELECT created_by FROM {$wpdb->prefix}pm_comments WHERE id = %d", (int) $id
-        ) );
+        $caps = [
+            'task'       => 'pm_edit_task',
+            'comment'    => 'pm_edit_comment',
+            'discussion' => 'pm_edit_discussion',
+            'file'       => 'pm_edit_file',
+        ];
 
-        $uid = get_current_user_id();
-        if ( $created_by && $created_by === $uid ) {
-            return true;
-        }
-        return wedevs_pm_has_manage_capability( $uid ) || wedevs_pm_is_manager( $project_id, $uid );
+        return isset( $caps[ $type ] ) && current_user_can( $caps[ $type ], $id, $project_id );
     }
 
     public function index( WP_REST_Request $request ) {
@@ -141,11 +158,15 @@ class Drive_Controller {
             return new \WP_Error( 'pm_google_forbidden', __( 'This attachment target does not belong to the current project.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
-        $files = Google_Drive_File::where( 'attachable_type', $type )
-            ->where( 'attachable_id', $id )
-            ->where( 'project_id', $project_id )
-            ->orderBy( 'created_at', 'desc' )
-            ->get();
+        $files = ( new Google_Drive_File_Store() )->query( [
+            'where'   => [
+                'attachable_type' => $type,
+                'attachable_id'   => $id,
+                'project_id'      => $project_id,
+            ],
+            'orderby' => 'created_at',
+            'order'   => 'DESC',
+        ] );
 
         return [ 'data' => $this->transform_collection( $files ) ];
     }
@@ -195,23 +216,28 @@ class Drive_Controller {
             return new \WP_Error( 'pm_google_forbidden', __( 'Google Drive in comments is turned off.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
-        if ( ! $this->can_manage_attachable( $type, $id, $project_id ) ) {
-            return new \WP_Error( 'pm_google_forbidden', __( 'You can only attach Drive files to your own comment.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+        // A task's assignees work on it, so they may add files to it too.
+        $works_on_task = 'task' === $type && current_user_can( 'pm_complete_task', $id, $project_id );
+
+        if ( ! $works_on_task && ! $this->can_manage_attachable( $type, $id, $project_id ) ) {
+            return new \WP_Error( 'pm_google_forbidden', 'comment' === $type ? __( 'You can only attach Drive files to your own comment.', 'wedevs-project-manager' ) : __( 'You have no permission to change the Drive files of this item.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
         if ( empty( $file ) || empty( $file['id'] ) ) {
             return new \WP_Error( 'pm_google_bad_request', __( 'No file provided.', 'wedevs-project-manager' ), [ 'status' => 422 ] );
         }
 
-        $existing = Google_Drive_File::where( 'attachable_type', $type )
-            ->where( 'attachable_id', $id )
-            ->where( 'file_id', $file['id'] )
-            ->first();
+        $store    = new Google_Drive_File_Store();
+        $existing = $store->find_first( [
+            'attachable_type' => $type,
+            'attachable_id'   => $id,
+            'file_id'         => $file['id'],
+        ] );
         if ( $existing ) {
             return [ 'data' => $this->transform( $existing ) ];
         }
 
-        $row = Google_Drive_File::create( [
+        $row = $store->create_item( [
             'project_id'      => $project_id,
             'task_id'         => $type === 'task' ? $id : null,
             'attachable_type' => $type,
@@ -224,9 +250,11 @@ class Drive_Controller {
             'thumbnail_link'  => isset( $file['thumbnailLink'] ) ? esc_url_raw( $file['thumbnailLink'] ) : '',
             'web_view_link'   => isset( $file['webViewLink'] ) ? esc_url_raw( $file['webViewLink'] ) : '',
             'modified_time'   => isset( $file['modifiedTime'] ) ? sanitize_text_field( $file['modifiedTime'] ) : '',
-            'created_at'      => Carbon::now(),
-            'updated_at'      => Carbon::now(),
         ] );
+
+        if ( ! $row ) {
+            return new \WP_Error( 'pm_google_save_failed', __( 'The Drive file could not be saved.', 'wedevs-project-manager' ), [ 'status' => 500 ] );
+        }
 
         do_action( 'pm_google_drive_file_attached', $row, $type, $id, $project_id );
 
@@ -250,10 +278,14 @@ class Drive_Controller {
             return new \WP_Error( 'pm_google_forbidden', __( 'You are not allowed to remove Google Drive files in this project.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
         }
 
-        $row = Google_Drive_File::where( 'id', $id )->where( 'project_id', $project_id )->first();
+        $store = new Google_Drive_File_Store();
+        $row   = $store->in_project( $id, $project_id );
         if ( $row ) {
-            if ( ! $this->can_manage_attachable( $row->attachable_type, $row->attachable_id, $project_id ) ) {
-                return new \WP_Error( 'pm_google_forbidden', __( 'You can only remove Drive files from your own comment.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
+            // Whoever attached the file may take it off again.
+            $own = (int) $row->user_id === get_current_user_id();
+
+            if ( ! $own && ! $this->can_manage_attachable( $row->attachable_type, $row->attachable_id, $project_id ) ) {
+                return new \WP_Error( 'pm_google_forbidden', 'comment' === $row->attachable_type ? __( 'You can only remove Drive files from your own comment.', 'wedevs-project-manager' ) : __( 'You have no permission to change the Drive files of this item.', 'wedevs-project-manager' ), [ 'status' => 403 ] );
             }
             do_action( 'pm_google_drive_file_detached', $row );
 
@@ -263,7 +295,7 @@ class Drive_Controller {
                 ] );
             }
 
-            $row->delete();
+            $store->delete( $row->id );
         }
 
         return [ 'data' => [ 'id' => $id, 'deleted' => true ] ];
@@ -271,9 +303,9 @@ class Drive_Controller {
 
     /** Activity rows the Activities page, Progress and the dashboard already label. */
     private function log_task_activity( $action, $action_type, $task_id, $project_id, $meta ) {
-        $task = Task::find( $task_id );
+        $task = ( new Task_Store() )->read( $task_id );
 
-        Activity::create( [
+        ( new Activity_Store() )->create_item( [
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,

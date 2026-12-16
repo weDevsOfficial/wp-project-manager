@@ -2,31 +2,30 @@
 
 namespace WeDevs\PM\Task\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 use WeDevs\PM\Task\Task_Model_Trait;
-use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\File\Models\File;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Common\Models\Assignee;
-use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Activity\Models\Activity;
-use Carbon\Carbon;
 
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-class Task extends Eloquent {
-    use Model_Events, Task_Model_Trait;
+/**
+ * A task: a pm_tasks row. status, priority, recurrent, payable and complexity
+ * read as their names and task_list as the id of the task's first list, as
+ * the ORM model's accessors gave them to hooks and add-ons; get_prop() reads
+ * the stored value.
+ */
+class Task extends Base_Model {
 
-    protected $table = 'pm_tasks';
+    use Task_Model_Trait;
+
+    const TABLE = 'pm_tasks';
 
     const INCOMPLETE = 0;
     const COMPLETE   = 1;
     const PENDING    = 2;
 
-    protected $fillable = [
+    const FIELDS = [
         'title',
         'description',
         'estimation',
@@ -43,95 +42,43 @@ class Task extends Eloquent {
         'completed_at',
         'parent_id',
         'created_by',
-        'updated_by'
+        'updated_by',
     ];
 
-    protected $dates = ['start_at', 'due_date', 'completed_at'];
+    /**
+     * @param string $key Column, or task_list.
+     *
+     * @return mixed
+     */
+    public function __get( $key ) {
+        $maps = [
+            'status'     => self::$status,
+            'priority'   => self::$priorities,
+            'recurrent'  => self::$recurrency,
+            'payable'    => self::$payability,
+            'complexity' => self::$complexity,
+        ];
 
-    protected $attributes = [
-        'priority' => 1,
-    ];
+        if ( isset( $maps[ $key ] ) ) {
+            $value = (int) $this->get_prop( $key );
 
-    public function scopeCompleted($query) {
-        return $query->where('status', Task::COMPLETE);
+            return array_key_exists( $value, $maps[ $key ] ) ? $maps[ $key ][ $value ] : $maps[ $key ][0];
+        }
+
+        // Read on every access, as the accessor did: the task may be linked after it was loaded.
+        if ( 'task_list' === $key ) {
+            return ( new \WeDevs\PM\Task\DataStore\Task_Store() )->list_id( $this->get_id() );
+        }
+
+        return parent::__get( $key );
     }
 
-    public function scopeIncomplete($query) {
-        return $query->where('status', Task::INCOMPLETE);
+    /**
+     * @param string $key Column, or task_list.
+     *
+     * @return bool
+     */
+    public function __isset( $key ) {
+        return null !== $this->__get( $key );
     }
-
-    public function scopeOverdue( $query ) {
-        $today = Carbon::now();
-        return $query->whereDate('due_date', '<', $today);
-    }
-
-    public function scopeParent( $query ){
-        return $query->where('parent_id', 0);
-    }
-
-    public function task_lists() {
-        return $this->belongsToMany( 'WeDevs\PM\Task_List\Models\Task_List', wedevs_pm_tb_prefix() . 'pm_boardables', 'boardable_id', 'board_id' )
-            ->where( wedevs_pm_tb_prefix() . 'pm_boardables.board_type', 'task_list')
-            ->where( wedevs_pm_tb_prefix() . 'pm_boardables.boardable_type', 'task');
-    }
-
-    public function scopeSubTasks( $query ) {
-        return $query->where( 'parent_id', $this->id );
-    }
-
-    public function boards() {
-        return $this->belongsToMany( 'WeDevs\PM\Common\Models\Board', wedevs_pm_tb_prefix() . 'pm_boardables', 'boardable_id', 'board_id' )
-            ->where( wedevs_pm_tb_prefix() . 'pm_boardables.boardable_type', 'task');
-    }
-
-    public function boardables() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Boardable', 'boardable_id' )->where( 'boardable_type', 'task' );
-    }
-
-    public function sub_boardables() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Boardable', 'boardable_id' )->where( 'boardable_type', 'sub_task' );
-    }
-
-    public function files() {
-        return $this->hasMany( 'WeDevs\PM\File\Models\File', 'fileable_id' )->where( 'fileable_type', 'task' );
-    }
-
-    public function comments() {
-        return $this->hasMany( 'WeDevs\PM\Comment\Models\Comment', 'commentable_id' )->whereIn( 'commentable_type', ['task'] );
-    }
-
-    public function assignees() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Assignee', 'task_id' );
-    }
-    
-    public function user() {
-        return $this->belongsToMany( 'WeDevs\PM\User\Models\User', wedevs_pm_tb_prefix() . 'pm_assignees', 'task_id', 'assigned_to' )
-            ->withPivot('completed_at', 'assigned_at', 'started_at', 'status');
-    }
-
-    public function activities() {
-        return $this->hasMany( 'WeDevs\PM\Activity\Models\Activity', 'resource_id' )->where( 'resource_type', 'task' )->orderBy( 'created_at', 'DESC' );
-    }
-
-    public function projects() {
-        return $this->belongsTo( 'WeDevs\PM\Project\Models\Project', 'project_id');
-    }
-
-    public function task_model( $key = '' ) {
-        return apply_filters( 'wedevs_task_model', $this, $key );
-    }
-
-    public function metas() {
-        return $this->hasMany( 'WeDevs\PM\Common\Models\Meta', 'entity_id' )
-            ->where( 'entity_type', 'task' );
-    }
-
-    public function completer() {
-        return $this->belongsTo( 'WeDevs\PM\User\Models\User', 'completed_by' );
-    }
-
-    public function labels() {
-        return apply_filters( 'wedevs_pm_task_model_labels', $this );
-    }
-
 }

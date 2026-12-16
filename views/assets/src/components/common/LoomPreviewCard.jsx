@@ -64,7 +64,7 @@ export default function LoomPreviewCard({ previewData, loading, url, onRefresh }
     <>
       <div
         className={cn(
-          'rounded-lg border border-pm-border bg-pm-surface max-w-md overflow-hidden cursor-pointer hover:border-pm-accent/40 hover:shadow-sm transition-all'
+          'rounded-lg border border-pm-border bg-pm-surface max-w-md overflow-hidden cursor-pointer hover:border-pm-accent/40 hover:shadow-xs '
         )}
         role="button"
         tabIndex={0}
@@ -80,7 +80,7 @@ export default function LoomPreviewCard({ previewData, loading, url, onRefresh }
           <div className="flex items-center gap-1">
             {onRefresh && (
               <button
-                className="p-0.5 rounded hover:bg-muted text-pm-text-muted/40 hover:text-pm-text-muted transition-colors"
+                className="p-0.5 rounded hover:bg-muted text-pm-text-muted/40 hover:text-pm-text-muted"
                 onClick={(e) => { e.stopPropagation(); onRefresh() }}
                 title={__('Refresh', 'wedevs-project-manager')}
                 aria-label={__('Refresh', 'wedevs-project-manager')}
@@ -104,7 +104,7 @@ export default function LoomPreviewCard({ previewData, loading, url, onRefresh }
                   </div>
                 </div>
                 {/* Bottom gradient bar with author + duration */}
-                <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/70 to-transparent px-2.5 pb-2 pt-6">
+                <div className="absolute bottom-0 left-0 right-0 bg-linear-to-t/srgb from-black/70 to-transparent px-2.5 pb-2 pt-6">
                   <div className="flex items-center justify-between">
                     {previewData.author_name && (
                       <span className="flex items-center gap-1 text-[14px] text-white/80 font-medium">

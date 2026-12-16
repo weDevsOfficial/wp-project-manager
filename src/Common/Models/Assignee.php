@@ -2,17 +2,20 @@
 
 namespace WeDevs\PM\Common\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\User\Models\User;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Assignee extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    use Model_Events;
+/**
+ * A pm_assignees row: a user assigned to a task.
+ */
+class Assignee extends Base_Model {
 
-    protected $table = 'pm_assignees';
+    const TABLE = 'pm_assignees';
 
-    protected $fillable = [
+    const FIELDS = [
         'task_id',
         'assigned_to',
         'status',
@@ -21,14 +24,17 @@ class Assignee extends Eloquent {
         'completed_at',
         'created_by',
         'updated_by',
-        'project_id'
+        'project_id',
     ];
 
-    protected $dates = [
-        'assigned_at', 'started_at', 'completed_at'
-    ];
+    /**
+     * @param array|object $data Row.
+     */
+    public function __construct( $data = [] ) {
+        parent::__construct( $data );
 
-    public function assigned_user() {
-        return $this->belongsTo( 'WeDevs\PM\User\Models\User', 'assigned_to' );
+        if ( isset( $this->data['id'] ) ) {
+            $this->data['id'] = (int) $this->data['id'];
+        }
     }
 }

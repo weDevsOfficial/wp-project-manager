@@ -48,7 +48,6 @@ views/assets/css/Single Task Page.json
 views/assets/vendor/wp-hooks/wp-hooks.js
 /zipfile
 wp-project-manager.zip
-/composer-scripts
 /phpcs-xml
 api-schema.json
 
@@ -69,3 +68,34 @@ QA
 QA-*.md
 UI_REDESIGN_PLAN.md
 /db/seeds/TaskListTableSeeder.php
+
+# Build and editor configs (the shipped plugin needs none of them)
+components.json
+composer.json
+jsconfig.json
+pnpm-lock.yaml
+pnpm-workspace.yaml
+postcss.config.js
+tailwind.config.js
+.wp-env.json
+/docs
+/.playwright-mcp
+/playwright-report
+/test-results
+
+# Test suites, docs and CI files inside Composer packages
+vendor/**/tests
+vendor/**/test
+vendor/**/docs
+vendor/**/.github
+vendor/**/.circleci
+vendor/**/.travis
+vendor/**/bin/install-wp-tests.sh
+vendor/**/.phpcs.xml
+vendor/**/phpcs.xml.dist
+vendor/**/.php-cs-fixer.dist.php
+vendor/**/.doctrine-project.json
+vendor/**/phpunit.xml
+vendor/**/phpunit.xml.dist
+**/*.sublime-workspace
+**/*.sublime-project

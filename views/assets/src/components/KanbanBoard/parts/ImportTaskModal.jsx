@@ -25,7 +25,7 @@ import { ScrollArea } from "@components/ui/scroll-area";
 import { Import, Loader2 } from "lucide-react";
 
 
-export default function ImportTaskModal({ open, onOpenChange, projectId, boardId, onImport }) {
+export default function ImportTaskModal({ open, onOpenChange, projectId, boardId, onImport, canPick = () => true }) {
   const [taskLists, setTaskLists] = useState([]);
   const [selectedList, setSelectedList] = useState("");
   const [tasks, setTasks] = useState([]);
@@ -65,7 +65,7 @@ export default function ImportTaskModal({ open, onOpenChange, projectId, boardId
       })
       .then((res) => {
         const d = res?.data ?? res;
-        setTasks(Array.isArray(d) ? d : Object.values(d || {}));
+        setTasks((Array.isArray(d) ? d : Object.values(d || {})).filter(canPick));
       })
       .catch(() => setTasks([]))
       .finally(() => setLoadingTasks(false));

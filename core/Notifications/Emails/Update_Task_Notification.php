@@ -6,6 +6,7 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 * Email Notification When a new project created
 */
 use WeDevs\PM\Core\Notifications\Email;
+use WeDevs\PM\Project\DataStore\Project_Store;
 
 class Update_Task_Notification extends Email {
     
@@ -19,21 +20,24 @@ class Update_Task_Notification extends Email {
         $task_raw = wedevs_pm_get_tasks( [ 'id' => $task->id ] );
         $task_raw = $task_raw['data'];
 
-        $task->load('assignees.assigned_user', 'projects.managers', 'updater');
+        $project = ( new Project_Store() )->read( $task->project_id );
         $users = array();
         
-        foreach ($task->assignees->toArray() as $assignee ) {
+        foreach ( ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->query( [ 'where' => [ 'task_id' => $task->id ] ] ) as $row ) {
+            $assignee = $row->to_array();
+
             if( $this->is_enable_user_notification( $assignee['assigned_to'] ) ){
                 if( $this->is_enable_user_notification_for_notification_type( $assignee['assigned_to'] , '_cpm_email_notification_update_task' ) ){
-                    $users[] = $assignee['assigned_user']['user_email'];
+                    $user    = get_userdata( (int) $assignee['assigned_to'] );
+                    $users[] = $user ? $user->user_email : null;
                 }
             }
         }
 
         if( $this->notify_manager() ){
-            foreach ( $task->projects->managers->toArray() as $u ) {
-                if( !in_array($u['user_email'], $users )){
-                    $users[] = $u['user_email'];
+            foreach ( ( $project ? ( new Project_Store() )->manager_emails( $project->id ) : [] ) as $email ) {
+                if( !in_array( $email, $users ) ){
+                    $users[] = $email;
                 }
             }
         }

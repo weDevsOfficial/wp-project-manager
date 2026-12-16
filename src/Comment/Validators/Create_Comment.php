@@ -14,7 +14,7 @@ class Create_Comment extends Abstract_Validator {
 
     public function rules() {
         return [
-            'content'    => 'required',
+            'content'    => 'required|max:65535,bytes',
             'project_id' => 'required'
         ];
     }

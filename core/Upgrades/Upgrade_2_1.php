@@ -1,7 +1,7 @@
 <?php
 namespace WeDevs\PM\Core\Upgrades;
 
-use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WP_Background_Process;
 
 /**
@@ -57,22 +57,17 @@ class Upgrade_2_1 extends WP_Background_Process {
     }
 
     public function migrate_complete_tasks() {
-        $tasks = Task::with('assignees')->where('status', 1)->get();
-        $tasks->map(function ($task) {
-            $completed_by = $task->assignees->filter( function( $assignee ) {
-                return $assignee->completed_at != null;
-            })->first();
+        $store = new Task_Store();
+
+        foreach ( $store->query( [ 'where' => [ 'status' => 1 ] ] ) as $task ) {
+            $completed_by = ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->find_first( [ 'task_id' => $task->id ], 'id', 'ASC', ' AND completed_at IS NOT NULL' );
             
             if ( ! empty($completed_by) ) {
-                $task->completed_by = $completed_by->assigned_to;
-                $task->completed_at = $completed_by->completed_at;
+                $store->update_item( $task, [ 'completed_by' => $completed_by->assigned_to, 'completed_at' => $completed_by->completed_at ] );
             } else {
-                $task->completed_by = $task->updated_by;
-                $task->completed_at = $task->updated_at;
+                $store->update_item( $task, [ 'completed_by' => $task->updated_by, 'completed_at' => $task->updated_at ] );
             }
-            $task->save();
-
-        });
+        }
 
     }
 

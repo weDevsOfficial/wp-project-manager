@@ -6,7 +6,6 @@ namespace WeDevs\PM\Core\Notifications\Emails;
 * Email Notification When a new project created
 */
 use WeDevs\PM\Core\Notifications\Email;
-use WeDevs\PM\Project\Models\Project;
 
 class Update_Message_Notification extends Email {
     
@@ -24,7 +23,7 @@ class Update_Message_Notification extends Email {
         $message            = $message['data'];
         $project_id         = $message['project_id'];
         $project            = wedevs_pm_get_projects( ['id' => $project_id, 'with' => 'assignees'] );
-        $project            = $project['data']; //Project::with('assignees', 'managers')->find( $request['project_id'] );
+        $project            = $project['data'];;
         $message['project'] = $project;
         $users              = [];
         $notify_users       = is_array( $request['notify_users'] )
@@ -39,7 +38,12 @@ class Update_Message_Notification extends Email {
         foreach ($notify_users as $u ) {
             if( $this->is_enable_user_notification( $u ) ){
                 if( $this->is_enable_user_notification_for_notification_type( $u, '_cpm_email_notification_new_message' ) ){
-                    $users[] = $project_users[$u]->email;
+                    // Members only, and only those who may see the discussion (private ones), as the comment emails.
+                    if ( empty( $project_users[ $u ] ) || ! $this->can_user_view_commentable( $u, [ 'commentable_type' => 'discussion_board', 'commentable_id' => $message['id'], 'project_id' => $project_id ] ) ) {
+                        continue;
+                    }
+                    // Read from the user: response emails are blanked for non-managers.
+                    $users[] = get_the_author_meta( 'user_email', $project_users[$u]->id );
                 }
             }
         }

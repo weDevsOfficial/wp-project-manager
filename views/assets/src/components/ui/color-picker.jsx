@@ -74,7 +74,7 @@ const ColorPicker = React.forwardRef(function ColorPicker(
           type="button"
           disabled={disabled}
           className={cn(
-            'inline-flex items-center gap-2 h-8 px-2 rounded-md border border-pm-border bg-pm-surface hover:border-pm-accent/50 transition-colors text-sm disabled:opacity-50 disabled:cursor-not-allowed',
+            'inline-flex items-center gap-2 h-8 px-2 rounded-md border border-pm-border bg-pm-surface hover:border-pm-accent/50 text-sm disabled:opacity-50 disabled:cursor-not-allowed',
             className
           )}
         >
@@ -121,7 +121,7 @@ const ColorPicker = React.forwardRef(function ColorPicker(
                     type="button"
                     onClick={() => selectPreset(c)}
                     className={cn(
-                      'w-5 h-5 rounded border transition-transform hover:scale-125',
+                      'w-5 h-5 rounded border hover:scale-125',
                       selected ? 'border-pm-text scale-110' : 'border-pm-border/60'
                     )}
                     style={{ backgroundColor: c }}
@@ -139,7 +139,7 @@ const ColorPicker = React.forwardRef(function ColorPicker(
                 type="button"
                 size="sm"
                 variant="ghost"
-                className="h-11 text-xs"
+                className="h-8 px-3 text-[13px]"
                 onClick={clear}
               >
                 {__('Clear', 'wedevs-project-manager')}
@@ -149,7 +149,7 @@ const ColorPicker = React.forwardRef(function ColorPicker(
               type="button"
               size="sm"
               variant="outline"
-              className="h-11 text-xs"
+              className="h-8 px-3 text-[13px]"
               onClick={() => setOpen(false)}
             >
               {__('Close', 'wedevs-project-manager')}

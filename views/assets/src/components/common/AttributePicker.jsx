@@ -20,14 +20,14 @@ import { cn } from '@lib/utils'
 // picker (dates, assignees, estimate) still look like it. `filled` is false
 // for an empty value, which draws the dashed border.
 export const attributeChipClass = (filled) => cn(
-  'inline-flex items-center gap-1 min-w-0 max-w-full min-h-[26px] px-1.5 py-0.5 rounded border text-sm transition-colors hover:text-pm-accent hover:border-pm-accent/30 disabled:opacity-50',
+  'inline-flex items-center gap-1 min-w-0 max-w-full min-h-[26px] px-1.5 py-0.5 rounded border text-sm hover:text-pm-accent hover:border-pm-accent/30 disabled:opacity-50',
   filled ? 'border-pm-border/50 text-pm-text-primary' : 'border-dashed border-pm-border/50 text-pm-text-muted',
 )
 
 // Same box as the chip, coloured, for values that are a state (Status, Privacy).
 // Hover keeps the state colour and borrows the chip's accent border.
 export const attributePillClass = (tone) => cn(
-  'inline-flex items-center gap-1.5 min-h-[26px] px-1.5 py-0.5 rounded border text-sm font-medium transition-colors hover:border-pm-accent/30',
+  'inline-flex items-center gap-1.5 min-h-[26px] px-1.5 py-0.5 rounded border text-sm font-medium hover:border-pm-accent/30',
   tone === 'green' && 'bg-emerald-50 border-emerald-200 text-emerald-700',
   tone === 'amber' && 'bg-amber-50 border-amber-200 text-amber-700',
 )
@@ -121,6 +121,7 @@ export default function AttributePicker({
             type="button"
             data-testid="pm-attribute-picker-trigger"
             disabled={saving}
+            aria-busy={saving || undefined}
             className={cn(attributeChipClass(!!selected), triggerClassName)}
           >
             {saving ? (
@@ -148,7 +149,7 @@ export default function AttributePicker({
                   type="button"
                   onClick={() => choose(null)}
                   className={cn(
-                    'w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left text-foreground hover:bg-muted/50 transition-colors',
+                    'w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left text-foreground hover:bg-muted/50 ',
                     !selected && 'bg-pm-accent/5 text-pm-accent font-medium',
                   )}
                 >
@@ -165,7 +166,7 @@ export default function AttributePicker({
                     data-testid="pm-attribute-picker-option"
                     onClick={() => choose(o)}
                     className={cn(
-                      'w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left text-foreground hover:bg-muted/50 transition-colors',
+                      'w-full flex items-center gap-2 px-2 py-1.5 rounded text-sm text-left text-foreground hover:bg-muted/50 ',
                       isSelected && 'bg-pm-accent/5 text-pm-accent font-medium',
                     )}
                   >
@@ -188,7 +189,7 @@ export default function AttributePicker({
                   <button
                     type="button"
                     onClick={() => { setOpen(false); onClear() }}
-                    className="w-full text-left text-sm px-2 py-1.5 rounded text-destructive hover:bg-destructive/10 transition-colors"
+                    className="w-full text-left text-sm px-2 py-1.5 rounded text-destructive hover:bg-destructive/10"
                   >
                     {clearLabel}
                   </button>
@@ -206,7 +207,7 @@ export default function AttributePicker({
                 aria-label={create.placeholder}
                 aria-required="true"
                 aria-invalid={error ? 'true' : undefined}
-                className={cn('h-7 text-sm', error && 'border-red-500 focus-visible:border-red-500')}
+                className={cn('h-8 text-sm', error && 'border-red-500 focus-visible:border-red-500')}
                 autoFocus
                 disabled={busy}
                 onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submitCreate() } }}
@@ -214,12 +215,11 @@ export default function AttributePicker({
               {error && <p className="text-[12px] text-red-500" role="alert">{error}</p>}
               {create.extra}
               <div className="flex gap-1">
-                <Button size="sm" className="h-11 text-[14px]" onClick={submitCreate} disabled={busy}>
-                  {busy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  {__('Add', 'wedevs-project-manager')}
-                </Button>
-                <Button size="sm" variant="outline" className="h-11 text-[14px]" onClick={resetCreate} disabled={busy}>
+                <Button size="sm" variant="outline" className="h-8 px-3 text-[13px]" onClick={resetCreate} disabled={busy}>
                   {__('Cancel', 'wedevs-project-manager')}
+                </Button>
+                <Button size="sm" className="h-8 px-3 text-[13px]" onClick={submitCreate} busy={busy}>
+                  {__('Add', 'wedevs-project-manager')}
                 </Button>
               </div>
             </div>
@@ -241,7 +241,7 @@ export default function AttributePicker({
         <button
           type="button"
           onClick={onClear}
-          className="inline-flex items-center text-pm-text-muted hover:text-destructive transition-colors"
+          className="inline-flex items-center text-pm-text-muted hover:text-destructive"
           title={clearLabel || __('Remove', 'wedevs-project-manager')}
           aria-label={clearLabel || __('Remove', 'wedevs-project-manager')}
         >

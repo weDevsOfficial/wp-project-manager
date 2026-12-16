@@ -4,13 +4,27 @@ namespace WeDevs\PM\Google_Workspace\Controllers;
 use WP_REST_Request;
 use WeDevs\PM\Google_Workspace\Google_Service;
 use WeDevs\PM\Google_Workspace\Google_Client;
+use WeDevs\PM\REST\RestController;
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
 /**
  * Per-user OAuth connection: consent URL, status, disconnect.
  */
-class OAuth_Controller {
+class OAuth_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'google-workspace/status', 'status', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'google-workspace/auth-url', 'auth_url', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'POST', 'google-workspace/disconnect', 'disconnect', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'POST', 'google-workspace/my-prefs', 'save_my_prefs', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+    }
+
 
     public function status( WP_REST_Request $request ) {
         $conn = Google_Service::user_connection( get_current_user_id() );

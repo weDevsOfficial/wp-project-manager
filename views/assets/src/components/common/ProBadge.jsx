@@ -24,7 +24,7 @@ export default function ProBadge({ label, className = '', hover = false, interac
   // badge rather than a dead button.
   if (!pmCanSeeUpgrade()) return null
 
-  const baseClass = `inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded bg-pm-accent/10 text-pm-accent transition-all ${hover ? 'opacity-0 group-hover:opacity-100' : ''} ${className}`
+  const baseClass =`inline-flex items-center gap-0.5 text-[11px] font-medium px-1.5 py-0.5 rounded bg-pm-accent/10 text-pm-accent ${hover ?'opacity-0 group-hover:opacity-100':''} ${className}`
   const content = (
     <>
       <Crown className="h-3 w-3" />

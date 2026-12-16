@@ -21,6 +21,12 @@ const getDueDateOptions = () => [
   { id: "no_due_date", title: __("No Due Date", 'wedevs-project-manager') },
 ];
 
+// Order-free key of a filter set, so null (nothing applied) equals an empty draft.
+const filterKey = (f) => JSON.stringify([
+  ...["users", "lists", "labels", "types"].map((k) => (f?.[k] || []).map(String).sort()),
+  ...["dueDate", "status", "priority", "milestone"].map((k) => String(f?.[k] ?? "").trim()),
+]);
+
 export default function FilterPanel({
   open,
   onClose,
@@ -29,6 +35,8 @@ export default function FilterPanel({
   onFilter,
   onClear,
   onActiveCountChange,
+  appliedFilters = null,
+  busy = false,
 }) {
   const DUE_DATE_OPTIONS = useMemo(() => getDueDateOptions(), []);
   const [userId, setUserId] = useState("");
@@ -88,19 +96,24 @@ export default function FilterPanel({
     onActiveCountChange?.(activeCount)
   }, [activeCount, onActiveCountChange])
 
+  const draft = {
+    users: userId ? [userId] : [],
+    lists: listId ? [listId] : [],
+    dueDate,
+    status,
+    // "0" is Low, a real choice, so it is passed through as a string and
+    // only the empty string means "no priority filter".
+    priority,
+    labels: labelId ? [Number(labelId)] : [],
+    types: typeId ? [Number(typeId)] : [],
+    milestone: milestoneId ? Number(milestoneId) : "",
+  };
+  const appliedKey = filterKey(appliedFilters);
+  const unchanged = filterKey(draft) === appliedKey;
+
   const handleApply = () => {
-    onFilter({
-      users: userId ? [userId] : [],
-      lists: listId ? [listId] : [],
-      dueDate,
-      status,
-      // "0" is Low, a real choice, so it is passed through as a string and
-      // only the empty string means "no priority filter".
-      priority,
-      labels: labelId ? [Number(labelId)] : [],
-      types: typeId ? [Number(typeId)] : [],
-      milestone: milestoneId ? Number(milestoneId) : "",
-    });
+    if (busy) return;
+    onFilter(draft);
   };
 
   const handleClear = () => {
@@ -244,11 +257,11 @@ export default function FilterPanel({
           </SelectContent>
         </Select>
       )}
-      <Button size="sm" className="h-11 text-sm gap-1" onClick={handleApply}>
+      <Button size="sm" className="h-11 text-sm gap-1" onClick={handleApply} busy={busy} disabled={unchanged}>
         <Filter className="h-4 w-4" />
         {__("Apply", 'wedevs-project-manager')}
       </Button>
-      {activeCount > 0 && (
+      {(activeCount > 0 || appliedKey !== filterKey(null)) && (
         <Button variant="outline" size="sm" className="h-11 text-sm gap-1" onClick={handleClear}>
           <X className="h-3.5 w-3.5" />
           {__("Clear", 'wedevs-project-manager')}

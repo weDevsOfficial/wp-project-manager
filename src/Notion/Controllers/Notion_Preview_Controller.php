@@ -3,7 +3,8 @@
 namespace WeDevs\PM\Notion\Controllers;
 
 use WP_REST_Request;
-use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\Settings\DataStore\Settings_Store;
+use WeDevs\PM\REST\RestController;
 
 /**
  * Notion Preview Controller
@@ -11,7 +12,19 @@ use WeDevs\PM\Settings\Models\Settings;
  * Handles fetching Notion page/database preview data via the Notion API.
  * Requires an internal integration token for all requests.
  */
-class Notion_Preview_Controller {
+class Notion_Preview_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'POST', 'notion/preview', 'preview', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'notion/batch-preview', 'batch_preview', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+        $this->route( 'POST', 'notion/test-connection', 'test_connection', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+    }
+
 
     /**
      * Notion API version header value.
@@ -24,9 +37,7 @@ class Notion_Preview_Controller {
      * @return string|false
      */
     private function get_saved_token() {
-        $setting = Settings::where( 'key', 'notion_access_token' )
-            ->whereNull( 'project_id' )
-            ->first();
+        $setting = ( new Settings_Store() )->find_global( 'notion_access_token' );
 
         if ( $setting && ! empty( $setting->value ) ) {
             return $setting->value;
@@ -41,9 +52,7 @@ class Notion_Preview_Controller {
      * @return bool
      */
     private function is_previews_enabled() {
-        $setting = Settings::where( 'key', 'notion_enable_previews' )
-            ->whereNull( 'project_id' )
-            ->first();
+        $setting = ( new Settings_Store() )->find_global( 'notion_enable_previews' );
 
         if ( $setting ) {
             return ! in_array( $setting->value, [ false, 'false', '0', 0 ], true );

@@ -1,10 +1,10 @@
 <?php
 
 use WeDevs\PM\Pusher\Core\Pusher\Pusher;
-use WeDevs\PM\task\Helper\Task;
+use WeDevs\PM\Task\Helper\Task;
 use WeDevs\PM\Task_List\Helper\Task_List;
 use WeDevs\PM\Project\Helper\Project;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 
 /**
  * Whether Pusher notification links should target the WP admin backend.
@@ -40,12 +40,16 @@ function wedevs_pm_pusher_normalize_user_ids( $value ) {
     return array_values( array_unique( $ids ) );
 }
 
-function wedevs_pm_pusher_has_task_update_content( $model ) {
+function wedevs_pm_pusher_has_task_update_content( $model, $old = null ) {
 
-    $content = [];
-    $original = $model->getOriginal();
+    $content  = [];
+    $original = $old ? $old->to_array() : $model->to_array();
+    // Changed columns, as the ORM's getDirty() gave them at the updated event.
+    $dirty    = array_filter( $model->to_array(), function ( $value, $key ) use ( $original ) {
+        return ! array_key_exists( $key, $original ) || (string) $value !== (string) $original[ $key ];
+    }, ARRAY_FILTER_USE_BOTH );
 
-    foreach ( $model->getDirty() as $key => $value ) {
+    foreach ( $dirty as $key => $value ) {
         switch ( $key ) {
             case 'title':
                 $content['title'] = $value;
@@ -168,22 +172,21 @@ function wedevs_pm_pusher_update_task_status( $new, $old, $task ) {
     ));
 }
 
-function wedevs_pm_pusher_update_task( $model ) {
+function wedevs_pm_pusher_update_task( $model, $old = null ) {
     if ( ! wedevs_pm_pusher_is_event_enabled( 'task_update' ) ) {
         return;
     }
 
-    $class_name = class_basename( $model );
+    $class_name = basename( str_replace( '\\', '/', is_object( $model ) ? get_class( $model ) : $model ) );
 
     if ( $class_name != 'Task' ) {
         return;
     }
 
-    $original = $model->getOriginal();
-    $task     = wedevs_pm_get_task( $original['id'] );
+    $task     = wedevs_pm_get_task( $model->id );
     $task     = $task['data'];
 
-    $content = wedevs_pm_pusher_has_task_update_content( $model );
+    $content = wedevs_pm_pusher_has_task_update_content( $model, $old );
 
     foreach ( $content as $cont_type => $cont_value ) {
         if ( empty( $cont_value ) ) {
@@ -254,7 +257,7 @@ function wedevs_pm_pusher_after_new_comment( $comment, $params ) {
 
     // A reply points at its thread's task, list, file or discussion.
     if ( 'comment' === $type ) {
-        $root = \WeDevs\PM\Comment\Models\Comment::parent_comment( intval( $params['commentable_id'] ) );
+        $root = ( new \WeDevs\PM\Comment\DataStore\Comment_Store() )->parent_comment( intval( $params['commentable_id'] ) );
 
         if ( ! $root ) {
             return;
@@ -274,8 +277,9 @@ function wedevs_pm_pusher_after_new_comment( $comment, $params ) {
             break;
 
         case 'task':
-            $task  = Task::get_results([ 'id' =>  $params['commentable_id']]);
-            $title = $task['data']['title'];
+            // The store also reads sub-tasks, which the task helper leaves out.
+            $task  = ( new \WeDevs\PM\Task\DataStore\Task_Store() )->read( intval( $params['commentable_id'] ) );
+            $title = $task ? $task->title : '';
 
             $url   = wedevs_pm_pusher_task_url( $params['project_id'], false, $params['commentable_id'] );
             $on    = __( 'task', 'wedevs-project-manager' );
@@ -288,12 +292,16 @@ function wedevs_pm_pusher_after_new_comment( $comment, $params ) {
             break;
 
         case 'discussion_board':
-            $discuss = Discussion_Board::find( $params['commentable_id'] );
-            $title     = $discuss->title;
+            $discuss = ( new Discussion_Board_Store() )->read( $params['commentable_id'] );
+            $title     = $discuss ? $discuss->title : '';
 
             $url = wedevs_pm_pusher_message_url( $params['project_id'], $params['commentable_id'] );
             $on = __( 'discussion board', 'wedevs-project-manager' );
             break;
+
+        // Milestones and other types have no page to link to: no notification.
+        default:
+            return;
     }
 
     $event    = wedevs_pm_pusher_get_event( 'new_comment' );
@@ -346,38 +354,46 @@ function wedevs_pm_pusher_after_update_comment( $comment, $params ) {
         return;
     }
 
-    $type = $comment['data']['commentable_type'];
-    $creator = $comment['data']['creator']['data']['display_name'];
+    $type           = $comment['data']['commentable_type'] ?? '';
+    $creator        = $comment['data']['creator']['data']['display_name'] ?? '';
+    $commentable_id = (int) ( $comment['data']['commentable_id'] ?? ( $commentable_id ?? 0 ) );
+    $title          = '';
+    $url            = '';
+    $on             = '';
 
     switch ( $type ) {
         case 'task_list':
 
-            $task_list = Task_List::get_results([ 'id' =>  $params['commentable_id']]);
-            $title     = $task_list['data']['title'];
-            $url       = wedevs_pm_pusher_task_list_url( $params['project_id'], $params['commentable_id'] );
+            $task_list = Task_List::get_results([ 'id' =>  $commentable_id]);
+            $title     = $task_list['data']['title'] ?? '';
+            $url       = wedevs_pm_pusher_task_list_url( $params['project_id'], $commentable_id );
             $on        = __( 'task list', 'wedevs-project-manager' );
             break;
 
         case 'task':
 
-            $task  = Task::get_results([ 'id' =>  $params['commentable_id']]);
-            $title = $task['data']['title'];
-            $url   = wedevs_pm_pusher_task_url( $params['project_id'], false, $params['commentable_id'] );
+            $task  = ( new \WeDevs\PM\Task\DataStore\Task_Store() )->read( intval( $commentable_id ) );
+            $title = $task ? $task->title : '';
+            $url   = wedevs_pm_pusher_task_url( $params['project_id'], false, $commentable_id );
             $on    = __( 'task', 'wedevs-project-manager' );
             break;
 
         case 'file':
-            $url   = wedevs_pm_pusher_file_url( $params['project_id'], $params['commentable_id'] );
+            $url   = wedevs_pm_pusher_file_url( $params['project_id'], $commentable_id );
             $title = $on = __( 'file', 'wedevs-project-manager' );
             break;
 
         case 'discussion_board':
 
-            $discuss = Discussion_Board::find( $params['commentable_id'] );
-            $title   = $discuss->title;
-            $url     = wedevs_pm_pusher_message_url( $params['project_id'], $params['commentable_id'] );
+            $discuss = ( new Discussion_Board_Store() )->read( $commentable_id );
+            $title   = $discuss ? $discuss->title : '';
+            $url     = wedevs_pm_pusher_message_url( $params['project_id'], $commentable_id );
             $on      = __( 'discussion board', 'wedevs-project-manager' );
             break;
+
+        // Milestones and other types have no page to link to: no notification.
+        default:
+            return;
     }
 
     $event    = wedevs_pm_pusher_get_event( 'new_comment' );
@@ -467,7 +483,7 @@ function wedevs_pm_pusher_after_new_message( $message, $params, $discussion_boar
 
     $event    = wedevs_pm_pusher_get_event( 'message_create' );
     $channels = [];
-    $creator  = $discussion_board->creator->display_name;
+    $creator  = (string) get_the_author_meta( 'display_name', (int) $discussion_board->created_by );
     $title    = $discussion_board->title;
 
     $users = wedevs_pm_pusher_normalize_user_ids( $params['notify_users'] ?? null );
@@ -515,7 +531,7 @@ function wedevs_pm_pusher_after_update_message( $mesage, $params, $discussion_bo
     $event    = wedevs_pm_pusher_get_event( 'message_update' );
     $channels = [];
 
-    $updater = $discussion_board->updater->display_name;
+    $updater = (string) get_the_author_meta( 'display_name', (int) $discussion_board->updated_by );
     $title   = $discussion_board->title;
 
     $users = wedevs_pm_pusher_normalize_user_ids( $params['notify_users'] ?? null );

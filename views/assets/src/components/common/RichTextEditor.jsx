@@ -2,17 +2,11 @@ import { __ } from '@wordpress/i18n';
 import React, { useEffect, useCallback, useState, useRef, forwardRef, useImperativeHandle } from 'react'
 import { useEditor, EditorContent, ReactRenderer } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import Underline from '@tiptap/extension-underline'
-import Link from '@tiptap/extension-link'
-import Placeholder from '@tiptap/extension-placeholder'
+import { Placeholder } from '@tiptap/extensions'
 import Mention from '@tiptap/extension-mention'
 import Image from '@tiptap/extension-image'
-import Table from '@tiptap/extension-table'
-import TableRow from '@tiptap/extension-table-row'
-import TableHeader from '@tiptap/extension-table-header'
-import TableCell from '@tiptap/extension-table-cell'
-import TextStyle from '@tiptap/extension-text-style'
-import Color from '@tiptap/extension-color'
+import { Table, TableRow, TableHeader, TableCell } from '@tiptap/extension-table'
+import { TextStyle, Color } from '@tiptap/extension-text-style'
 import Highlight from '@tiptap/extension-highlight'
 import TextAlign from '@tiptap/extension-text-align'
 import { cn } from '@lib/utils'
@@ -208,7 +202,6 @@ const MentionList = forwardRef(({ items, command, clientRect, editorElement }, r
             background: i === selectedIndex ? 'hsl(var(--accent))' : 'transparent',
             color: i === selectedIndex ? 'hsl(var(--accent-foreground))' : 'hsl(var(--popover-foreground))',
             outline: 'none',
-            transition: 'background 0.1s',
           }}
           onMouseEnter={(e) => {
             if (i !== selectedIndex) {
@@ -240,9 +233,6 @@ function buildMentionExtension(usersRef) {
   return Mention.configure({
     HTMLAttributes: {
       class: 'mention',
-    },
-    renderLabel({ options, node }) {
-      return `${options.suggestion.char}${node.attrs.label ?? node.attrs.id}`
     },
     suggestion: {
       char: '@',
@@ -307,15 +297,17 @@ export default function RichTextEditor({
   useEffect(() => { usersRef.current = users || [] }, [users])
 
   const extensions = useRef([
-    StarterKit.configure({}),
+    // StarterKit 3 bundles Link and Underline; TrailingNode stays off so saved HTML matches v2.
+    StarterKit.configure({
+      trailingNode: false,
+      link: {
+        openOnClick: false,
+        autolink: true,
+        HTMLAttributes: { class: 'text-pm-accent underline' },
+      },
+    }),
     TaskList,
     TaskItem,
-    Underline,
-    Link.configure({
-      openOnClick: false,
-      autolink: true,
-      HTMLAttributes: { class: 'text-pm-accent underline' },
-    }),
     Placeholder.configure({ placeholder }),
     Image.configure({ inline: false, allowBase64: false }),
     Table.configure({ resizable: true, HTMLAttributes: { class: 'pm-rte-table' } }),
@@ -334,10 +326,12 @@ export default function RichTextEditor({
     content,
     editable,
     autofocus,
+    // Toolbar active states read the editor on render.
+    shouldRerenderOnTransaction: true,
     editorProps: {
       attributes: {
         class: cn(
-          'prose prose-sm max-w-none focus:outline-none text-foreground',
+          'prose prose-sm max-w-none focus:outline-hidden text-foreground',
           '[&>*:first-child]:mt-0 [&>*:last-child]:mb-0',
           '[&_table]:border-collapse [&_table]:w-full [&_table]:my-2',
           '[&_th]:border [&_th]:border-border [&_th]:bg-pm-surface-muted [&_th]:p-2 [&_th]:font-semibold',
@@ -359,19 +353,20 @@ export default function RichTextEditor({
   editorRef.current = editor
 
   useEffect(() => {
-    if (editor && content !== editor.getHTML()) {
-      editor.commands.setContent(content, false)
+    // Leaving the screen can destroy the editor before this runs; getHTML() would then throw.
+    if (editor && !editor.isDestroyed && content !== editor.getHTML()) {
+      editor.commands.setContent(content, { emitUpdate: false })
     }
   }, [content])
 
   const emitCurrentHtml = useCallback(() => {
-    if (!editor) return
+    if (!editor || editor.isDestroyed) return
 
     onChange?.(editor.getHTML())
 
     if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
       window.requestAnimationFrame(() => {
-        onChange?.(editor.getHTML())
+        if (!editor.isDestroyed) onChange?.(editor.getHTML())
       })
     }
   }, [editor, onChange])

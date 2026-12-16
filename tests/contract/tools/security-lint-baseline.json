@@ -1,0 +1,50 @@
+[
+  {
+    "key": "free:views/assets/src/components/ui/chart.jsx",
+    "class": "XSS_REACT",
+    "code": "dangerouslySetInnerHTML={{",
+    "reason": "shadcn chart <style>: CSS variables from ChartContainer configs, whose colors are code constants (ProjectOverview, TaskPerformanceCard)."
+  },
+  {
+    "key": "pro:views/assets/src/components/ui/chart.jsx",
+    "class": "XSS_REACT",
+    "code": "dangerouslySetInnerHTML={{",
+    "reason": "shadcn chart <style>: CSS variables from ChartContainer configs, whose colors are code constants (ProReportsPage BAR_COLORS and hex literals)."
+  },
+  {
+    "key": "free:views/assets/src/lib/google-links.js",
+    "class": "XSS_REACT",
+    "code": "top.innerHTML = iconHtml('meet')",
+    "reason": "iconHtml() returns a constant SVG from the ICONS map; the comment's title and href go in through textContent / setAttribute."
+  },
+  {
+    "key": "free:views/assets/src/lib/google-links.js",
+    "class": "XSS_REACT",
+    "code": "a.insertAdjacentHTML('afterbegin', iconHtml(kind))",
+    "reason": "kind comes from driveKind(), which only returns fixed ICONS keys; the markup is a constant SVG."
+  },
+  {
+    "key": "free:core/WP/Enqueue_Scripts.php",
+    "class": "USER_OBJECT_EXPOSURE",
+    "code": "'current_user' => wp_get_current_user(),",
+    "reason": "The viewer's own user in PM_Vars; user_pass and user_activation_key are unset from it a few lines below before localizing."
+  },
+  {
+    "key": "free:src/Google_Workspace/Loader.php",
+    "class": "CSRF_HANDLER",
+    "code": "add_action( 'admin_post_pm_google_oauth_callback', [ $this, 'handle_oauth_callback' ] );",
+    "reason": "Per-user OAuth callback: logged-in only, state carries a wp_verify_nonce bound to the current user id, and it stores only the caller's own token, so no capability applies."
+  },
+  {
+    "key": "pro:core/Upgrades/Upgrade_3_0.php",
+    "class": "SQLI",
+    "code": "$existing = $wpdb->get_results( \"SHOW COLUMNS FROM {$table} LIKE '{$column}'\" );",
+    "reason": "DDL helper add_new_column(): table and column names are code literals passed by upgrade code (no caller today); identifiers cannot be placeholders."
+  },
+  {
+    "key": "pro:core/Upgrades/Upgrade_3_0.php",
+    "class": "SQLI",
+    "code": "$wpdb->query( $sql );",
+    "reason": "Same DDL helper add_new_column(): ALTER TABLE built from code-supplied identifiers, never from a request."
+  }
+]

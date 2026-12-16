@@ -110,7 +110,7 @@ export function GlobalSearch({ variant = 'topbar' }) {
             type="button"
             data-testid="pm-search-trigger"
             onClick={() => setOpen(true)}
-            className="hidden md:flex items-center gap-2 h-8 w-56 lg:w-64 px-3 rounded-md border border-pm-border bg-pm-surface-muted text-sm text-pm-text-muted hover:bg-muted/60 transition-colors"
+            className="hidden md:flex items-center gap-2 h-8 w-56 lg:w-64 px-3 rounded-md border border-pm-border bg-pm-surface-muted text-sm text-pm-text-muted hover:bg-muted/60"
           >
             <Search className="h-4 w-4 shrink-0" />
             <span className="flex-1 text-left truncate">

@@ -1,13 +1,18 @@
 <?php
 namespace WeDevs\PM\Google_Workspace\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Google_Token extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) exit;
 
-    protected $table = 'pm_google_tokens';
+/**
+ * A user's Google OAuth grant (pm_google_tokens), tokens encrypted at rest.
+ */
+class Google_Token extends Base_Model {
 
-    protected $fillable = [
+    const TABLE = 'pm_google_tokens';
+
+    const FIELDS = [
         'user_id',
         'google_email',
         'access_token',

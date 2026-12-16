@@ -7,24 +7,7 @@ use WP_REST_Request;
 
 class Access_Project extends Abstract_Permission {
    
-    public function check() { 
-        if ( wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug() ) )  {
-            return true;
-        }
-        
-        $project_id = $this->request->get_param( 'project_id' );
-
-        if ( empty($project_id) ) {
-            $project_id = $this->request->get_param( 'id' );
-        }
-
-        // $user_id = $this->request->get_param( 'user_id' ); 
-        // $user_id = empty( $user_id ) ? 0 : intval( $user_id );
-
-        if ( wedevs_pm_user_can( 'view_project', $project_id ) ) {
-            return true;
-        }
-
-        return new \WP_Error( 'project', __( "You have no permission.", "wedevs-project-manager" ) );
+    public function check() {
+        return $this->allow( 'pm_view_project', [ $this->route_project_id() ], 'project', __( "You have no permission.", "wedevs-project-manager" ) );
     }
 }

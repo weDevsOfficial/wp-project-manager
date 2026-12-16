@@ -2,26 +2,24 @@
 
 namespace WeDevs\PM\Category\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-class Category extends Eloquent {
+/**
+ * A category (pm_categories). Projects link to it through pm_category_project.
+ */
+class Category extends Base_Model {
 
-    use Model_Events;
+    const TABLE = 'pm_categories';
 
-    protected $table = 'pm_categories';
-
-    protected $fillable = [
+    const FIELDS = [
         'title',
         'description',
         'categorible_type',
         'created_by',
         'updated_by',
     ];
-
-    public function projects() {
-        return $this->belongsToMany( 'WeDevs\PM\Project\Models\Project', wedevs_pm_tb_prefix() . 'pm_category_project', 'category_id', 'project_id' );
-    }
 }

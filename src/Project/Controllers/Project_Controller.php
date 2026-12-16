@@ -4,30 +4,57 @@ namespace WeDevs\PM\Project\Controllers;
 
 use WP_REST_Request;
 use WeDevs\PM\Project\Models\Project;
-use League\Fractal;
-use League\Fractal\Resource\Item as Item;
-use League\Fractal\Resource\Collection as Collection;
-use League\Fractal\Pagination\IlluminatePaginatorAdapter;
-use WeDevs\PM\Common\Traits\Transformer_Manager;
-use WeDevs\PM\Project\Transformers\Project_Transformer;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Common\Traits\Request_Filter;
-use WeDevs\PM\User\Models\User;
-use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM\Category\Models\Category;
-use WeDevs\PM\Common\Traits\File_Attachment;
-use Illuminate\Pagination\Paginator;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Assignee;
-use WeDevs\PM\Task_List\Models\Task_List;
+use WeDevs\PM\User\DataStore\User_Role_Store;
+use WeDevs\PM\User\REST\Users_Controller;
+use WeDevs\PM\User\Helper\User_Response;
+use WeDevs\PM\Category\DataStore\Category_Store;
+use WeDevs\PM\Category\REST\Categories_Controller;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
+use WeDevs\PM\Milestone\Controllers\Milestone_Controller;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
+use WeDevs\PM\Discussion_Board\Controllers\Discussion_Board_Controller;
+use WeDevs\PM\Task_List\Controllers\Task_List_Controller;
+use WeDevs\PM\Task\Controllers\Task_Controller;
+use WeDevs\PM\Task\Models\Task;
+use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Common\Prefetch;
+use WeDevs\PM\Common\DataStore\Meta_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Project\Helper\Project_Role_Relation;
-use WeDevs\PM\Settings\Models\Settings;
-use WeDevs\PM\Settings\Controllers\AI_Settings_Controller;
+use WeDevs\PM\Settings\DataStore\Settings_Store;
+use WeDevs\PM\Settings\AI\Api_Key;
+use WeDevs\PM\Settings\AI\Config as AI_Config;
+use WeDevs\PM\REST\RestController;
 
-class Project_Controller {
+class Project_Controller extends RestController {
 
-	use Transformer_Manager, Request_Filter, File_Attachment;
+	use Request_Filter;
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'GET', 'advanced/projects', 'index', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'projects', [ new \WeDevs\PM\Project\Helper\Project(), 'get_projects' ], [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'GET', 'projects/{id}', 'show', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects', 'store', [ \WeDevs\PM\Core\Permissions\Project_Create_Capability::class ], \WeDevs\PM\Project\Validators\Create_Project::class, \WeDevs\PM\Project\Sanitizers\Project_Sanitizer::class );
+        $this->route( 'POST', 'projects/{id}/update', 'update', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ], \WeDevs\PM\Project\Validators\Update_Project::class, \WeDevs\PM\Project\Sanitizers\Project_Sanitizer::class );
+        $this->route( 'POST', 'projects/{id}/favourite', 'favourite_project', [ \WeDevs\PM\Core\Permissions\Access_Project::class ] );
+        $this->route( 'POST', 'projects/{id}/delete', 'destroy', [ \WeDevs\PM\Core\Permissions\Project_Manage_Capability::class ], null, \WeDevs\PM\Project\Sanitizers\Delete_Sanitizer::class );
+        $this->route( 'POST', 'projects/ai/generate', 'ai_generate', [ \WeDevs\PM\Core\Permissions\Project_Create_Capability::class ] );
+    }
+
 
 	// Token limit constants for AI generation
 	const MIN_MAX_TOKENS = 500;
@@ -40,7 +67,6 @@ class Project_Controller {
 		$page     = intval( $request->get_param( 'page' ) );
 		$status   = sanitize_text_field($request->get_param('status'));
 		$category = intval($request->get_param('category'));
-		$project_transform = sanitize_text_field($request->get_param('project_transform'));
 
 		$per_page_from_settings = wedevs_pm_get_setting( 'project_per_page' );
 		$per_page_from_settings = $per_page_from_settings ? $per_page_from_settings : 15;
@@ -48,26 +74,12 @@ class Project_Controller {
 		$per_page = $per_page ? $per_page : $per_page_from_settings;
 		$page     = $page ? $page : 1;
 
-		Paginator::currentPageResolver(function () use ($page) {
-            return $page;
-        });
-
-		$projects = $this->fetch_projects( $category, $status );
-
 		// Opt-in: the Projects page keeps archived projects in their own list.
 		// Clients that never send the flag still get every status, as before.
 		$exclude_archived = $this->excludes_archived( $request );
-		if ( $exclude_archived && ( '' === $status || 'favourite' === $status ) ) {
-			$projects = $projects->where( wedevs_pm_tb_prefix() . 'pm_projects.status', '<>', Project::ARCHIVED );
-		}
 
 		// Search by title (used by React UI search bar)
 		$title = sanitize_text_field( $request->get_param( 'title' ) );
-		if ( ! empty( $title ) ) {
-			$projects = $projects->where( wedevs_pm_tb_prefix() . 'pm_projects.title', 'LIKE', '%' . $title . '%' );
-		}
-
-		$projects = apply_filters( 'wedevs_pm_project_query', $projects, $request->get_params() );
 
 		$odr_prms = sanitize_text_field( $request->get_param( 'orderby' ) );
 		$order_column = 'created_at';
@@ -87,26 +99,364 @@ class Project_Controller {
 			}
 		}
 
-		$projects = $projects->orderBy( wedevs_pm_tb_prefix() . 'pm_projects.' . $order_column, $order_dir );
+		$user_id  = get_current_user_id();
+		$ids      = $this->category_project_ids( $category );
+		$all      = wedevs_pm_has_admin_capability( $user_id );
+		$store    = new Project_Store();
+		$projects = $store->listing( [
+			'user_id'          => $user_id,
+			'all'              => $all,
+			'ids'              => $ids,
+			'favourite'        => 'favourite' === $status,
+			'status'           => in_array( $status, Project::$status ) ? array_search( $status, Project::$status ) : null, // phpcs:ignore WordPress.PHP.StrictInArray.MissingTrueStrict -- loose, as before.
+			'exclude_archived' => $exclude_archived && ( '' === $status || 'favourite' === $status ),
+			'title'            => empty( $title ) ? '' : $title,
+			'orderby'          => $order_column,
+			'order'            => $order_dir,
+			// -1 makes the page as long as the list.
+			'per_page'         => $per_page,
+			'page'             => $page,
+		] );
 
-		if ( -1 === intval( $per_page ) || $per_page == 'all' ) {
-			$per_page = $projects->get()->count();
+		if ( -1 === intval( $per_page ) ) {
+			// An empty list paged by 15, the ORM paginator's default.
+			$per_page = $projects['total'] ?: 15;
 		}
 
-		if( $project_transform == 'false' ) {
- 			wp_send_json_success( $projects->get()->toArray() );
+		$items = self::prepare_projects( $projects['items'] );
+
+		return [
+			'data' => $items,
+			'meta' => array_merge(
+				$this->projects_meta( $store->listing_counts( $user_id, $all, $ids, $exclude_archived ), $exclude_archived ),
+				[ 'pagination' => self::pagination( $projects['total'], count( $items ), $per_page, $page ) ]
+			),
+		];
+	}
+
+    /**
+     * A project as the project endpoints answer it, with its default includes
+     * (creator, updater, categories, assignees, meta, through their filter)
+     * and those asked for with ?with= at $scope (overview_graph, task_lists, tasks).
+     *
+     * @param Project    $item     Project.
+     * @param string     $scope    Include path of the project, e.g. 'project.'.
+     * @param array|null $defaults Default includes, or null for the usual ones.
+     * @param mixed      $my_tasks For My Tasks: the tasks to list (Task[]), or
+     *                             true for those the user may see; their
+     *                             tasks carry only assignees by default.
+     *
+     * @return array
+     */
+    public static function prepare_project( Project $item, $scope = '', $defaults = null, $my_tasks = null ) {
+		$listmeta = Prefetch::get( 'project.inbox', $item->get_id(), function ( $ids ) {
+			return ( new Meta_Store() )->of_projects( 'task_list', 'list-inbox', $ids );
+		} );
+		$listmeta = $listmeta ? $listmeta->meta_value : 0;
+		// As the model's favourite accessor reads it.
+		$favourite = Prefetch::get( 'project.favourite', $item->get_id(), function ( $ids ) {
+			return ( new Meta_Store() )->first_of( 'project_id', $ids, [
+				'meta_key'    => 'favourite_project', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+				'entity_type' => 'project',
+				'entity_id'   => get_current_user_id(),
+			] );
+		} );
+
+		$data = apply_filters( 'wedevs_pm_project_transformer', [
+			'id'                  => (int) $item->id,
+			'title'               => html_entity_decode( (string) $item->title, ENT_QUOTES, 'UTF-8' ),
+			'description'         => [ 'html' => wedevs_pm_get_content( $item->description ), 'content' => $item->description ],
+			'status'              => $item->status,
+			'budget'              => $item->budget,
+			'pay_rate'            => $item->pay_rate,
+			'est_completion_date' => wedevs_pm_format_date( $item->est_completion_date ),
+			'color_code'          => $item->color_code,
+			'order'               => $item->order,
+			'projectable_type'    => $item->projectable_type,
+			'favourite'           => ! empty( $favourite ) ? (bool) $favourite->meta_value : false,
+			'created_at'          => wedevs_pm_format_date( $item->created_at ),
+			'updated_at'          => wedevs_pm_format_date( $item->updated_at ),
+			'completed_at'        => wedevs_pm_format_date( $item->completed_at ),
+			'list_inbox'          => (int) $listmeta,
+		], $item );
+
+		$defaults = null === $defaults ? [ 'creator', 'updater', 'categories', 'assignees', 'meta' ] : $defaults;
+
+		foreach ( self::includes( 'wedevs_pm_project_transformer_default_includes', $defaults, [ 'overview_graph', 'task_lists', 'tasks', 'role_capabilities' ], $scope ) as $include ) {
+			switch ( $include ) {
+				case 'creator':
+				case 'updater':
+					$data[ $include ] = [ 'data' => Users_Controller::prepare_user( 'creator' === $include ? $item->created_by : $item->updated_by, null, $scope . $include . '.' ) ];
+					break;
+
+				case 'categories':
+					$data['categories'] = [ 'data' => array_map( function ( $category ) {
+						return Categories_Controller::prepare_category( $category );
+					}, Prefetch::get( 'project.categories', $item->get_id(), function ( $ids ) {
+						return ( new Category_Store() )->for_projects( $ids );
+					}, [] ) ) ];
+					break;
+
+				case 'assignees':
+					$data['assignees'] = [ 'data' => array_map( function ( $user_id ) use ( $item, $scope ) {
+						return Users_Controller::prepare_user( $user_id, $item->id, $scope . 'assignees.' );
+					}, self::member_ids( $item->get_id() ) ) ];
+					break;
+
+				case 'meta':
+					$data['meta'] = [ 'data' => self::project_meta( $item ) ];
+					break;
+
+				case 'task_lists':
+					global $wpdb;
+
+					// Private lists stay out unless the user made them, as in the lists endpoint.
+					$extra = Privacy::where_visible( 'task_list', 'id', $wpdb->prepare( 'created_by = %d', get_current_user_id() ) );
+
+					$data['task_lists'] = [ 'data' => Task_List_Controller::prepare_lists( ( new Task_List_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => $extra ] ), $scope . 'task_lists.' ) ];
+					break;
+
+				case 'tasks':
+					$data['tasks'] = [ 'data' => null === $my_tasks ? self::project_tasks( $item, $scope . 'tasks.' ) : self::my_tasks( $item, $scope . 'tasks.', $my_tasks ) ];
+					break;
+
+				case 'overview_graph':
+					$data['overview_graph'] = [ 'data' => self::overview_graph( $item ) ];
+					break;
+
+				// Opt-in: the per-role settings the server checks, so the UI can hide what a role may not do.
+				case 'role_capabilities':
+					$data['role_capabilities'] = wedevs_pm_pro_get_project_capabilities( $item->get_id() );
+					break;
+			}
 		}
 
-		$projects = $projects->paginate( $per_page );
+		return $data;
+    }
 
-		$project_collection = $projects->getCollection();
-		$resource = new Collection( $project_collection, new Project_Transformer );
+    /**
+     * Item counts of a project, without what the user may not see.
+     *
+     * @param Project $item Project.
+     *
+     * @return array
+     */
+    private static function project_meta( Project $item ) {
+		return Prefetch::get( 'project.meta', $item->get_id(), function ( $ids ) {
+			return self::project_counts( $ids );
+		} );
+    }
 
-		$resource->setMeta( $this->projects_meta( $category, $exclude_archived ) );
+    /**
+     * project_meta() of many projects: one grouped count per kind.
+     *
+     * @param int[] $ids Project ids.
+     *
+     * @return array Project id => counts.
+     */
+    private static function project_counts( array $ids ) {
+		$tasks   = new Task_Store();
+		// Private lists and tasks the user may not see are not counted.
+		$visible = Privacy::where_visible( 'task', 'id' );
+		$total   = $tasks->count_by( 'project_id', $ids, [ 'parent_id' => 0 ], $visible );
+		$done    = $tasks->count_by( 'project_id', $ids, [ 'parent_id' => 0, 'status' => Task::COMPLETE ], $visible );
+		$subs    = $tasks->count_by( 'project_id', $ids, [], ' AND parent_id != 0' . $visible );
+		// Private discussions, milestones, files, comments and activities the user may not see are not counted.
+		$private = ( new File_Store() )->private_ids_of( $ids );
+		$counts  = [
+			'total_task_lists'        => ( new Task_List_Store() )->count_by( 'project_id', $ids, [], Privacy::where_visible( 'task_list', 'id' ) ),
+			'total_tasks'             => $total,
+			'total_complete_tasks'    => $done,
+			// The old query added status = 0 to the status = 1 one, so this has always been 0.
+			'total_incomplete_tasks'  => [],
+			'total_subtasks'          => $subs,
+			'total_discussion_boards' => ( new Discussion_Board_Store() )->count_by( 'project_id', $ids, [], Discussion_Board_Controller::privacy_sql() ),
+			'total_milestones'        => ( new Milestone_Store() )->count_by( 'project_id', $ids, [], Milestone_Controller::privacy_sql() ),
+			'total_comments'          => ( new Comment_Store() )->count_by( 'project_id', $ids, [], " AND commentable_type != 'task_activity'" . Privacy::where_comment_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' ) ) ),
+			'total_files'             => ( new File_Store() )->count_by( 'project_id', $ids, [], $private ? ' AND id NOT IN (' . implode( ',', array_map( 'intval', $private ) ) . ')' : '' ),
+			'total_activities'        => ( new Activity_Store() )->count_by( 'project_id', $ids, [], Privacy::where_activity_visible( esc_sql( wedevs_pm_tb_prefix() . 'pm_activities' ) ) ),
+		];
+		$meta    = [];
 
-        $resource->setPaginator( new IlluminatePaginatorAdapter( $projects ) );
+		foreach ( $ids as $id ) {
+			foreach ( $counts as $key => $by_project ) {
+				$meta[ $id ][ $key ] = isset( $by_project[ $id ] ) ? $by_project[ $id ] : 0;
+			}
+		}
 
-        return $this->get_response( $resource );
+		return $meta;
+    }
+
+    /**
+     * A project's tasks the user may see, by id (one query for the projects of a page).
+     *
+     * @param int $project_id Project id.
+     *
+     * @return Task[]
+     */
+    private static function visible_tasks( $project_id ) {
+		return Prefetch::get( 'project.tasks', $project_id, function ( $ids ) {
+			$tasks = [];
+
+			foreach ( ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $ids ], 'extra' => Privacy::where_visible( 'task', 'id' ) ] ) as $task ) {
+				$tasks[ (int) $task->project_id ][] = $task;
+			}
+
+			return $tasks;
+		}, [] );
+    }
+
+    /**
+     * Members of a project (Project_Store::user_ids()).
+     *
+     * @param int $project_id Project id.
+     *
+     * @return int[]
+     */
+    private static function member_ids( $project_id ) {
+		return Prefetch::get( 'project.users', $project_id, function ( $ids ) {
+			return ( new Project_Store() )->user_ids_of( $ids );
+		}, [] );
+    }
+
+    /**
+     * Projects as prepare_project() answers them, their inbox, favourite,
+     * categories, members and counts read for all of them at once.
+     *
+     * @param Project[]  $projects Projects.
+     * @param string     $scope    Include path of each project.
+     * @param array|null $defaults See prepare_project().
+     * @param array      $my_tasks For My Tasks: prepare_project()'s $my_tasks of each project, by the keys of $projects.
+     *
+     * @return array[]
+     */
+    public static function prepare_projects( array $projects, $scope = '', $defaults = null, array $my_tasks = [] ) {
+		return Prefetch::run( function () use ( $projects, $scope, $defaults, $my_tasks ) {
+			$ids     = array_map( function ( Project $project ) {
+				return $project->get_id();
+			}, $projects );
+			$members = [];
+			$users   = [];
+
+			foreach ( [ 'project.inbox', 'project.favourite', 'project.categories', 'project.users', 'project.meta' ] as $group ) {
+				Prefetch::want( $group, $ids );
+			}
+
+			/**
+			 * Lets add-ons queue the page's project ids for their own Prefetch
+			 * groups read in wedevs_pm_project_transformer.
+			 *
+			 * @param int[] $ids Project ids.
+			 */
+			do_action( 'wedevs_pm_prefetch_projects', $ids );
+
+			foreach ( $projects as $project ) {
+				array_push( $users, $project->created_by, $project->updated_by );
+				$members[ $project->get_id() ] = self::member_ids( $project->get_id() );
+			}
+
+			User_Response::prime( $users );
+			User_Response::prime_members( $members );
+
+			if ( $my_tasks ) {
+				$tasks = [];
+
+				foreach ( $my_tasks as $key => $item ) {
+					if ( true === $item ) {
+						Prefetch::want( 'project.tasks', [ $projects[ $key ]->get_id() ] );
+					}
+				}
+
+				foreach ( $my_tasks as $key => $item ) {
+					$tasks = array_merge( $tasks, is_array( $item ) ? $item : self::visible_tasks( $projects[ $key ]->get_id() ) );
+				}
+
+				// The tasks of every project are then read together.
+				Task_Controller::want_tasks( $tasks );
+			}
+
+			$data = [];
+
+			foreach ( $projects as $key => $project ) {
+				$data[] = self::prepare_project( $project, $scope, $defaults, isset( $my_tasks[ $key ] ) ? $my_tasks[ $key ] : null );
+			}
+
+			return $data;
+		} );
+    }
+
+    /**
+     * The project's tasks the user may see.
+     *
+     * @param Project $item  Project.
+     * @param string  $scope Include path of the tasks.
+     *
+     * @return array
+     */
+    private static function project_tasks( Project $item, $scope ) {
+		// Private tasks and tasks of private lists stay out, as in the tasks endpoint.
+		return Task_Controller::prepare_tasks( ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => Privacy::where_visible( 'task', 'id' ) ] ), $scope );
+    }
+
+    /**
+     * A project's tasks on My Tasks: only their assignees include by default
+     * (the filter still runs on it).
+     *
+     * @param Project    $item  Project.
+     * @param string     $scope Include path of the tasks.
+     * @param Task[]|true $tasks Tasks, or true for those the user may see.
+     *
+     * @return array
+     */
+    private static function my_tasks( Project $item, $scope, $tasks ) {
+		$tasks    = is_array( $tasks ) ? $tasks : self::visible_tasks( $item->get_id() );
+		$defaults = function () {
+			return [ 'assignees' ];
+		};
+
+		add_filter( 'wedevs_pm_task_transformer_default_includes', $defaults, PHP_INT_MIN );
+		$data = Task_Controller::prepare_tasks( $tasks, $scope );
+		remove_filter( 'wedevs_pm_task_transformer_default_includes', $defaults, PHP_INT_MIN );
+
+		return $data;
+    }
+
+    /**
+     * New tasks and activities of a project per day over the last month.
+     *
+     * @param Project $item Project.
+     *
+     * @return array
+     */
+    private static function overview_graph( Project $item ) {
+		global $wpdb;
+
+		$today     = gmdate( 'Y-m-d', strtotime( current_time( 'mysql' ) ) );
+		$first_day = gmdate( 'Y-m-d', strtotime( '-1 month' ) );
+		$since     = $wpdb->prepare( ' AND created_at >= %s', $first_day );
+		$per_day   = function ( array $rows ) {
+			$counts = [];
+
+			foreach ( $rows as $row ) {
+				$day            = gmdate( 'Y-m-d', strtotime( $row->created_at ) );
+				$counts[ $day ] = isset( $counts[ $day ] ) ? $counts[ $day ] + 1 : 1;
+			}
+
+			return $counts;
+		};
+		$tasks      = $per_day( ( new Task_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => $since ] ) );
+		$activities = $per_day( ( new Activity_Store() )->query( [ 'where' => [ 'project_id' => $item->id ], 'extra' => $since ] ) );
+		$graph_data = [];
+
+		for ( $dt = $first_day; $dt <= $today; $dt = gmdate( 'Y-m-d', strtotime( $dt . '+1 day' ) ) ) {
+			$graph_data[] = [
+				'date_time'  => wedevs_pm_format_date( $dt ),
+				'tasks'      => empty( $tasks[ $dt ] ) ? 0 : $tasks[ $dt ],
+				'activities' => empty( $activities[ $dt ] ) ? 0 : $activities[ $dt ],
+			];
+		}
+
+		return $graph_data;
     }
 
     /**
@@ -117,132 +467,73 @@ class Project_Controller {
 		return ! empty( $flag ) && 'false' !== $flag;
     }
 
-    private function projects_meta( $category, $exclude_archived = false ) {
-		$user_id = get_current_user_id();
-		$eloquent_sql     = $this->fetch_projects_by_category( $category );
-		$total_projects   = $eloquent_sql->count();
-		$eloquent_sql     = $this->fetch_projects_by_category( $category );
-		$total_incomplete = $eloquent_sql->where( 'status', Project::INCOMPLETE )->count();
-		$eloquent_sql     = $this->fetch_projects_by_category( $category );
-		$total_complete   = $eloquent_sql->where( 'status', Project::COMPLETE )->count();
-		$eloquent_sql     = $this->fetch_projects_by_category( $category );
-		$total_pending    = $eloquent_sql->where( 'status', Project::PENDING )->count();
-		$eloquent_sql     = $this->fetch_projects_by_category( $category );
-		$total_archived   = $eloquent_sql->where( 'status', Project::ARCHIVED )->count();
-		$eloquent_sql     = $this->fetch_projects_by_category( $category );
-		if ( $exclude_archived ) {
-			$eloquent_sql = $eloquent_sql->where( 'status', '<>', Project::ARCHIVED );
-		}
-		$favourite 		  = $eloquent_sql->whereHas( 'meta', function ( $query ) use( $user_id ) {
-						$query->where('meta_key', '=', 'favourite_project')
-							->where('entity_id', '=', $user_id)
-							->whereNotNull( 'meta_value' );
-					} )->count();
-		$user_id          = get_current_user_id();
+    private function projects_meta( array $counts, $exclude_archived = false ) {
+		$total_projects = $counts['total'];
 
 		// "All" on the Projects page no longer holds archived projects.
 		if ( $exclude_archived ) {
-			$total_projects -= $total_archived;
+			$total_projects -= $counts[ Project::ARCHIVED ];
 		}
 
 		$meta  = [
 			'total_projects'   => $total_projects,
-			'total_incomplete' => $total_incomplete,
-			'total_complete'   => $total_complete,
-			'total_pending'    => $total_pending,
-			'total_archived'   => $total_archived,
-			'total_favourite'  => $favourite,
+			'total_incomplete' => $counts[ Project::INCOMPLETE ],
+			'total_complete'   => $counts[ Project::COMPLETE ],
+			'total_pending'    => $counts[ Project::PENDING ],
+			'total_archived'   => $counts[ Project::ARCHIVED ],
+			'total_favourite'  => $counts['favourite'],
 		];
 
 		return $meta;
     }
 
-    private function fetch_projects( $category, $status ) {
-		$projects = $this->fetch_projects_by_category( $category );
-		$user_id = get_current_user_id();
+    /**
+     * The projects of a project category, or null for no (or another kind of) category.
+     *
+     * @param int $category Category id.
+     *
+     * @return int[]|null
+     */
+    private function category_project_ids( $category ) {
+		$category = $category ? ( new Category_Store() )->read( $category ) : null;
 
-		if ($status == 'favourite' ) {
-			$projects = $projects->whereHas( 'meta', function ( $query ) use( $user_id ) {
-				$query->where('meta_key', '=', 'favourite_project')
-					->where('entity_id', '=', $user_id)
-					->whereNotNull( 'meta_value' );
-			} );
-		}
-
-    	if ( in_array( $status, Project::$status ) ) {
-			$status   = array_search( $status, Project::$status );
-			$projects = $projects->where( 'status', $status );
-		}
-
-		$projects = $projects->leftJoin( wedevs_pm_tb_prefix() . 'pm_meta', function ( $join ) use( $user_id ) {
-			$join->on( wedevs_pm_tb_prefix().'pm_projects.id', '=',  wedevs_pm_tb_prefix().'pm_meta.project_id' )
-			->where('meta_key', '=', 'favourite_project')->where('entity_id', '=', $user_id);
-		})
-		->selectRaw( wedevs_pm_tb_prefix().'pm_projects.*' )
-		->groupBy( wedevs_pm_tb_prefix().'pm_projects.id' )
-		// Starred projects first; the order the user picked (added in index()) then
-		// applies inside the starred group too, not the order they were starred in.
-		->orderByRaw( '(' . esc_sql( wedevs_pm_tb_prefix() . 'pm_meta' ) . '.meta_value IS NULL) ASC' );
-
-		return $projects;
-    }
-
-    private function fetch_projects_by_category( $category = null ) {
-    	$user_id = get_current_user_id();
-
-		if ( $category ) {
-    		$category = Category::where( 'categorible_type', 'project' )
-	    		->where( 'id', $category )
-	    		->first();
-
-	    	if ( $category ) {
-	    		$projects = $category->projects()->with('assignees');
-	    	} else {
-	    		$projects = Project::with('assignees');
-	    	}
-
-    	} else {
-    		$projects = Project::with('assignees');
-    	}
-    	if ( !wedevs_pm_has_admin_capability( $user_id ) ){
-    		$projects = $projects->whereHas('assignees', function( $q ) use ( $user_id ) {
-    					$q->where('user_id', $user_id );
-    				});
-    	}
-
-    	return $projects;
+		return $category && 'project' === $category->categorible_type ? ( new Category_Store() )->project_ids( $category->get_id() ) : null;
     }
 
 	public function show( WP_REST_Request $request ) {
-		$id 	  = intval($request->get_param('id'));
+		$id 	  = intval( $this->url_param( $request, 'id' ) );
 		$user_id  = get_current_user_id();
-		$project  = Project::find($id);
+		$project  = ( new Project_Store() )->read( $id );
 
 		if ( !$project  ) {
 			return new \WP_Error( 'project', __( 'No projects found.', 'wedevs-project-manager' ), array( 'status'=> 404 ) );
 		}
 
         $projectId_git_bit_hash = get_option('projectId_git_bit_hash_'.$project->id);
-		if(!$projectId_git_bit_hash){
-            add_option('projectId_git_bit_hash_'.$project->id , sha1(strtotime("now").$project->id));
+        $git_bit                = wedevs_pm_get_setting( 'git_bit', $project->id );
+
+        // Old tokens were sha1( time . id ), derivable from created_at: replace one unless a live integration uses it.
+        if ( ! $projectId_git_bit_hash || ( preg_match( '/^[0-9a-f]{40}$/', $projectId_git_bit_hash ) && ! ( is_array( $git_bit ) && isset( $git_bit['status'] ) && 'enable' === $git_bit['status'] ) ) ) {
+            update_option( 'projectId_git_bit_hash_' . $project->id, wp_generate_password( 40, false ) );
         }
 
-		$resource = new Item( $project, new Project_Transformer );
 		$list_view = wedevs_pm_get_meta( $user_id, $id, 'list_view', 'list_view_type' );
-		$resource->setMeta([
-			'list_view_type' => $list_view ? $list_view->toArray() : null
-		]);
 
-        return $this->get_response( $resource );
+		return [
+			'data' => self::prepare_project( $project ),
+			'meta' => [
+				'list_view_type' => $list_view ? $list_view->to_array() : null
+			],
+		];
 	}
 
 	public function create_project(  $data ) {
-		$project = Project::create( $data );
-		add_option('projectId_git_bit_hash_'.$project->id , sha1(strtotime("now").$project->id));
+		$project = ( new Project_Store() )->create_item( $data );
+		add_option( 'projectId_git_bit_hash_' . $project->id, wp_generate_password( 40, false ) );
 		// Establishing relationships
 		$category_ids = isset( $data[ 'categories' ] ) ? $data[ 'categories' ]  : [];
 		if ( $category_ids ) {
-			$project->categories()->sync( $category_ids );
+			( new Category_Store() )->sync( $project->id, (array) $category_ids );
 		}
 
 		$assignees = isset( $data[ 'assignees' ] ) ? $data['assignees'] : [];
@@ -257,10 +548,10 @@ class Project_Controller {
 			$this->assign_users( $project, $assignees );
 		}
 		do_action( 'wedevs_pm_project_new', $project, $data );
-		// Transforming database model instance
-		$resource = new Item( $project, new Project_Transformer );
-		$response = $this->get_response( $resource );
-		$response['message'] = __( 'A new project has been created successfully.', 'wedevs-project-manager' );
+		$response = [
+			'data'    => self::prepare_project( $project ),
+			'message' => __( 'A new project has been created successfully.', 'wedevs-project-manager' ),
+		];
 		do_action( 'wedevs_cpm_project_new', $project->id, $project->toArray(), $data ); // will deprecated
 		do_action( 'wedevs_pm_after_new_project', $response, $data );
 
@@ -272,13 +563,13 @@ class Project_Controller {
 	public function store( WP_REST_Request $request ) {
 		// Extraction of no empty inputs and create project
 		$data    = $this->extract_non_empty_values( $request );
-		$project = Project::create( $data );
-		add_option('projectId_git_bit_hash_'.$project->id , sha1(strtotime("now").$project->id));
+		$project = ( new Project_Store() )->create_item( $data );
+		add_option( 'projectId_git_bit_hash_' . $project->id, wp_generate_password( 40, false ) );
 		// Establishing relationships
 		$category_ids = map_deep( $request->get_param( 'categories' ), 'intval' );
 
 		if ( $category_ids ) {
-			$project->categories()->sync( $category_ids );
+			( new Category_Store() )->sync( $project->id, (array) $category_ids );
 		}
 
 		$assignees = wedevs_pm_validate_assignee( $request->get_param( 'assignees' ) );
@@ -293,10 +584,10 @@ class Project_Controller {
 			$this->assign_users( $project, $assignees );
 		}
 		do_action( 'wedevs_pm_project_new', $project, $request->get_params());
-		// Transforming database model instance
-		$resource = new Item( $project, new Project_Transformer );
-		$response = $this->get_response( $resource );
-		$response['message'] = __( 'A new project has been created successfully.', 'wedevs-project-manager' );
+		$response = [
+			'data'    => self::prepare_project( $project ),
+			'message' => __( 'A new project has been created successfully.', 'wedevs-project-manager' ),
+		];
 
 		do_action( 'wedevs_cpm_project_new', $project->id, $project->toArray(), $request->get_params() ); // will deprecated
 		do_action( 'wedevs_pm_after_new_project', $response, $request->get_params() );
@@ -309,31 +600,30 @@ class Project_Controller {
 	public function update( WP_REST_Request $request ) {
 		// Extract non empty inputs and update project
 		$data    = $request->get_params();//$this->extract_non_empty_values( $request );
-		$project = Project::find( $data['id'] );
+		$store   = new Project_Store();
+		$project = $store->read( $this->url_param( $request, 'id' ) );
 
 		// completed_at is fillable but only this method may set it (below, from the status).
 		unset( $data['completed_at'] );
 
-		$was_complete = Project::COMPLETE === (int) $project->getAttributes()['status'];
+		$was_complete = Project::COMPLETE === (int) $project->get_prop( 'status' );
 
-		$project->update_model( $data );
+		$project = $store->update_item( $project, $data );
 
 		// Stamp the completion date on the way into "complete" and clear it only on
 		// the way back to "incomplete". Archiving keeps it, so a restore can tell a
 		// finished project from an open one.
-		$new_status = (int) $project->getAttributes()['status'];
+		$new_status = (int) $project->get_prop( 'status' );
 		if ( Project::COMPLETE === $new_status && ! $was_complete && empty( $project->completed_at ) ) {
-			$project->completed_at = current_time( 'mysql' );
-			$project->save();
+			$project = $store->update_item( $project, [ 'completed_at' => current_time( 'mysql' ) ] );
 		} elseif ( Project::INCOMPLETE === $new_status && ! empty( $project->completed_at ) ) {
-			$project->completed_at = null;
-			$project->save();
+			$project = $store->update_item( $project, [ 'completed_at' => null ] );
 		}
 
 		// Establishing relationships
 		$category_ids = map_deep( $request->get_param( 'categories' ), 'intval' );
 		if ( $category_ids ) {
-			$project->categories()->sync( $category_ids );
+			( new Category_Store() )->sync( $project->id, (array) $category_ids );
 		}
 
 		// wedevs_pm_validate_assignee() turns a missing value into [], so without
@@ -343,8 +633,19 @@ class Project_Controller {
 			: null;
 
 		if ( is_array( $assignees ) ) {
-			$previous_ids = array_map( 'intval', User_Role::where( 'project_id', $project->id )->pluck( 'user_id' )->all() );
-			$project->assignees()->detach();
+			$roles        = new User_Role_Store();
+			$previous_ids = $roles->pluck( 'user_id', [ 'project_id' => $project->id ] );
+
+			// A member is a user the project's managers may read (email, billing address), so only
+			// someone who may list the site's users adds a new one; the others keep to the members.
+			if ( ! current_user_can( 'pm_list_users' ) ) {
+				$members   = array_map( 'intval', $previous_ids );
+				$assignees = array_values( array_filter( $assignees, function ( $assignee ) use ( $members ) {
+					return in_array( $assignee['user_id'], $members, true );
+				} ) );
+			}
+
+			$roles->delete_where( [ 'project_id' => $project->id ] );
 			$this->assign_users( $project, $assignees );
 
 			$kept_ids    = array_map( 'intval', wp_list_pluck( $assignees, 'user_id' ) );
@@ -357,9 +658,10 @@ class Project_Controller {
 
 		do_action( 'wedevs_pm_project_update', $project, $request->get_params() );
 
-		$resource = new Item( $project, new Project_Transformer );
-		$response = $this->get_response( $resource );
-		$response['message'] = __( 'A project has been updated successfully.', 'wedevs-project-manager' );
+		$response = [
+			'data'    => self::prepare_project( $project ),
+			'message' => __( 'A project has been updated successfully.', 'wedevs-project-manager' ),
+		];
 		do_action( 'wedevs_cpm_project_update', $project->id, $project->toArray(), $request->get_params() );
 		do_action( 'wedevs_pm_after_update_project', $response, $request->get_params() );
 
@@ -369,43 +671,45 @@ class Project_Controller {
 	}
 
 	public function delete_projects_all() {
-		$projects = Project::all();
+		$store    = new Project_Store();
+		$projects = $store->query();
 		foreach ($projects as  $project ) {
 
 			do_action( 'wedevs_cpm_delete_project_prev', $project->id ); // will be deprecated
 			do_action( 'wedevs_cpm_project_delete', $project, true );
 			do_action( 'wedevs_pm_before_delete_project', $project, $project->id );
 			// Delete related resourcess
-			$project->categories()->detach();
+			( new Category_Store() )->detach( $project->id );
 
-			$tasks = $project->tasks;
-	        foreach ( $tasks as $task ) {
-	            $task->files()->delete();
-	            $task->assignees()->delete();
-	            $task->metas()->delete();
+			$tasks = new Task_Store();
+	        foreach ( $tasks->query( [ 'where' => [ 'project_id' => $project->id ] ] ) as $task ) {
+	            ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
+	            ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
+	            ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
 	        }
-			$project->tasks()->delete();
+			$tasks->delete_where( [ 'project_id' => $project->id ] );
 
-			$task_lists = $project->task_lists;
-			foreach ( $task_lists as $task_list ) {
-				$task_list->boardables()->delete();
-		        $task_list->metas()->delete();
-		        $task_list->files()->delete();
+			$task_lists = new Task_List_Store();
+			foreach ( $task_lists->query( [ 'where' => [ 'project_id' => $project->id ] ] ) as $task_list ) {
+				( new Boardable_Store() )->delete_where( [ 'board_id' => $task_list->id, 'board_type' => 'task_list' ] );
+		        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task_list->id, 'entity_type' => 'task_list' ] );
+		        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
 			}
-			$project->task_lists()->delete();
+			$task_lists->delete_where( [ 'project_id' => $project->id ] );
 
-			$project->discussion_boards()->delete();
-			$project->milestones()->delete();
-			$project->comments()->delete();
-			$project->assignees()->detach();
-			$this->detach_files( $project );
-			$project->settings()->delete();
-			$project->activities()->delete();
-			$project->meta()->delete();
+			( new Discussion_Board_Store() )->delete_where( [ 'project_id' => $project->id ] );
+			( new Milestone_Store() )->delete_where( [ 'project_id' => $project->id ] );
+			( new Comment_Store() )->delete_where( [ 'project_id' => $project->id ] );
+			( new User_Role_Store() )->delete_where( [ 'project_id' => $project->id ] );
+			( new File_Store() )->delete_for_project( $project->id );
+			( new Settings_Store() )->delete_for_project( $project->id );
+			delete_option( 'projectId_git_bit_hash_' . $project->id );
+			( new Activity_Store() )->delete_where( [ 'project_id' => $project->id ] );
+			( new Meta_Store() )->delete_where( [ 'project_id' => $project->id ] );
 			(new Project_Role_Relation)->after_delete_project( $project->id );
 
 			// Delete the main resource
-			$project->delete();
+			$store->delete( $project->id );
 			do_action( 'wedevs_pm_after_delete_project', $project );
 			do_action( 'wedevs_cpm_delete_project_after', $project->id );
 		}
@@ -415,54 +719,61 @@ class Project_Controller {
 	}
 
 	public function destroy( WP_REST_Request $request ) {
-		$id = intval( $request->get_param('id') );
+		$id = intval( $this->url_param( $request, 'id' ) );
 
 		// Find the requested resource
-		$project =  Project::find( $id );
+		$store   = new Project_Store();
+		$project = $store->read( $id );
+
+		if ( ! $project ) {
+			return new \WP_Error( 'project', __( 'No projects found.', 'wedevs-project-manager' ), array( 'status' => 404 ) );
+		}
+
 		do_action( 'wedevs_cpm_delete_project_prev', $id ); // will be deprecated
 		do_action( 'wedevs_cpm_project_delete', $id, true );
 		do_action( 'wedevs_pm_before_delete_project', $project, $request->get_params() );
 		// Delete related resourcess
-		$project->categories()->detach();
+		( new Category_Store() )->detach( $project->id );
 
-		$tasks = $project->tasks;
-        foreach ( $tasks as $task ) {
-            $task->files()->delete();
-            $task->assignees()->delete();
-            $task->metas()->delete();
+		$tasks = new Task_Store();
+        foreach ( $tasks->query( [ 'where' => [ 'project_id' => $project->id ] ] ) as $task ) {
+            ( new File_Store() )->delete_where( [ 'fileable_type' => 'task', 'fileable_id' => $task->id ] );
+            ( new Assignee_Store() )->delete_where( [ 'task_id' => $task->id ] );
+            ( new Meta_Store() )->delete_where( [ 'entity_id' => $task->id, 'entity_type' => 'task' ] );
         }
-		$project->tasks()->delete();
+		$tasks->delete_where( [ 'project_id' => $project->id ] );
 
-		$task_lists = $project->task_lists;
-		foreach ( $task_lists as $task_list ) {
-			$task_list->boardables()->delete();
-	        $task_list->metas()->delete();
-	        $task_list->files()->delete();
+		$task_lists = new Task_List_Store();
+		foreach ( $task_lists->query( [ 'where' => [ 'project_id' => $project->id ] ] ) as $task_list ) {
+			( new Boardable_Store() )->delete_where( [ 'board_id' => $task_list->id, 'board_type' => 'task_list' ] );
+	        ( new Meta_Store() )->delete_where( [ 'entity_id' => $task_list->id, 'entity_type' => 'task_list' ] );
+	        ( new File_Store() )->delete_where( [ 'fileable_type' => 'task_list', 'fileable_id' => $task_list->id ] );
 		}
-		$project->task_lists()->delete();
+		$task_lists->delete_where( [ 'project_id' => $project->id ] );
 
-		$project->discussion_boards()->delete();
-		$project->milestones()->delete();
+		( new Discussion_Board_Store() )->delete_where( [ 'project_id' => $project->id ] );
+		( new Milestone_Store() )->delete_where( [ 'project_id' => $project->id ] );
 
 		// task_lists/discussion_boards/milestones above cover three of the four
 		// board types; kanboard columns share wp_pm_boards and were surviving the
 		// delete as orphans. Sweep whatever is left for this project by id.
-		$board_ids = Board::where( 'project_id', $id )->pluck( 'id' )->all();
+		$board_ids = self::board_ids( $id );
 		if ( ! empty( $board_ids ) ) {
-			Boardable::whereIn( 'board_id', $board_ids )->delete();
-			Board::whereIn( 'id', $board_ids )->delete();
+			( new Boardable_Store() )->delete_where( [ 'board_id' => $board_ids ] );
+			( new Board_Store() )->delete_where( [ 'id' => $board_ids ] );
 		}
 
-		$project->comments()->delete();
-		$project->assignees()->detach();
-		$this->detach_files( $project );
-		$project->settings()->delete();
-		$project->activities()->delete();
-		$project->meta()->delete();
+		( new Comment_Store() )->delete_where( [ 'project_id' => $project->id ] );
+		( new User_Role_Store() )->delete_where( [ 'project_id' => $project->id ] );
+		( new File_Store() )->delete_for_project( $project->id );
+		( new Settings_Store() )->delete_for_project( $project->id );
+		delete_option( 'projectId_git_bit_hash_' . $project->id );
+		( new Activity_Store() )->delete_where( [ 'project_id' => $project->id ] );
+		( new Meta_Store() )->delete_where( [ 'project_id' => $project->id ] );
 		(new Project_Role_Relation)->after_delete_project( $id );
 
 		// Delete the main resource
-		$project->delete();
+		$store->delete( $id );
 		do_action( 'wedevs_pm_after_delete_project', $project );
 		do_action( 'wedevs_cpm_delete_project_after', $id );
 		return [
@@ -484,25 +795,37 @@ class Project_Controller {
 			return;
 		}
 
-		Assignee::where( 'project_id', $project_id )
-			->whereIn( 'assigned_to', $user_ids )
-			->delete();
+		( new Assignee_Store() )->delete_where( [ 'project_id' => $project_id, 'assigned_to' => $user_ids ] );
 
-		$board_ids = Board::where( 'project_id', $project_id )->pluck( 'id' )->all();
+		$board_ids = self::board_ids( $project_id );
 
 		if ( ! empty( $board_ids ) ) {
-			Boardable::whereIn( 'board_id', $board_ids )
-				->where( 'boardable_type', 'user' )
-				->whereIn( 'boardable_id', $user_ids )
-				->delete();
+			( new Boardable_Store() )->delete_where( [
+				'board_id'       => $board_ids,
+				'boardable_type' => 'user',
+				'boardable_id'   => $user_ids,
+			] );
 		}
+	}
+
+	/**
+	 * Ids of every board (any type) of a project.
+	 *
+	 * @param int $project_id Project id.
+	 *
+	 * @return int[]
+	 */
+	private static function board_ids( $project_id ) {
+		return array_map( function ( $board ) {
+			return $board->get_id();
+		}, ( new Board_Store() )->query( [ 'where' => [ 'project_id' => $project_id ] ] ) );
 	}
 
 	private function assign_users( Project $project, $assignees = [] ) {
 		$assignees = is_array( $assignees ) ? $assignees : [];
 
 		foreach ( $assignees as $assignee ) {
-			User_Role::firstOrCreate([
+			( new User_Role_Store() )->find_or_create([
 				'user_id'    => $assignee['user_id'],
 				'role_id'    => $assignee['role_id'],
 				'project_id' => $project->id,
@@ -517,13 +840,7 @@ class Project_Controller {
 
 
         if ( $favourite == 'true' || $favourite === true ) {
-            // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-            $lastFavourite = Meta::where([
-				'entity_id'   => $user_id,
-				'entity_type' => 'project',
-				'meta_key'    => 'favourite_project'
-			])->max('meta_value');
-            // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+            $lastFavourite = ( new Meta_Store() )->max_value( 'project', $user_id, 'favourite_project' );
 
             $lastFavourite = intval($lastFavourite ) + 1;
 
@@ -536,10 +853,10 @@ class Project_Controller {
 		do_action( "wedevs_pm_after_favaurite_project", $request );
 
 		if ( $favourite == 'true' ) {
-			$response = $this->get_response( null, [ 'message' =>  __( "The project has been marked as favorite", 'wedevs-project-manager' ) ] );
+			$response = [ 'message' =>  __( "The project has been marked as favorite", 'wedevs-project-manager' ) ];
 		} else {
 
-			$response = $this->get_response( null, [ 'message' =>  __( "The project has been removed from favorite", 'wedevs-project-manager' ) ] );
+			$response = [ 'message' =>  __( "The project has been removed from favorite", 'wedevs-project-manager' ) ];
 		}
 
         return $response;
@@ -547,26 +864,24 @@ class Project_Controller {
 
 	function create_list_inbox($project_id) {
 
-		// phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-		$meta = Meta::firstOrCreate([
-			'entity_id'	=> $project_id,
+		$metas = new Meta_Store();
+		$meta  = $metas->find_or_create( [
+			'entity_id'   => $project_id,
 			'entity_type' => 'task_list',
-			'meta_key' => 'list-inbox',
-			'project_id' => $project_id,
-		]);
-		// phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+			'meta_key'    => 'list-inbox', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
+			'project_id'  => $project_id,
+		] );
 
 		if ( empty( $meta->meta_value ) ) {
 
-			$list = Task_List::create([
+			$list = ( new Task_List_Store() )->create_item([
 				'title' => __('Inbox', 'wedevs-project-manager'),
 				'description' => __('This is a system default task list. Any task without an assigned tasklist will appear here.', 'wedevs-project-manager'),
 				'order' => 999999,
 				'project_id' => $project_id,
 			]);
 
-			$meta->meta_value = $list->id;
-			$meta->save();
+			$metas->update_item( $meta, [ 'meta_value' => $list->id ] ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column.
 
 		}
 	}
@@ -595,15 +910,15 @@ class Project_Controller {
 		$prompt = sanitize_text_field( $request->get_param( 'prompt' ) );
 
 		if ( empty( $prompt ) ) {
-			return $this->get_response( null, [
+			return [
 				'success' => false,
 				'message' => __( 'Prompt is required.', 'wedevs-project-manager' )
-			] );
+			];
 		}
 
 		// Get AI settings - combine into single query for better performance
 		$settings_keys = [ 'ai_provider', 'ai_model', 'ai_max_tokens', 'ai_temperature' ];
-		$settings = Settings::whereIn( 'key', $settings_keys )->get()->keyBy( 'key' );
+		$settings = ( new Settings_Store() )->by_keys( $settings_keys );
 
 		$provider = isset( $settings['ai_provider'] ) ? sanitize_text_field( $settings['ai_provider']->value ) : 'openai';
 		$model = isset( $settings['ai_model'] ) ? sanitize_text_field( $settings['ai_model']->value ) : 'gpt-3.5-turbo';
@@ -611,7 +926,7 @@ class Project_Controller {
 		$temperature = isset( $settings['ai_temperature'] ) ? floatval( $settings['ai_temperature']->value ) : 0.7;
 
 		// Get model config to enforce model-specific output token limit
-		$models_config = \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_models();
+		$models_config = AI_Config::get_models();
 		$model_config = isset( $models_config[ $model ] ) ? $models_config[ $model ] : null;
 
 		if ( $model_config && ! empty( $model_config['max_output_tokens'] ) ) {
@@ -623,22 +938,22 @@ class Project_Controller {
 
 		// Get API key (separate query as it's provider-specific)
 		$api_key_key = 'ai_api_key_' . $provider;
-		$api_key_setting = Settings::where( 'key', $api_key_key )->first();
+		$api_key_setting = ( new Settings_Store() )->find_by_key( $api_key_key );
 
 		if ( !$api_key_setting || empty( $api_key_setting->value ) ) {
-			return $this->get_response( null, [
+			return [
 				'success' => false,
 				'message' => __( 'AI API key is not configured. Please configure it in Settings.', 'wedevs-project-manager' )
-			] );
+			];
 		}
 
-		$api_key = AI_Settings_Controller::decrypt_api_key_static( $api_key_setting->value );
+		$api_key = Api_Key::decrypt( $api_key_setting->value );
 
 		if ( empty( $api_key ) ) {
-			return $this->get_response( null, [
+			return [
 				'success' => false,
 				'message' => __( 'AI API key is invalid. Please check your settings.', 'wedevs-project-manager' )
-			] );
+			];
 		}
 
 		// Get limits with filter hooks
@@ -699,17 +1014,17 @@ class Project_Controller {
 		$result = $this->call_ai_api( $provider, $api_key, $model, $max_tokens, $temperature, $ai_prompt );
 
 		if ( !$result['success'] ) {
-			return $this->get_response( null, [
+			return [
 				'success' => false,
 				'message' => $result['message']
-			] );
+			];
 		}
 
 		// Parse and return the generated structure
-		return $this->get_response( null, [
+		return [
 			'success' => true,
 			'data' => $result['data']
-		] );
+		];
 	}
 
 	/**
@@ -725,7 +1040,7 @@ class Project_Controller {
 	 */
 	private function call_ai_api( $provider, $api_key, $model, $max_tokens, $temperature, $prompt ) {
 		$provider = strtolower( sanitize_text_field( $provider ) );
-		$allowed_providers = array_keys( \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_providers() );
+		$allowed_providers = array_keys( AI_Config::get_providers() );
 
 		if ( !in_array( $provider, $allowed_providers, true ) ) {
 			return [
@@ -735,17 +1050,17 @@ class Project_Controller {
 		}
 
 		// Get provider config
-		$providers_config = \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_providers();
+		$providers_config = AI_Config::get_providers();
 		$provider_config = $providers_config[ $provider ];
 
 		// Get model config
-		$models_config = \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_models();
+		$models_config = AI_Config::get_models();
 		$model_config = isset( $models_config[ $model ] ) ? $models_config[ $model ] : null;
 
 		// If model not found, cache may have expired — refresh and retry
 		if ( !$model_config ) {
 			\WeDevs\PM\Settings\AI\Config::update_all_models();
-			$models_config = \WeDevs\PM\Settings\Controllers\AI_Settings_Controller::get_models();
+			$models_config = AI_Config::get_models();
 			$model_config = isset( $models_config[ $model ] ) ? $models_config[ $model ] : null;
 		}
 

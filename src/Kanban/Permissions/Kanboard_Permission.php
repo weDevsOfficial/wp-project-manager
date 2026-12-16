@@ -5,7 +5,7 @@ namespace WeDevs\PM\Kanban\Permissions;
 use WeDevs\PM\Core\Permissions\Abstract_Permission;
 use Reflection;
 use WP_REST_Request;
-use WeDevs\PM\Common\Models\Boardable;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
 
 class Kanboard_Permission extends Abstract_Permission {
 
@@ -15,10 +15,11 @@ class Kanboard_Permission extends Abstract_Permission {
         $project_id = $this->request->get_param( 'project_id' );
         $task_id    = $this->request->get_param( 'task_id' );
 
-        $has_task = Boardable::where('board_id', $board_id)
-            ->where('board_type', 'kanboard')
-            ->where('boardable_id', $task_id)
-            ->first();
+        $has_task = ( new Boardable_Store() )->find_first( [
+            'board_id'     => $board_id,
+            'board_type'   => 'kanboard',
+            'boardable_id' => $task_id,
+        ] );
 
         if ( $has_task ) {
 

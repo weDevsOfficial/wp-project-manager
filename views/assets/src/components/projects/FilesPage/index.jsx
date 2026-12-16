@@ -1,6 +1,6 @@
 import { __ } from '@wordpress/i18n';
-import React, { useEffect, useMemo, useState, useCallback } from "react";
-import { useParams } from "react-router-dom";
+import React, { useEffect, useMemo, useState, useCallback, useRef } from "react";
+import { useParams, useSearchParams } from "react-router-dom";
 import BackButton from "@components/common/BackButton";
 import { UserAvatar } from "@components/common/UserAvatar";
 import { useApi } from "@hooks/useApi";
@@ -14,6 +14,7 @@ import { Button } from "@components/ui/button";
 import { Skeleton } from "@components/ui/skeleton";
 import { LoadFailed } from "@components/common/LoadFailed";
 import { EmptyState } from "@components/common/EmptyState";
+import { PaginationNav } from "@components/ui/pagination";
 import { cn } from "@lib/utils";
 import {
   FileText,
@@ -48,9 +49,10 @@ import {
   getFileIconHover,
   getAttachedLabel,
   getAttachedURL,
-  getDownloadPermissionUrl,
-  checkPermissionAndDownload,
+  openDownload,
 } from "./utils";
+
+const PER_PAGE = 50;
 
 const FILES_GRID =
   "grid-cols-[minmax(200px,2.2fr)_100px_120px_minmax(140px,1.3fr)_minmax(170px,1.4fr)_120px]";
@@ -60,6 +62,8 @@ const FILES_GRID =
 // folders/docs/links/comments/revisions UI.
 export default function FilesPage() {
   const { projectId } = useParams();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const page = Math.max(1, parseInt(searchParams.get("page")) || 1);
 
   const api = useApi();
   const toast = useToast();
@@ -82,31 +86,67 @@ export default function FilesPage() {
   const [sort, setSort] = useState({ key: "uploaded", dir: "desc" });
   const [selectedId, setSelectedId] = useState(null);
   const [loadFailed, setLoadFailed] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
-  const fetchFiles = useCallback(() => {
-    setLoading(true);
-    setLoadFailed(false);
-    api.get(`projects/${projectId}/files`, { per_page: 100 })
-      .then((res) => setFiles(res?.data ?? res ?? []))
-      .catch(() => { setFiles([]); setLoadFailed(true); })
-      .finally(() => setLoading(false));
-  }, [api, projectId]);
+  const [pagination, setPagination] = useState(null);
+  const requestRef = useRef(0);
+
+  const goToPage = useCallback((p, replace = false) => {
+    const next = new URLSearchParams(searchParams);
+    if (p > 1) next.set("page", String(p));
+    else next.delete("page");
+    setSearchParams(next, { replace });
+  }, [searchParams, setSearchParams]);
+
+  // One page per request. `silent` refetches after an action without
+  // swapping the table for the skeleton.
+  const fetchFiles = useCallback(async (silent = false) => {
+    const request = ++requestRef.current;
+    if (!silent) setLoading(true);
+    try {
+      const res = await api.get(`projects/${projectId}/files`, { per_page: PER_PAGE, page });
+      if (request !== requestRef.current) return;
+      const meta = res?.meta?.pagination ?? null;
+      // A delete that empties the last page, or a stale ?page=, lands past the end.
+      if (meta && page > 1 && page > meta.total_pages) {
+        goToPage(meta.total_pages, true);
+        return;
+      }
+      setFiles(res?.data ?? []);
+      setPagination(meta);
+      setLoadFailed(false);
+      setLoading(false);
+    } catch (err) {
+      if (request !== requestRef.current) return;
+      setLoading(false);
+      if (silent) {
+        toast.error(err?.message || __("Files could not be refreshed", 'wedevs-project-manager'));
+      } else {
+        setFiles([]);
+        setLoadFailed(true);
+      }
+    }
+  }, [api, projectId, page]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => { fetchFiles(); }, [fetchFiles]);
 
   const proAction = () => setProModalOpen(true);
 
   const handleDelete = useCallback(async (id) => {
+    if (deletingId) return;
     const ok = await confirm(__("Are you sure?", 'wedevs-project-manager'), __("Delete File", 'wedevs-project-manager'));
     if (!ok) return;
+    setDeletingId(id);
     try {
       await api.post(`projects/${projectId}/files/${id}/delete`);
-      setFiles((prev) => prev.filter((f) => f.id !== id));
       toast.success(__("File deleted", 'wedevs-project-manager'));
+      fetchFiles(true);
     } catch {
       toast.error(__("Failed to delete", 'wedevs-project-manager'));
+    } finally {
+      setDeletingId(null);
     }
-  }, [api, projectId, toast, __]);
+  }, [api, projectId, toast, __, deletingId, fetchFiles]);
 
   // Derive a flat, sortable/filterable row model from our real file data.
   const rows = useMemo(() => {
@@ -174,10 +214,7 @@ export default function FilesPage() {
     [rows, selectedId],
   );
 
-  const downloadRow = useCallback((r) => {
-    if (!r?.url) return;
-    checkPermissionAndDownload(getDownloadPermissionUrl(r.raw, projectId), r.url, __);
-  }, [projectId, __]);
+  const downloadRow = (r) => openDownload(r?.url);
 
   const toggleSort = (key) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
@@ -187,7 +224,7 @@ export default function FilesPage() {
       type="button"
       onClick={() => toggleSort(sortKey)}
       className={cn(
-        "flex items-center gap-1 text-left transition-colors hover:text-pm-text-primary",
+        "flex items-center gap-1 text-left hover:text-pm-text-primary",
         sort.key === sortKey ? "text-pm-text-primary" : "text-muted-foreground/70",
         className,
       )}
@@ -215,7 +252,7 @@ export default function FilesPage() {
           </div>
           {files.length > 0 && (
             <span className="text-sm text-pm-text-muted bg-muted/60 px-2 py-0.5 rounded-md tabular-nums">
-              {files.length}
+              {pagination?.total ?? files.length}
             </span>
           )}
         </div>
@@ -224,19 +261,19 @@ export default function FilesPage() {
           <div className="flex items-center gap-2 flex-wrap">
             <Button size="sm" variant="outline" className="h-11 text-sm group/btn" onClick={proAction}>
               <FolderPlus className="h-4 w-4 mr-1" />{__("Create a folder", 'wedevs-project-manager')}
-              <span className="opacity-0 group-hover/btn:opacity-100 transition-opacity ml-1"><ProBadge /></span>
+              <span className="opacity-0 group-hover/btn:opacity-100 ml-1"><ProBadge /></span>
             </Button>
             <Button size="sm" variant="outline" className="h-11 text-sm group/btn" onClick={proAction}>
               <Upload className="h-4 w-4 mr-1" />{__("Upload a file", 'wedevs-project-manager')}
-              <span className="opacity-0 group-hover/btn:opacity-100 transition-opacity ml-1"><ProBadge /></span>
+              <span className="opacity-0 group-hover/btn:opacity-100 ml-1"><ProBadge /></span>
             </Button>
             <Button size="sm" variant="outline" className="h-11 text-sm group/btn" onClick={proAction}>
               <FilePlus className="h-4 w-4 mr-1" />{__("Create a doc", 'wedevs-project-manager')}
-              <span className="opacity-0 group-hover/btn:opacity-100 transition-opacity ml-1"><ProBadge /></span>
+              <span className="opacity-0 group-hover/btn:opacity-100 ml-1"><ProBadge /></span>
             </Button>
             <Button size="sm" variant="outline" className="h-11 text-sm group/btn" onClick={proAction}>
               <Link2 className="h-4 w-4 mr-1" />{__("Link to Docs", 'wedevs-project-manager')}
-              <span className="opacity-0 group-hover/btn:opacity-100 transition-opacity ml-1"><ProBadge /></span>
+              <span className="opacity-0 group-hover/btn:opacity-100 ml-1"><ProBadge /></span>
             </Button>
           </div>
         )}
@@ -252,9 +289,9 @@ export default function FilesPage() {
                 key={t.key}
                 onClick={() => setTab(t.key)}
                 className={cn(
-                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium transition-all",
+                  "inline-flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[13px] font-medium ",
                   tab === t.key
-                    ? "bg-background text-pm-accent shadow-sm"
+                    ? "bg-background text-pm-accent shadow-xs"
                     : "text-pm-text-muted hover:text-pm-text-primary",
                 )}
               >
@@ -270,7 +307,7 @@ export default function FilesPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={__("Search files", 'wedevs-project-manager')}
-            className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-none !border-0 !p-0 !shadow-none"
+            className="flex-1 min-w-0 h-full bg-transparent text-sm text-pm-text-primary placeholder:text-muted-foreground focus:outline-hidden !border-0 !p-0 !shadow-none"
           />
           {query && (
             <button
@@ -294,7 +331,7 @@ export default function FilesPage() {
       ) : loadFailed ? (
         <LoadFailed
           title={__('Files could not be loaded.', 'wedevs-project-manager')}
-          onRetry={fetchFiles}
+          onRetry={() => fetchFiles()}
         />
       ) : rows.length === 0 ? (
         <EmptyState
@@ -308,7 +345,7 @@ export default function FilesPage() {
       ) : (
         <>
           {/* Recent Files strip */}
-          {recentFiles.length > 0 && (
+          {page === 1 && recentFiles.length > 0 && (
             <div className="space-y-3">
               <h2 className="text-[12px] font-medium uppercase tracking-wide text-muted-foreground/70">
                 {__("Recent Files", 'wedevs-project-manager')}
@@ -323,15 +360,15 @@ export default function FilesPage() {
                       type="button"
                       onClick={() => setSelectedId(r.id)}
                       className={cn(
-                        "group shrink-0 w-48 rounded-xl border bg-card p-2 text-left transition-all hover:border-pm-accent/50",
-                        active ? "border-pm-accent bg-pm-accent-light/30 shadow-sm" : "border-pm-border",
+                        "group shrink-0 w-48 rounded-xl border bg-card p-2 text-left hover:border-pm-accent/50",
+                        active ? "border-pm-accent bg-pm-accent-light/30 shadow-xs" : "border-pm-border",
                       )}
                     >
-                      <div className={cn("h-24 rounded-lg flex items-center justify-center overflow-hidden mb-2 transition-colors", r.thumbUrl ? "bg-muted/40" : cn("bg-muted/40", r.iconHover.bg))}>
+                      <div className={cn("h-24 rounded-lg flex items-center justify-center overflow-hidden mb-2", r.thumbUrl ?"bg-muted/40": cn("bg-muted/40", r.iconHover.bg))}>
                         {r.thumbUrl ? (
                           <img src={r.thumbUrl} alt={r.fileName} className="w-full h-full object-cover" />
                         ) : (
-                          <Icon className={cn("h-12 w-12 text-pm-text-muted transition-colors", r.iconHover.text)} />
+                          <Icon className={cn("h-12 w-12 text-pm-text-muted", r.iconHover.text)} />
                         )}
                       </div>
                       <p className="text-sm font-medium text-pm-text-primary truncate px-1 pb-0.5">{r.fileName}</p>
@@ -368,7 +405,7 @@ export default function FilesPage() {
                           key={r.id}
                           onClick={() => setSelectedId(r.id)}
                           className={cn(
-                            "grid gap-3 items-center px-4 py-3 cursor-pointer transition-colors group",
+                            "grid gap-3 items-center px-4 py-3 cursor-pointer group",
                             active ? "bg-pm-accent-light/40" : "hover:bg-muted/40",
                             FILES_GRID,
                           )}
@@ -432,13 +469,13 @@ export default function FilesPage() {
                           {/* Action */}
                           <div className="flex items-center justify-end gap-1" onClick={(e) => e.stopPropagation()}>
                             {r.url && (
-                              <Button variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted" aria-label={__("Download", 'wedevs-project-manager')} title={__("Download", 'wedevs-project-manager')} onClick={() => downloadRow(r)}>
+                              <Button variant="ghost"size="icon"className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 text-pm-text-muted hover:bg-muted"aria-label={__("Download",'wedevs-project-manager')} title={__("Download",'wedevs-project-manager')} onClick={() => downloadRow(r)}>
                                 <Download className="h-4 w-4" />
                               </Button>
                             )}
                             <DropdownMenu>
                               <DropdownMenuTrigger asChild>
-                                <Button aria-label={__('File actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 transition-opacity text-pm-text-muted hover:bg-muted">
+                                <Button aria-label={__('File actions','wedevs-project-manager')} variant="ghost"size="icon"className="h-8 w-8 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 data-[state=open]:opacity-100 text-pm-text-muted hover:bg-muted">
                                   <MoreHorizontal className="h-4 w-4" />
                                 </Button>
                               </DropdownMenuTrigger>
@@ -454,7 +491,7 @@ export default function FilesPage() {
                                   </DropdownMenuItem>
                                 )}
                                 {canDeleteFile(r.raw) && (
-                                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(r.id)}>
+                                  <DropdownMenuItem className="text-destructive focus:text-destructive" onClick={() => handleDelete(r.id)} disabled={!!deletingId}>
                                     <Trash2 className="h-4 w-4 mr-2" />{__("Delete", 'wedevs-project-manager')}
                                   </DropdownMenuItem>
                                 )}
@@ -524,7 +561,7 @@ export default function FilesPage() {
                       </Button>
                     )}
                     {canDeleteFile(selected.raw) && (
-                      <Button size="icon" variant="outline" className="h-11 w-11 shrink-0 text-pm-text-muted hover:text-destructive hover:bg-destructive/10" aria-label={__("Delete", 'wedevs-project-manager')} title={__("Delete", 'wedevs-project-manager')} onClick={() => handleDelete(selected.id)}>
+                      <Button size="icon" variant="outline" className="h-11 w-11 shrink-0 text-pm-text-muted hover:text-destructive hover:bg-destructive/10" aria-label={__("Delete", 'wedevs-project-manager')} title={__("Delete", 'wedevs-project-manager')} onClick={() => handleDelete(selected.id)} busy={deletingId === selected.id}>
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     )}
@@ -541,6 +578,17 @@ export default function FilesPage() {
             </div>
           </div>
         </>
+      )}
+
+      {/* Outside the table branch: a My Files or search filter can empty this page while others still match. */}
+      {!loading && !loadFailed && pagination?.total_pages > 1 && (
+        <div data-testid="pm-files-pagination">
+          <PaginationNav
+            page={page}
+            totalPages={pagination.total_pages}
+            onPageChange={(p) => goToPage(p)}
+          />
+        </div>
       )}
     </div>
     </>

@@ -38,6 +38,7 @@ const AiSettingsTab = () => {
   const pendingLoadRef = useRef(null)
 
   const handleToggleShow = useCallback(async () => {
+    if (revealing) return
     if (showKey) {
       setShowKey(false)
       return
@@ -55,7 +56,7 @@ const AiSettingsTab = () => {
     } else {
       setShowKey(true)
     }
-  }, [showKey, aiApiState.api_key, ai.ai_provider, dispatch, toast, __])
+  }, [showKey, revealing, aiApiState.api_key, ai.ai_provider, dispatch, toast, __])
 
   const dispatchLoadAiSettings = useCallback((args) => {
     if (pendingLoadRef.current) pendingLoadRef.current.abort()
@@ -81,6 +82,7 @@ const AiSettingsTab = () => {
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (aiSaving) return
     try {
       await dispatch(saveAiSettings({ ai, apiKey: localApiKey })).unwrap()
       setIsDirty(false)
@@ -95,6 +97,7 @@ const AiSettingsTab = () => {
   }
 
   const handleTestConnection = async () => {
+    if (aiTestingConn) return
     try {
       const result = await dispatch(testAiConnection({
         provider: ai.ai_provider,
@@ -177,11 +180,11 @@ const AiSettingsTab = () => {
                       size="icon"
                       className="h-11 w-11 shrink-0"
                       onClick={handleToggleShow}
-                      disabled={revealing}
+                      busy={revealing}
                       aria-label={showKey ? __('Hide API Key', 'wedevs-project-manager') : __('Show API Key', 'wedevs-project-manager')}
                       title={showKey ? __('Hide API Key', 'wedevs-project-manager') : __('Show API Key', 'wedevs-project-manager')}
                     >
-                      {revealing ? <Loader2 className="h-4 w-4 animate-spin" /> : (showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />)}
+                      {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                     </Button>
                     <Button
                       type="button"
@@ -288,11 +291,11 @@ const AiSettingsTab = () => {
         </div>
 
         <div className="flex items-center gap-3 mt-5 flex-wrap">
-          <Button className="h-11 px-5" type="button" variant="outline" disabled={aiTestingConn || aiSaving} onClick={handleTestConnection}>
-            {aiTestingConn ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Testing...', 'wedevs-project-manager')}</> : __('Test Connection', 'wedevs-project-manager')}
+          <Button className="h-11 px-5" type="button" variant="outline" disabled={aiSaving} busy={aiTestingConn} onClick={handleTestConnection}>
+            {__('Test Connection', 'wedevs-project-manager')}
           </Button>
-          <Button data-testid="pm-settings-save" className="h-11 px-5" type="submit" disabled={aiSaving || aiTestingConn || !isDirty}>
-            {aiSaving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save Changes', 'wedevs-project-manager')}
+          <Button data-testid="pm-settings-save" className="h-11 px-5" type="submit" disabled={aiTestingConn || !isDirty} busy={aiSaving}>
+            {__('Save Changes', 'wedevs-project-manager')}
           </Button>
           {isDirty && (
             <span className="text-sm text-amber-600">{__('You have unsaved changes', 'wedevs-project-manager')}</span>

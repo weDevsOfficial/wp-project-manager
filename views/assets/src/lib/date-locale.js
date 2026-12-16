@@ -1,6 +1,6 @@
 // Resolve the active WordPress locale (e.g. "bn_BD") to a BCP-47 tag ("bn-BD")
 // so Intl.* can localize month/weekday/day names without bundling date-fns locales.
-export function getPmLocaleTag() {
+function getPmLocaleTag() {
   const raw =
     typeof PM_Vars !== 'undefined' && PM_Vars.locale ? PM_Vars.locale : 'en_US'
   return raw.replace('_', '-')

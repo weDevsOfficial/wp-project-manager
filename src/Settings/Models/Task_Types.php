@@ -2,17 +2,22 @@
 
 namespace WeDevs\PM\Settings\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Task_Types extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    use Model_Events;
+/**
+ * A task type (pm_task_types).
+ */
+class Task_Types extends Base_Model {
 
-    protected $table = 'pm_task_types';
-    public $timestamps = false;
+    const TABLE = 'pm_task_types';
 
-    protected $fillable = [
+    const TIMESTAMPS = false;
+
+    const FIELDS = [
         'title',
         'description',
         'type',

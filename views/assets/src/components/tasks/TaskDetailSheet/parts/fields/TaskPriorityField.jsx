@@ -41,7 +41,7 @@ export default function TaskPriorityField({ task, projectId, dispatch, canEdit =
   }, [current, saving, dispatch, projectId, task, toast]);
 
   return (
-    <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40 transition-colors">
+    <div className="flex items-center min-h-11 px-2 rounded-md hover:bg-muted/40">
       <div className="flex items-center gap-2 text-pm-text-muted w-28 shrink-0">
         <Flag className="h-4 w-4" /><span className="text-sm">{__('Priority', 'wedevs-project-manager')}</span>
       </div>

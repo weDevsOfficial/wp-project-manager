@@ -2,22 +2,25 @@
 
 namespace WeDevs\PM\Settings\Models;
 
-use WeDevs\PM\Core\DB_Connection\Model as Eloquent;
-use WeDevs\PM\Common\Traits\Model_Events;
+use WeDevs\PM\Core\Abstracts\Base_Model;
 
-class Task_Type_Task extends Eloquent {
+if ( ! defined( 'ABSPATH' ) ) {
+    exit;
+}
 
-    use Model_Events;
+/**
+ * A task's type (pm_task_type_task): one row per task, keyed by task_id.
+ */
+class Task_Type_Task extends Base_Model {
 
-    protected $table = 'pm_task_type_task';
-    public $timestamps = false;
+    const TABLE = 'pm_task_type_task';
 
-    protected $primaryKey = 'task_id';
+    const TIMESTAMPS = false;
 
-    protected $fillable = [
+    const FIELDS = [
         'type_id',
         'task_id',
         'list_id',
-        'project_id'
+        'project_id',
     ];
 }

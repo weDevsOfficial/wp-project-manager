@@ -11,9 +11,9 @@ import { __ } from '@wordpress/i18n'
  */
 import React, { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@store/index'
-import { fetchStatus, fetchCanUse, fetchAttachmentsFor, detachFileFor } from '@store/googleWorkspaceSlice'
+import { ensureStatus, fetchCanUse, fetchAttachmentsFor, detachFileFor } from '@store/googleWorkspaceSlice'
 import { Button } from '@components/ui/button'
-import { FileText, Plus, ExternalLink, Trash2, Link2, Lock, X, HardDrive } from 'lucide-react'
+import { FileText, Plus, ExternalLink, Trash2, Link2, Lock, X, HardDrive, Loader2 } from 'lucide-react'
 import { EmptyState } from '@components/common/EmptyState'
 import { toast } from 'sonner'
 import { GoogleDriveColorGlyph, DriveMonoGlyph } from '@components/google-workspace/GoogleIcons'
@@ -49,9 +49,10 @@ export default function GoogleDriveAttach({ projectId, attachableType, attachabl
   const attachments = useAppSelector(s => s.googleWorkspace.attachmentsByKey[key] || [])
   const [pickerOpen, setPickerOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
+  const [detachingId, setDetachingId] = useState(null)
 
   useEffect(() => {
-    if (!status.configured && !status.connected) dispatch(fetchStatus())
+    if (!status.configured && !status.connected) dispatch(ensureStatus())
   }, [dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -63,7 +64,10 @@ export default function GoogleDriveAttach({ projectId, attachableType, attachabl
   }, [dispatch, projectId, attachableType, attachableId])
 
   async function onDetach(id) {
+    if (detachingId) return
+    setDetachingId(id)
     const res = await dispatch(detachFileFor({ projectId, attachableType, attachableId, id }))
+    setDetachingId(null)
     if (detachFileFor.fulfilled.match(res)) toast.success(__('File removed.', 'wedevs-project-manager'))
   }
 
@@ -91,7 +95,7 @@ export default function GoogleDriveAttach({ projectId, attachableType, attachabl
   const action = status.connected && canEdit ? (
     variant === 'compact' ? (
       <Button
-        variant="ghost" size="sm" className={`h-11 px-1.5 gap-1 text-pm-text-muted transition-opacity ${addRevealClass}`}
+        variant="ghost"size="sm"className={`h-11 px-1.5 gap-1 text-pm-text-muted ${addRevealClass}`}
         disabled={!status.picker_ready}
         title={status.picker_ready ? __('Add from Drive', 'wedevs-project-manager') : __('Admin must add the API key and App ID first.', 'wedevs-project-manager')}
         onClick={openPicker}
@@ -100,7 +104,7 @@ export default function GoogleDriveAttach({ projectId, attachableType, attachabl
       </Button>
     ) : (
       <Button
-        variant="outline" size="sm" className="h-11"
+        variant="outline" size="sm" className="h-8 px-3 text-[13px]"
         disabled={!status.picker_ready}
         title={status.picker_ready ? '' : __('Admin must add the API key and App ID first.', 'wedevs-project-manager')}
         onClick={openPicker}
@@ -138,8 +142,8 @@ export default function GoogleDriveAttach({ projectId, attachableType, attachabl
             <a href={safeHttpUrl(file.web_view_link)} target="_blank" rel="noreferrer" className="truncate hover:text-pm-accent" title={file.name}>{file.name}</a>
             <AdderAvatar file={file} />
             {canEdit && (
-              <button onClick={() => onDetach(file.id)} className="text-pm-text-muted hover:text-destructive" title={__('Remove', 'wedevs-project-manager')} aria-label={__('Remove', 'wedevs-project-manager')}>
-                <X className="h-3 w-3" />
+              <button onClick={() => onDetach(file.id)} disabled={detachingId === file.id} aria-busy={detachingId === file.id || undefined} className="text-pm-text-muted hover:text-destructive disabled:opacity-50" title={__('Remove', 'wedevs-project-manager')} aria-label={__('Remove', 'wedevs-project-manager')}>
+                {detachingId === file.id ? <Loader2 className="h-3 w-3 animate-spin" /> : <X className="h-3 w-3" />}
               </button>
             )}
           </span>
@@ -183,8 +187,8 @@ export default function GoogleDriveAttach({ projectId, attachableType, attachabl
                   <ExternalLink className="h-4 w-4" />
                 </a>
                 {canEdit && (
-                  <button onClick={() => onDetach(file.id)} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10" title={__('Remove', 'wedevs-project-manager')} aria-label={__('Remove', 'wedevs-project-manager')}>
-                    <Trash2 className="h-4 w-4" />
+                  <button onClick={() => onDetach(file.id)} disabled={detachingId === file.id} aria-busy={detachingId === file.id || undefined} className="opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-0.5 rounded text-pm-text-muted hover:text-destructive hover:bg-destructive/10 disabled:opacity-50" title={__('Remove', 'wedevs-project-manager')} aria-label={__('Remove', 'wedevs-project-manager')}>
+                    {detachingId === file.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   </button>
                 )}
               </li>

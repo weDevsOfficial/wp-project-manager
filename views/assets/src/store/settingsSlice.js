@@ -62,22 +62,10 @@ export const loadAiSettings = createAsyncThunk(
   'settings/loadAiSettings',
   async ({ provider, preserveProvider }, { rejectWithValue, signal }) => {
     try {
-      const base = PM_Vars.rest_url + `settings/ai?provider=${encodeURIComponent(provider)}&is_admin=${encodeURIComponent(PM_Vars.is_admin)}`
-      const res = await fetch(base, {
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { 'X-WP-Nonce': PM_Vars.permission },
-        signal,
-      })
-      if (!res.ok) {
-        const json = await res.json().catch(() => ({}))
-        return rejectWithValue(json?.message ?? res.statusText ?? 'API Error')
-      }
-      const json = await res.json().catch(() => ({}))
+      const json = await api.get('settings/ai', { provider }, { signal })
       return { ...json, preserveProvider, requestedProvider: provider }
     } catch (e) {
-      if (e.name === 'AbortError') return rejectWithValue('aborted')
+      if (e.code === 'aborted') return rejectWithValue('aborted')
       return rejectWithValue(e.message)
     }
   }
@@ -89,7 +77,8 @@ export const testAiConnection = createAsyncThunk(
     try {
       const res = await api.post(
         'settings/ai/test-connection',
-        { provider, api_key: apiKey || '' }
+        { provider, api_key: apiKey || '' },
+        { timeout: 300000 }
       )
       return res
     } catch (e) {

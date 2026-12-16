@@ -2,6 +2,7 @@ import { __, sprintf } from '@wordpress/i18n';
 import React, { useEffect, useState, useCallback } from "react";
 import { useApi } from "@hooks/useApi";
 import { useToast } from "@hooks/useToast";
+import { pmUserCan } from "@hooks/usePermissions";
 import { Button } from "@components/ui/button";
 import { Input } from "@components/ui/input";
 import { DatePicker } from "@components/ui/date-picker";
@@ -23,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@components/ui/select";
-import { Loader2, X, UserPlus, Calendar } from "lucide-react";
+import { X, UserPlus, Calendar } from "lucide-react";
 import { cn } from "@lib/utils";
 
 const getCurrentUser = () => {
@@ -73,7 +74,8 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
         per_page: 100,
       })
       .then((res) => {
-        const p = res.data ?? [];
+        // Only projects where this user may create tasks (server pm_create_task).
+        const p = (res.data ?? []).filter((x) => pmUserCan("create_task", x));
         setProjects(p);
         // A project calendar opens the sheet on its own project.
         const preferred = defaultProjectId && p.find(x => String(x.id) === String(defaultProjectId));
@@ -142,7 +144,7 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
   }, []);
 
   const handleSubmit = async () => {
-    if (!title.trim() || !selectedProject || !selectedList) return;
+    if (saving || !title.trim() || !selectedProject || !selectedList) return;
     setSaving(true);
     try {
       const payload = {
@@ -158,8 +160,10 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
       toast.success(__("Task created", 'wedevs-project-manager'));
       onOpenChange(false);
       onCreated?.();
-    } catch {
-      toast.error(__("Failed to create task", 'wedevs-project-manager'));
+    } catch (e) {
+      toast.error(e?.status === 403
+        ? __("You can't create tasks in this project", 'wedevs-project-manager')
+        : __("Failed to create task", 'wedevs-project-manager'));
     }
     setSaving(false);
   };
@@ -233,6 +237,7 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
             <Input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
+              maxLength={255}
               placeholder={__("Enter task title", 'wedevs-project-manager')}
               onKeyDown={(e) => {
                 if (e.key === "Enter" && !e.shiftKey) {
@@ -348,10 +353,10 @@ export default function NewTaskSheet({ open, onOpenChange, userId, onCreated, de
           <Button
             className="h-11 px-5"
             onClick={handleSubmit}
-            disabled={saving || !title.trim() || !selectedProject || !selectedList}
+            disabled={!title.trim() || !selectedProject || !selectedList}
+            busy={saving}
           >
-            {saving && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
-            {saving ? __("Creating...", 'wedevs-project-manager') : __("Create Task", 'wedevs-project-manager')}
+            {__("Create Task", 'wedevs-project-manager')}
           </Button>
         </SheetFooter>
       </SheetContent>

@@ -181,7 +181,7 @@ export function TopBar() {
                 <button
                   type="button"
                   onClick={() => navigate(crumb.path)}
-                  className="text-sm text-pm-text-muted hover:text-pm-accent transition-colors truncate"
+                  className="text-sm text-pm-text-muted hover:text-pm-accent truncate"
                 >
                   {crumb.label}
                 </button>
@@ -197,7 +197,7 @@ export function TopBar() {
           href="https://feedback.wedevs.com/b/project-manager"
           target="_blank"
           rel="noopener noreferrer"
-          className="hidden md:inline-flex items-center gap-1 text-sm text-pm-text-muted hover:text-pm-accent transition-colors shrink-0"
+          className="hidden md:inline-flex items-center gap-1 text-sm text-pm-text-muted hover:text-pm-accent shrink-0"
           title={__('Share your idea', 'wedevs-project-manager')}
         >
           <Lightbulb className="h-4 w-4" />
@@ -205,7 +205,7 @@ export function TopBar() {
 
         {/* What's New (Headway) */}
         <span
-          className="relative shrink-0 inline-flex items-center p-1 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent transition-colors cursor-pointer"
+          className="relative shrink-0 inline-flex items-center p-1 rounded hover:bg-muted text-pm-text-muted hover:text-pm-accent cursor-pointer"
           id="pm-headway-icon"
           role="button"
           tabIndex={0}
@@ -237,7 +237,7 @@ export function TopBar() {
         {/* Dark mode toggle */}
         <button
           type="button"
-          className="p-1 rounded hover:bg-pm-hover text-pm-text-muted hover:text-pm-text transition-colors shrink-0"
+          className="p-1 rounded hover:bg-pm-hover text-pm-text-muted hover:text-pm-text shrink-0"
           aria-label={isDark ? __('Switch to light mode', 'wedevs-project-manager') : __('Switch to dark mode', 'wedevs-project-manager')}
           title={isDark ? __('Switch to light mode', 'wedevs-project-manager') : __('Switch to dark mode', 'wedevs-project-manager')}
           onClick={toggleDarkMode}
@@ -252,8 +252,8 @@ export function TopBar() {
               type="button"
               onClick={() => sidebarMode !== 'plugin' && toggleSidebarMode()}
               className={cn(
-                'p-1.5 rounded transition-colors',
-                sidebarMode === 'plugin' ? 'bg-background shadow-sm text-pm-accent' : 'text-pm-text-muted hover:text-pm-text'
+                'p-1.5 rounded ',
+                sidebarMode === 'plugin' ? 'bg-background shadow-xs text-pm-accent' : 'text-pm-text-muted hover:text-pm-text'
               )}
               aria-label={__('Plugin sidebar', 'wedevs-project-manager')}
               aria-pressed={sidebarMode === 'plugin'}
@@ -265,8 +265,8 @@ export function TopBar() {
               type="button"
               onClick={() => sidebarMode !== 'wordpress' && toggleSidebarMode()}
               className={cn(
-                'p-1.5 rounded transition-colors',
-                sidebarMode === 'wordpress' ? 'bg-background shadow-sm text-pm-accent' : 'text-pm-text-muted hover:text-pm-text'
+                'p-1.5 rounded ',
+                sidebarMode === 'wordpress' ? 'bg-background shadow-xs text-pm-accent' : 'text-pm-text-muted hover:text-pm-text'
               )}
               aria-label={__('WordPress sidebar', 'wedevs-project-manager')}
               aria-pressed={sidebarMode === 'wordpress'}
@@ -306,6 +306,7 @@ export function TopBar() {
             ) : notifications.length === 0 ? (
               <EmptyState
                 compact
+                bordered={false}
                 className="py-16"
                 icon={Bell}
                 title={__('No notifications yet', 'wedevs-project-manager')}
@@ -324,7 +325,7 @@ export function TopBar() {
                   }
                   const actor = n.actor?.data || n.actor || {}
                   return (
-                    <div key={n.id} className="flex items-start gap-3 px-5 py-3 hover:bg-muted/40 transition-colors">
+                    <div key={n.id} className="flex items-start gap-3 px-5 py-3 hover:bg-muted/40">
                       <UserAvatar user={actor} size="md" className="mt-0.5" />
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-pm-text-primary leading-relaxed">{msg}</p>

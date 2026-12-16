@@ -4,7 +4,7 @@ namespace WeDevs\PM\Kanban;
 
 if ( ! defined( 'ABSPATH' ) ) { exit; }
 
-use WeDevs\PM\Common\Models\Boardable;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
 use WeDevs\PM\Kanban\Controllers\Kanboard_Controller;
 
 /**
@@ -35,15 +35,16 @@ class Kanban {
 
         $kanboard_id = $request['kan_board_id'];
 
-        $boardable = Boardable::where( 'board_id', $kanboard_id )
-            ->where( 'board_type', 'kanboard' )
-            ->where( 'boardable_type', 'task' )
-            ->orderBy( 'order', 'DESC' )
-            ->first();
+        $store     = new Boardable_Store();
+        $boardable = $store->find_first( [
+            'board_id'       => $kanboard_id,
+            'board_type'     => 'kanboard',
+            'boardable_type' => 'task',
+        ], 'order', 'DESC' );
 
         $order = $boardable ? $boardable->order + 1 : 0;
 
-        Boardable::create( [
+        $store->create_item( [
             'board_id'       => $kanboard_id,
             'board_type'     => 'kanboard',
             'boardable_id'   => $task->id,

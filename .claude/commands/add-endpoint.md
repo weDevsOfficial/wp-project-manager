@@ -1,63 +1,62 @@
 ---
-description: "Add a new REST endpoint with permission, validator, sanitizer, transformer."
+description: "Add a new REST endpoint: controller route, permission class, args or validator/sanitizer, store, prepare_* response."
 ---
 
-# /add-endpoint — Scaffold a new REST endpoint
+# /add-endpoint: Scaffold a new REST endpoint
 
 ## Goal
-Create a new endpoint end-to-end, matching the codebase's exact conventions: route file → permission class → validator → sanitizer → controller method → model → transformer.
+Create a new endpoint end-to-end, matching the architecture (see `.claude/rules/php-backend.md`): controller `register_routes()` → permission class on a `core/Caps.php` capability → args or validator + sanitizer → store method → `prepare_*()` response. No route file, no transformer, no ORM.
 
 ## Inputs
-- $ARGUMENTS: free-form spec, e.g. `POST projects/{project_id}/tasks/bulk-update — bulk update task priorities`
+- $ARGUMENTS: free-form spec, e.g. `POST projects/{project_id}/tasks/bulk-update: bulk update task priorities`
 
 ## Procedure
 
 1. **Parse the spec.**
    - Method (GET/POST/PUT/DELETE), path, purpose.
-   - Identify the feature: maps to `src/<Feature>/` and `routes/<feature>.php`.
+   - Find the module: `src/<Module>/` and its controller (`Controllers/` or `REST/`). Pro: `modules/<Module>/Src/Controllers/` or Pro `src/<Feature>/Controllers/`.
 
-2. **Choose or create the permission class.**
-   - Look in `core/Permissions/` first — 29 classes already exist. Reuse if applicable (`Authentic`, `Access_Project`, `Create_Task`, `Edit_Task`, `Complete_Task`, `Delete_Task`, `Administrator`, …).
-   - If new: create `core/Permissions/<Name>.php` with `public function can()` returning bool.
+2. **Choose or create the permission.**
+   - Look in `core/Permissions/` first (`Authentic`, `Access_Project`, `Create_Task`, `Edit_Task`, `Complete_Task`, `Delete_Task`, `Edit_Milestone`, `Manager_Anywhere`, `Administrator`, …). Reuse if one fits.
+   - If the object needs a new rule, add a meta capability to `core/Caps.php` (`MAP` + a method that loads the object and checks it is in the project), then a thin class with `/add-permission`.
+   - Public (webhook, OAuth callback) only with `Public_Access` plus an entry in `tests/contract/tools/route-lint.php` and the harness `PUBLIC_WRITE_ALLOW`.
 
-3. **Define the route** in `routes/<feature>.php`:
+3. **Register the route** in the controller's `register_routes()`:
    ```php
-   $wedevs_pm_router->post( '<path>',
-       'WeDevs/PM/<Feature>/Controllers/<Feature>_Controller@<method>' )
-       ->permission([ 'WeDevs\PM\Core\Permissions\<Permission>' ])
-       ->validator( 'WeDevs\PM\<Feature>\Validators\<Name>' )       // POST/PUT only
-       ->sanitizer( 'WeDevs\PM\<Feature>\Sanitizers\<Name>' );      // POST/PUT only
+   $this->route( 'POST', 'projects/{project_id}/tasks/bulk-update', 'bulk_update', [ \WeDevs\PM\Core\Permissions\Edit_Task::class ], \WeDevs\PM\Task\Validators\<Name>::class, \WeDevs\PM\Task\Sanitizers\<Name>::class );
    ```
-   Routes auto-load — no need to edit `bootstrap/`.
+   - An empty permission list answers 401 (fail closed).
+   - Or use `register_rest_route()` with typed `args` (`$this->id_arg()`, `$this->required_text_arg()`, `type`, `sanitize_callback`, `validate_callback`) and a `*_permissions_check` method, as `src/Category/REST/Categories_Controller.php` does.
+   - A new controller class extends `WeDevs\PM\REST\RestController` (Pro: `WeDevs\PM_Pro\REST\RestController`) and is added to `src/REST/Manager.php :: CONTROLLERS` (Pro: Pro `src/REST/Manager.php`, or a module's `wedevs_pm_pro_rest_controllers` filter).
 
-4. **Validator** at `src/<Feature>/Validators/<Name>.php`.
-   Pattern: existing validators in the same feature (e.g., `src/Task/Validators/Create_Task.php`).
+4. **Validator / sanitizer** (if you used `route()` for POST/PUT): `src/<Module>/Validators/<Name>.php`, `src/<Module>/Sanitizers/<Name>.php`, following the existing ones in the module.
 
-5. **Sanitizer** at `src/<Feature>/Sanitizers/<Name>.php`.
-   Pattern: existing sanitizers in the same feature.
+5. **Store method.** All SQL goes in the module's store (`src/<Module>/DataStore/<Module>_Store.php`, extending `Core\Abstracts\Base_Store`). Use `create_item()`, `update_item()`, `query()`, `paginate()`, `in_project()` before writing new SQL; new SQL uses `$wpdb->prepare()`, allow-listed columns and `absint`-ed id lists. Writes through the store fire `wedevs_pm_created/updated/deleting/deleted` and log activity.
 
-6. **Controller method.**
-   - Read existing controller in `src/<Feature>/Controllers/`.
-   - Add method matching the existing style (DI, traits like `Transformer_Manager`, `Request_Filter`, `Last_activity`).
-   - Sanitize → query/mutate via Eloquent → fire `do_action(...)` → return Fractal output.
+6. **Handler.**
+   - Read route ids with `$this->url_param( $request, 'project_id' )`; scope every object to that project (`$store->in_project( $id, $project_id )`).
+   - Sanitize every other param at entry (`sanitize_text_field`, `absint`, `wp_kses_post`, …).
+   - Apply privacy with `src/Common/Privacy.php` when the endpoint lists tasks, lists, milestones, discussions, files, comments or activities.
+   - Fire the module's `do_action( 'wedevs_pm_...' )` after the write.
+   - Return `$this->item_response( self::prepare_<thing>( $item ), [ 'message' => ... ] )` or `$this->collection_response( $items, $total, $per_page, $page )`. Reuse the module's existing `prepare_*()`; nested users via `User_Response::item()` / `collection()`; `?with=` includes via `self::includes()`.
+   - Errors: `WP_Error` with a `status`.
 
-7. **Transformer** (if response shape differs from existing).
-   - Add to `src/<Feature>/Transformers/<Name>_Transformer.php` extending `League\Fractal\TransformerAbstract`.
-   - Cast types (`(int)`, `(bool)`, `->toISOString()` for Carbon).
+7. **Frontend integration.**
+   - Thunk in `views/assets/src/store/<feature>Slice.js` with `createAsyncThunk` and the `api` singleton from `@hooks/useApi` (Pro: `proApi` from `@hooks/useProApi`).
+   - `api.get|post|put|del('<path>', body)`; never raw fetch. `?with=` for includes.
+   - The button that calls it uses `<Button busy={...}>`.
 
-8. **Frontend integration.**
-   - Add a thunk in `views/assets/src/store/<feature>Slice.js` using `createAsyncThunk` + `useApi`.
-   - Call `useApi.post|get|put|delete('<path>', body)` — never raw fetch.
-   - Include `?with=...` if Fractal includes are needed.
-
-9. **Test.**
-   - Codeception unit/functional in `tests/`.
-   - Manual: `pnpm dev`, exercise via UI.
+8. **Test.**
+   - `node tests/contract/run.mjs record` before the change, `compare` after: existing routes 0 differences, `access: 0 failures`. Then `record` to add the new route, and commit the snapshots.
+   - Route lint and class-case lint pass (see `.claude/rules/testing.md`).
+   - Playwright spec if the UI uses it.
 
 ## Verification checklist
-- [ ] Route has permission, validator (if POST/PUT), sanitizer (if POST/PUT)
-- [ ] Controller sanitizes all params
-- [ ] Response goes through Fractal transformer
-- [ ] Action hook fired on mutation (`pm_after_new_<x>`, `pm_after_update_<x>`)
-- [ ] Frontend uses `useApi`, sends `is_admin`, uses `?with=` not `?include=`
-- [ ] Codeception test added
+- [ ] Route registered in a controller; permission class (or `*_permissions_check`) present; no `__return_true`
+- [ ] Permission resolves through a `core/Caps.php` capability and binds the object to the route's project
+- [ ] POST/PUT: typed args or validator + sanitizer
+- [ ] SQL only in a store, prepared; no ORM query, no transformer
+- [ ] Response built with `prepare_*()` + `item_response()` / `collection_response()`
+- [ ] Action hook fired on mutation (`wedevs_pm_...`)
+- [ ] Frontend uses `useApi` / `useProApi`, `?with=` not `?include=`, busy button
+- [ ] Contract harness and both lints green

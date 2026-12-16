@@ -15,7 +15,7 @@ class Update_Comment extends Abstract_Validator {
 
     public function rules() {
         return [
-            'content' => 'required',
+            'content' => 'required|max:65535,bytes',
             'id'      => 'required|gtz', //Greater than zero (gtz)
         ];
     }

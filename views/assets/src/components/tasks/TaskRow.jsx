@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import React, { useCallback, useState } from 'react'
 import { useAppDispatch } from '@store/index'
 import { changeTaskStatus, deleteTask, duplicateTask, openTaskSheet } from '@store/tasksSlice'
-import { toggleTaskInList, removeTaskFromList, addTaskToList, updateTaskPrivacy } from '@store/taskListsSlice'
+import { toggleTaskInList, removeTaskFromList, addTaskToList, updateTaskPrivacy, patchTaskInList } from '@store/taskListsSlice'
 import { cn } from '@lib/utils'
 import { isPrivate as checkPrivate } from '@lib/pm-utils'
 import { useToast } from '@hooks/useToast'
@@ -22,14 +22,16 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@components/ui/dropdown-menu'
 import { Badge } from '@components/ui/badge'
 import { Progress } from '@components/ui/progress'
 import TaskLabelBadges from '@components/tasks/TaskLabelBadges'
 import TaskStatusCircle from '@components/common/TaskStatusCircle'
-import { Calendar, MessageSquare, MoreHorizontal, Lock, Copy, Trash2, Flag, ArrowRightLeft, GripVertical, Pencil, Lock as LockIcon, Unlock, Crown, Github, Layers } from 'lucide-react'
+import { Calendar, MoreHorizontal, Lock, Copy, Trash2, Flag, ArrowRightLeft, GripVertical, Pencil, Lock as LockIcon, Unlock, Crown, Github, Layers } from 'lucide-react'
 import MoveTaskDialog from './MoveTaskDialog'
+import { useTaskQuickActions, TaskQuickActionItems } from './TaskQuickActions'
 import {
   isTaskComplete,
   formatPmDate,
@@ -37,6 +39,7 @@ import {
   isOverdue,
   taskPriority,
 } from '@lib/pm-utils'
+import { CommentCountButton } from '@components/common/CommentCountButton'
 
 // Shared column grid template — header row (TaskListSection) + task rows must match.
 // Task | Type | Labels | Description | Assignee | Due | Priority | Progress | Actions
@@ -55,6 +58,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
   const [toggling, setToggling] = useState(false)
   const [hovered, setHovered] = useState(false)
   const [moveDialogOpen, setMoveDialogOpen] = useState(false)
+  const [acting, setActing] = useState(false)
 
   const isComplete = isTaskComplete(task.status)
   const assignees = Array.isArray(task.assignees)
@@ -84,16 +88,22 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
   }, [dispatch, task])
 
   const handleDelete = useCallback(async () => {
+    if (acting) return
+    setActing(true)
     dispatch(removeTaskFromList({ listId, taskId: task.id }))
     try {
       await dispatch(deleteTask({ projectId, taskId: task.id })).unwrap()
       toast.success(__('Task deleted', 'wedevs-project-manager'))
     } catch {
       toast.error(__('Failed to delete task', 'wedevs-project-manager'))
+    } finally {
+      setActing(false)
     }
-  }, [dispatch, projectId, task.id, listId, toast, __])
+  }, [dispatch, projectId, task.id, listId, toast, __, acting])
 
   const handleDuplicate = useCallback(async () => {
+    if (acting) return
+    setActing(true)
     try {
       const result = await dispatch(duplicateTask(task.id)).unwrap()
       if (result?.task) {
@@ -102,12 +112,16 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
       }
     } catch {
       toast.error(__('Failed to duplicate task', 'wedevs-project-manager'))
+    } finally {
+      setActing(false)
     }
-  }, [dispatch, task.id, listId, toast, __])
+  }, [dispatch, task.id, listId, toast, __, acting])
 
   const taskIsPrivate = checkPrivate(task.meta?.privacy)
 
   const handleTogglePrivacy = useCallback(async () => {
+    if (acting) return
+    setActing(true)
     const newPrivacy = taskIsPrivate ? 0 : 1
     dispatch(updateTaskPrivacy({ taskId: task.id, privacy: newPrivacy }))
     try {
@@ -116,12 +130,21 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
     } catch {
       dispatch(updateTaskPrivacy({ taskId: task.id, privacy: taskIsPrivate ? 1 : 0 }))
       toast.error(__('Failed to update privacy', 'wedevs-project-manager'))
+    } finally {
+      setActing(false)
     }
-  }, [api, projectId, task.id, taskIsPrivate, dispatch, toast, __])
+  }, [api, projectId, task.id, taskIsPrivate, dispatch, toast, __, acting])
 
   const handleMoved = useCallback((taskId, fromListId, toListId) => {
     dispatch(removeTaskFromList({ listId: fromListId, taskId }))
   }, [dispatch])
+
+  // Quick actions (Comments, complete, link, assign, due date, priority) are shared with My Tasks.
+  const quickActions = useTaskQuickActions({
+    task,
+    projectId,
+    onSaved: (taskId, patch) => dispatch(patchTaskInList({ taskId, patch })),
+  })
 
   const priority = taskPriority(task.priority)
   const priorityPill = priority === 'urgent'
@@ -151,7 +174,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
       className={cn(
         'group grid items-center gap-2 px-4 py-3.5 border-b border-pm-border/40 last:border-b-0',
         TASK_GRID,
-        'hover:bg-muted/40 transition-colors',
+        'hover:bg-muted/40 ',
         isComplete && 'opacity-60',
         isDragOver && 'border-t-2 border-t-pm-accent',
       )}
@@ -164,7 +187,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
       {/* Col 1 — Task name + inline meta */}
       <div className="flex items-center gap-2 min-w-0">
         {isDraggable && (
-          <GripVertical className="h-4 w-4 text-pm-text-muted/30 opacity-0 group-hover:opacity-100 transition-opacity cursor-grab shrink-0" />
+          <GripVertical className="h-4 w-4 text-pm-text-muted/30 opacity-0 group-hover:opacity-100 cursor-grab shrink-0"/>
         )}
         <button
           type="button"
@@ -172,8 +195,9 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
           onMouseEnter={() => setHovered(true)}
           onMouseLeave={() => setHovered(false)}
           data-testid="pm-task-status"
-          className="shrink-0 focus:outline-none"
+          className="shrink-0 focus:outline-hidden"
           disabled={toggling}
+          aria-busy={toggling || undefined}
           aria-pressed={isComplete}
           aria-label={isComplete
             ? __('Mark "%s" incomplete', 'wedevs-project-manager').replace('%s', task.title)
@@ -185,7 +209,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
           type="button"
           data-testid="pm-task-title"
           className={cn(
-            'min-w-0 text-left text-sm text-pm-text-primary truncate hover:text-pm-accent transition-colors',
+            'min-w-0 text-left text-sm text-pm-text-primary truncate hover:text-pm-accent ',
             isComplete && 'line-through text-pm-text-muted',
           )}
           onClick={handleOpen}
@@ -212,12 +236,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
             {task.meta.total_sub_task}
           </span>
         )}
-        {(task.meta?.total_comment ?? 0) > 0 && (
-          <span className="flex items-center gap-0.5 text-[12px] text-pm-text-muted shrink-0">
-            <MessageSquare className="h-4 w-4" />
-            {task.meta?.total_comment}
-          </span>
-        )}
+        <CommentCountButton task={task} count={Number(task.meta?.total_comment ?? 0)} />
         {taskIsPrivate && (
           <TooltipProvider delayDuration={200}>
             <Tooltip>
@@ -311,7 +330,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
       </div>
 
       {/* Col 9 — Actions */}
-      <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity justify-self-end">
+      <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 justify-self-end">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button data-testid="pm-task-actions" aria-label={__('Task actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-6 w-6">
@@ -323,8 +342,19 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
               <Pencil className="h-4 w-4 mr-2" />
               {__('Edit', 'wedevs-project-manager')}
             </DropdownMenuItem>
+            <TaskQuickActionItems
+              task={task}
+              actions={quickActions}
+              listId={listId}
+              mayEdit={mayEdit}
+              mayComplete={mayComplete}
+              isComplete={isComplete}
+              toggling={toggling}
+              onToggleComplete={handleToggle}
+            />
+            {mayEdit && <DropdownMenuSeparator />}
             {mayEdit && (
-              <DropdownMenuItem data-testid="pm-task-menu-duplicate" onClick={handleDuplicate}>
+              <DropdownMenuItem data-testid="pm-task-menu-duplicate" onClick={handleDuplicate} disabled={acting}>
                 <Copy className="h-4 w-4 mr-2" />
                 {__('Duplicate', 'wedevs-project-manager')}
               </DropdownMenuItem>
@@ -336,7 +366,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
               </DropdownMenuItem>
             )}
             {mayEdit && (
-              <DropdownMenuItem data-testid="pm-task-menu-privacy" onClick={() => isPro && handleTogglePrivacy()} disabled={!isPro}>
+              <DropdownMenuItem data-testid="pm-task-menu-privacy" onClick={() => isPro && handleTogglePrivacy()} disabled={!isPro || acting}>
                 {taskIsPrivate ? (
                   <><Unlock className="h-4 w-4 mr-2" />{__('Make Public', 'wedevs-project-manager')}</>
                 ) : (
@@ -350,6 +380,7 @@ export default function TaskRow({ task, projectId, listId, draggable: isDraggabl
                 data-testid="pm-task-menu-delete"
                 className="text-destructive focus:text-destructive"
                 onClick={handleDelete}
+                disabled={acting}
               >
                 <Trash2 className="h-4 w-4 mr-2" />
                 {__('Delete', 'wedevs-project-manager')}

@@ -15,6 +15,7 @@ class Upgrade {
         '2.3'   => 'Upgrade_2_3',
         '2.4.1' => 'Upgrade_2_4_1',
         '2.5'   => 'Upgrade_2_4_4',
+        '2.6'   => 'Upgrade_2_6',
     ];
 
     public static $instance = null;
@@ -42,13 +43,17 @@ class Upgrade {
         add_action( 'admin_init', array( $this, 'do_updates' ) );
         add_action( 'wp_ajax_do_updates', array( $this, 'do_updates' ) );
         add_filter( 'heartbeat_received', array( $this, 'receive_heartbeat' ), 10, 2 );
+
+        Upgrade_2_6::register();
     }
 
     public static function create_tables() {
         
         $is_need_update = self::is_needs_update();
-        
-        if (  $is_need_update ) {
+
+        // While an update waits for the admin, install the tables once per plugin
+        // version (Create_Table records it in pm_version), not on every page load.
+        if ( $is_need_update && get_option( 'pm_version' ) !== wedevs_pm_config( 'app.version' ) ) {
             new WeDevs_PM_Create_Table;
             (new \WeDevs_PM_RoleTableSeeder())->run();
         }

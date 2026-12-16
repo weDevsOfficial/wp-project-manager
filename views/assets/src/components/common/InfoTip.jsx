@@ -16,7 +16,7 @@ export function InfoTip({ text, className }) {
           <button
             type="button"
             aria-label={__('How this is calculated', 'wedevs-project-manager')}
-            className={cn('inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 hover:text-pm-text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40', className)}
+            className={cn('inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 hover:text-pm-text-primary focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-pm-accent/40', className)}
           >
             <Info className="h-3.5 w-3.5" />
           </button>

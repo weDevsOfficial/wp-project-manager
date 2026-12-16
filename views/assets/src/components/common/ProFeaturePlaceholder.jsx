@@ -6,7 +6,7 @@ import { useProModal } from './ProUpgradeModal'
 import { useLicenseGuard } from './LicenseGuard'
 import ProBadge from './ProBadge'
 import { isProPluginInstalled } from '@hooks/useActiveProModules'
-import { Crown, LayoutTemplate, ListChecks, CheckSquare, Puzzle } from 'lucide-react'
+import { Crown, LayoutTemplate, ListChecks, CheckSquare, Puzzle, ShoppingCart, Users, FolderOpen } from 'lucide-react'
 
 /* ── Mock UI backgrounds for each feature ── */
 
@@ -26,7 +26,7 @@ function KanbanMock() {
           </div>
           <div className="p-2">
             {col.tasks.map((t, i) => (
-              <div key={i} className="bg-pm-surface rounded-md px-3 py-2.5 mb-1.5 text-sm text-pm-text shadow-sm border border-pm-border">{t}</div>
+              <div key={i} className="bg-pm-surface rounded-md px-3 py-2.5 mb-1.5 text-sm text-pm-text shadow-xs border border-pm-border">{t}</div>
             ))}
           </div>
         </div>
@@ -99,7 +99,7 @@ function CalendarMock() {
       <div className="flex items-center justify-between mb-3">
         <div className="text-[15px] font-semibold text-pm-text">{now.toLocaleDateString(undefined, { month: 'long', year: 'numeric' })}</div>
         <div className="flex gap-1 rounded-md bg-pm-surface-muted p-0.5 text-[12px]">
-          <span className="rounded px-2 py-0.5 bg-pm-surface text-pm-text shadow-sm">{__('Month', 'wedevs-project-manager')}</span>
+          <span className="rounded px-2 py-0.5 bg-pm-surface text-pm-text shadow-xs">{__('Month', 'wedevs-project-manager')}</span>
           <span className="rounded px-2 py-0.5 text-pm-text-muted">{__('Week', 'wedevs-project-manager')}</span>
           <span className="rounded px-2 py-0.5 text-pm-text-muted">{__('Day', 'wedevs-project-manager')}</span>
         </div>
@@ -250,7 +250,7 @@ function WooProjectMock() {
       <div className="flex flex-wrap gap-2 items-center justify-between mb-5">
         <div className="flex items-center gap-2 min-w-0">
           <div className="h-8 w-8 rounded-lg bg-pm-accent/15 flex items-center justify-center shrink-0">
-            <svg className="h-4 w-4 text-pm-accent" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="9" cy="21" r="1"/><circle cx="20" cy="21" r="1"/><path d="M1 1h4l2.68 13.39a2 2 0 0 0 2 1.61h9.72a2 2 0 0 0 2-1.61L23 6H6"/></svg>
+            <ShoppingCart className="h-4 w-4 text-pm-accent" />
           </div>
           <span className="text-sm font-medium text-pm-text-primary truncate">{__('WooCommerce Project Mapping', 'wedevs-project-manager')}</span>
         </div>
@@ -265,11 +265,11 @@ function WooProjectMock() {
             </div>
             <div className="flex items-center gap-4 text-[15px] text-pm-text-muted">
               <div className="flex items-center gap-1">
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                <Users className="h-3.5 w-3.5" />
                 <span>{p.assignees} {__('assignees', 'wedevs-project-manager')}</span>
               </div>
               <div className="flex items-center gap-1">
-                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+                <FolderOpen className="h-3.5 w-3.5" />
                 <span>{__('Auto-created on order', 'wedevs-project-manager')}</span>
               </div>
             </div>
@@ -413,7 +413,7 @@ export default function ProFeaturePlaceholder({ title, description, icon: Icon, 
         {/* Pro overlay — same as CalendarPage: hidden, shows on hover */}
         {!isPro && (
           <div
-            className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center cursor-pointer rounded-lg opacity-0 group-hover:opacity-100 transition-opacity"
+            className="absolute inset-0 bg-black/50 backdrop-blur-[2px] flex flex-col items-center justify-center cursor-pointer rounded-lg opacity-0 group-hover:opacity-100"
             onClick={() => setOpen(true)}
           >
             <div className="bg-pm-surface rounded-2xl px-8 py-6 shadow-xl text-center">

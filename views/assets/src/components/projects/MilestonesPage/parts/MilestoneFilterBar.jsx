@@ -29,16 +29,16 @@ export default function MilestoneFilterBar({ filter, sort, counts, onFilterChang
               type="button"
               onClick={() => onFilterChange(tab.key)}
               className={cn(
-                "relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium transition-all duration-200",
+                "relative inline-flex shrink-0 items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-medium ",
                 isActive
-                  ? "bg-background text-pm-accent shadow-sm"
+                  ? "bg-background text-pm-accent shadow-xs"
                   : "text-pm-text-muted hover:text-pm-text-primary",
               )}
             >
               {TabIcon && <TabIcon className="h-4 w-4" />}
               {tab.label}
               <span
-                className="inline-flex items-center justify-center rounded-md px-1.5 min-w-[18px] h-[18px] text-[14px] font-medium tabular-nums transition-colors"
+                className="inline-flex items-center justify-center rounded-md px-1.5 min-w-[18px] h-[18px] text-[14px] font-medium tabular-nums"
                 style={isActive ? { backgroundColor: tab.color + '15', color: tab.color } : { color: 'var(--pm-text-muted)' }}
               >
                 {count}

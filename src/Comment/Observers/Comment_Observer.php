@@ -4,13 +4,20 @@ namespace WeDevs\PM\Comment\Observers;
 
 use WeDevs\PM\Core\Database\Model_Observer;
 use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Comment\DataStore\Comment_Store;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
+use WeDevs\PM\Task\DataStore\Task_Store;
 use WeDevs\PM\Task\Models\Task;
 use WeDevs\PM\Task_List\Models\Task_List;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Project\Models\Project;
 use WeDevs\PM\Discussion_Board\Models\Discussion_Board as Board;
 use WeDevs\PM\Milestone\Models\Milestone;
 use WeDevs\PM\File\Models\File;
+use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 use WeDevs\PM\Core\File_System\File_System;
 use Reflection;
 
@@ -26,8 +33,8 @@ class Comment_Observer extends Model_Observer {
         $this->log_activity( $comment, $action_type );
     }
 
-    public function updated( $resource ) {
-        $this->call_attribute_methods( $resource );
+    public function updated( $resource, $old = null ) {
+        $this->call_attribute_methods( $resource, $old );
     }
 
     protected function content( Comment $comment, $old_value ) {
@@ -36,7 +43,7 @@ class Comment_Observer extends Model_Observer {
     }
 
     private function log_activity( Comment $comment, $action_type ) {
-        $parent_comment = Comment::parent_comment( $comment->id );
+        $parent_comment = ( new Comment_Store() )->parent_comment( $comment->id );
         if ( ! $parent_comment ) {
             return; // can't resolve the thread root — skip activity logging
         }
@@ -116,7 +123,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'update_comment_on_task';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -147,7 +154,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'delete_comment_on_task_list';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -178,7 +185,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'delete_comment_on_discussion_board';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -209,7 +216,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'delete_comment_on_milestone';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -236,7 +243,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'update_comment_on_project';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -249,12 +256,15 @@ class Comment_Observer extends Model_Observer {
 
     private function comment_on_file( Comment $comment, File $file, $action_type ) {
         $physical_file = File_System::get_file( $file->attachment_id );
+        // The attachment can be gone (deleted from Media): log the comment without a file link.
+        $physical_file = is_array( $physical_file ) ? $physical_file : [ 'url' => '', 'name' => '', 'file_extension' => '' ];
 
         $meta = [
             'comment_id'    => $comment->id,
             'parent'        => $file->parent,
-            'file_url'      => $physical_file['url'],
-            'file_title'    => $physical_file['name'] . '.' . $physical_file['file_extension'],
+            // No nonce in stored meta: each viewer gets their own at response time.
+            'file_url'      => $physical_file['url'] ? remove_query_arg( '_wpnonce', $physical_file['url'] ) : '',
+            'file_title'    => $physical_file['name'] ? $physical_file['name'] . '.' . $physical_file['file_extension'] : '',
             'attachment_id' => $file->attachment_id,
         ];
 
@@ -272,7 +282,7 @@ class Comment_Observer extends Model_Observer {
             $action = 'delete_comment_on_file';
         }
 
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => $action,
             'action_type'   => $action_type,
@@ -288,27 +298,27 @@ class Comment_Observer extends Model_Observer {
 
         switch ( $comment->commentable_type ) {
             case 'task':
-                $commentable = Task::find( $comment->commentable_id );
+                $commentable = ( new Task_Store() )->read( $comment->commentable_id );
                 break;
 
             case 'task_list':
-                $commentable = Task_List::find( $comment->commentable_id );
+                $commentable = ( new Task_List_Store() )->read( $comment->commentable_id );
                 break;
 
             case 'discussion_board':
-                $commentable = Board::find( $comment->commentable_id );
+                $commentable = ( new Discussion_Board_Store() )->read( $comment->commentable_id );
                 break;
 
             case 'milestone':
-                $commentable = Milestone::find( $comment->commentable_id );
+                $commentable = ( new Milestone_Store() )->read( $comment->commentable_id );
                 break;
 
             case 'project':
-                $commentable = Project::find( $comment->commentable_id );
+                $commentable = ( new Project_Store() )->read( $comment->commentable_id );
                 break;
 
             case 'file':
-                $commentable = File::find( $comment->commentable_id );
+                $commentable = ( new File_Store() )->read( $comment->commentable_id );
                 break;
         }
 

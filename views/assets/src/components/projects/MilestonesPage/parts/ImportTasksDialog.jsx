@@ -126,9 +126,9 @@ export default function ImportTasksDialog({ open, onOpenChange, milestone, proje
                 type="button"
                 onClick={() => setTab(t.key)}
                 className={cn(
-                  "shrink-0 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-all",
+                  "shrink-0 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium ",
                   tab === t.key
-                    ? "bg-background text-pm-accent shadow-sm"
+                    ? "bg-background text-pm-accent shadow-xs"
                     : "text-pm-text-muted hover:text-pm-text-primary",
                 )}
               >
@@ -210,7 +210,7 @@ export default function ImportTasksDialog({ open, onOpenChange, milestone, proje
           <Button variant="outline" className="h-11 px-5" onClick={() => onOpenChange(false)}>
             {__("Cancel", 'wedevs-project-manager')}
           </Button>
-          <Button className="h-11 px-5" onClick={handleLink} disabled={selected.length === 0 || linking}>
+          <Button className="h-11 px-5" onClick={handleLink} disabled={selected.length === 0} busy={linking}>
             <ListChecks className="h-4 w-4 mr-1" />
             {__("Link", 'wedevs-project-manager')} {selected.length > 0 && `(${selected.length})`}
           </Button>

@@ -57,7 +57,8 @@ export function pmGetRole(project, user) {
 }
 
 export function pmGetRoleCaps(project, role) {
-  const caps = project?.capabilities || {}
+  // The projects list sends the per-role settings as role_capabilities.
+  const caps = project?.capabilities || project?.role_capabilities || {}
   return caps[role] || {}
 }
 
@@ -74,7 +75,7 @@ export function pmIsManager(project, user) {
 
 // True if user is manager (role_id=1) in ANY project — mirrors Vue canCreateSprint() logic.
 // Reads PM_Vars.current_user_manager_projects injected by backend, falls back to false.
-export function pmIsManagerAnywhere() {
+function pmIsManagerAnywhere() {
   if (pmHasManageCapability()) return true
   const flag = typeof PM_Vars !== 'undefined' && PM_Vars.current_user_is_manager
   return !!flag

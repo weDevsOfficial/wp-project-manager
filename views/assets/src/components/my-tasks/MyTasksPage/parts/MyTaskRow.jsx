@@ -1,27 +1,46 @@
 import { __ } from '@wordpress/i18n';
 import React, { useState } from "react";
+import { Button } from "@components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@components/ui/dropdown-menu";
+import { useTaskQuickActions, TaskQuickActionItems } from "@components/tasks/TaskQuickActions";
+import { pmCanEditTask, pmCanCompleteTask } from "@hooks/usePermissions";
 import { Badge } from "@components/ui/badge";
 import { UserAvatar } from '@components/common/UserAvatar';
 import TaskLabelBadges from "@components/tasks/TaskLabelBadges";
 import TaskStatusCircle from "@components/common/TaskStatusCircle";
 import { isPrivate } from "@lib/pm-utils";
 import { cn } from "@lib/utils";
-import { MessageSquare, Lock, Layers, Calendar, CheckCircle2, Clock } from "lucide-react";
+import { Lock, Layers, Calendar, CheckCircle2, Clock, MoreHorizontal, Pencil } from "lucide-react";
 import {
   isTaskComplete,
   formatPmDate,
   isOverdue,
   taskPriority,
 } from "@lib/pm-utils";
+import { CommentCountButton } from '@components/common/CommentCountButton'
 
 // Shared column grid — header (MyTasksPage) + rows must match.
-// Task | Status | Priority | Type | Labels | Project | Assignee | Due
+// Task | Status | Priority | Type | Labels | Project | Assignee | Due | Actions
 export const MYTASK_GRID =
-  "grid-cols-[minmax(200px,2.2fr)_104px_96px_84px_minmax(90px,1fr)_minmax(110px,1.1fr)_100px_minmax(120px,1.1fr)]";
+  "grid-cols-[minmax(200px,2.2fr)_104px_96px_84px_minmax(90px,1fr)_minmax(110px,1.1fr)_100px_minmax(120px,1.1fr)_44px]";
 
-export default function MyTaskRow({ task, projectTitle, onToggle, onOpen }) {
+export default function MyTaskRow({ task, projectTitle, onToggle, onOpen, onPatched, viewUser = null }) {
   const complete = isTaskComplete(task.status);
   const [toggling, setToggling] = useState(false);
+  const projectId = task.project_id || task.project?.data?.id;
+  // No project object here: edits for the creator or a PM manager, completion
+  // by the server's per-task answer. The server checks every request anyway.
+  const mayEdit = pmCanEditTask(task, null);
+  const mayComplete = task.meta?.can_complete_task ?? pmCanCompleteTask(task, null);
+  const quickActions = useTaskQuickActions({ task, projectId, onSaved: onPatched });
+  const isMe = viewUser && String(viewUser.id) === String((typeof PM_Vars !== 'undefined' && PM_Vars.current_user?.ID) || '');
+  const removeUser = viewUser
+    ? {
+        id: viewUser.id,
+        label: isMe ? __('Remove me from task', 'wedevs-project-manager') : __('Unassign this user', 'wedevs-project-manager'),
+        message: isMe ? __('Removed from your tasks', 'wedevs-project-manager') : __('User unassigned', 'wedevs-project-manager'),
+      }
+    : null;
 
   const handleToggle = async () => {
     if (toggling) return;
@@ -54,25 +73,26 @@ export default function MyTaskRow({ task, projectTitle, onToggle, onOpen }) {
       : __("Low", 'wedevs-project-manager');
 
   return (
-    <div data-testid="pm-my-task-row" className={cn("grid items-center gap-2 px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 transition-colors group", MYTASK_GRID)}>
+    <div data-testid="pm-my-task-row"className={cn("grid items-center gap-2 px-4 py-3 border-b border-pm-border/40 last:border-b-0 hover:bg-muted/40 group", MYTASK_GRID)}>
       {/* Task */}
       <div className="flex items-center gap-2 min-w-0">
         <button
           type="button"
           onClick={handleToggle}
           disabled={toggling}
+          aria-busy={toggling || undefined}
           aria-pressed={complete}
           aria-label={(complete
             ? __('Mark "%s" incomplete', 'wedevs-project-manager')
             : __('Mark "%s" complete', 'wedevs-project-manager')).replace('%s', task.title)}
-          className="shrink-0"
+          className="shrink-0 disabled:opacity-50"
         >
           <TaskStatusCircle complete={complete} />
         </button>
         <button
           type="button"
           className={cn(
-            "min-w-0 text-left text-sm truncate hover:text-pm-accent transition-colors",
+            "min-w-0 text-left text-sm truncate hover:text-pm-accent ",
             complete ? "line-through text-pm-text-muted" : "text-pm-text-primary",
           )}
           data-testid="pm-my-task-title"
@@ -86,11 +106,7 @@ export default function MyTaskRow({ task, projectTitle, onToggle, onOpen }) {
             <Layers className="h-4 w-4" />{task.meta.total_sub_task}
           </span>
         )}
-        {(task.meta?.total_comment ?? 0) > 0 && (
-          <span className="flex items-center gap-0.5 text-[11px] text-pm-text-muted shrink-0">
-            <MessageSquare className="h-4 w-4" />{task.meta.total_comment}
-          </span>
-        )}
+        <CommentCountButton task={task} count={Number(task.meta?.total_comment ?? 0)} className="text-[11px]" />
         {isPrivate(task.meta?.privacy) && (
           <Lock className="h-4 w-4 text-amber-500 shrink-0" />
         )}
@@ -166,6 +182,36 @@ export default function MyTaskRow({ task, projectTitle, onToggle, onOpen }) {
           </>
         ) : (
           <span>—</span>
+        )}
+      </div>
+
+      {/* Actions */}
+      <div className="opacity-0 group-hover:opacity-100 focus-within:opacity-100 justify-self-end">
+        {projectId && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button data-testid="pm-my-task-actions" aria-label={__('Task actions', 'wedevs-project-manager')} variant="ghost" size="icon" className="h-6 w-6">
+                <MoreHorizontal className="h-4 w-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              <DropdownMenuItem data-testid="pm-task-menu-edit" onClick={onOpen}>
+                <Pencil className="h-4 w-4 mr-2" />
+                {__('Edit', 'wedevs-project-manager')}
+              </DropdownMenuItem>
+              <TaskQuickActionItems
+                task={task}
+                actions={quickActions}
+                listId={task.task_list_id || task.task_list?.data?.id}
+                mayEdit={mayEdit}
+                mayComplete={mayComplete}
+                isComplete={complete}
+                toggling={toggling}
+                onToggleComplete={handleToggle}
+                removeUser={removeUser}
+              />
+            </DropdownMenuContent>
+          </DropdownMenu>
         )}
       </div>
     </div>

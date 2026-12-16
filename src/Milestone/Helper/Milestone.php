@@ -516,7 +516,7 @@ class Milestone {
 		}
 
 		// $this->where .= " AND {$this->tb_milestone}.title LIKE '%$title%'";
-		$this->where .= $wpdb->prepare( " AND {$this->tb_milestone}.title LIKE %s", '%'.$title.'%' );
+		$this->where .= $wpdb->prepare( " AND {$this->tb_milestone}.title LIKE %s", '%' . $wpdb->esc_like( $title ) . '%' );
 
 		return $this;
 	}
@@ -609,6 +609,11 @@ class Milestone {
 
         foreach ( $orders as $key => $value ) {
 			$order[] =  $tb_pj . '.' . esc_sql($key) . ' ' . esc_sql($value);
+        }
+
+        // No allowed column given: keep the default order, not an empty ORDER BY.
+        if ( ! $order ) {
+            return $this;
         }
 
         $this->orderby = "ORDER BY " . implode( ', ', $order);

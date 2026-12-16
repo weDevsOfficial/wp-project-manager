@@ -172,11 +172,12 @@ export default function KanbanDndBoard({
 
       {canManage && (
         <div className="min-w-[260px] max-w-[300px] shrink-0 self-start">
-          <div className="rounded-lg border border-dashed border-pm-border bg-pm-surface-muted/80 hover:bg-pm-surface hover:border-pm-border transition-colors p-2">
+          <div className="rounded-lg border border-dashed border-pm-border bg-pm-surface-muted/80 hover:bg-pm-surface hover:border-pm-border p-2">
             <Input
               data-testid="pm-kanban-add-section"
               value={newColTitle}
               onChange={(e) => setNewColTitle(e.target.value)}
+              maxLength={255}
               placeholder={__("+ Add new section", 'wedevs-project-manager')}
               className="h-11 text-sm bg-transparent border-none shadow-none focus-visible:ring-0 placeholder:text-pm-text-muted"
               onKeyDown={(e) => {

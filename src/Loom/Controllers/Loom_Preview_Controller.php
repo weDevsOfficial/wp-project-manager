@@ -3,7 +3,8 @@
 namespace WeDevs\PM\Loom\Controllers;
 
 use WP_REST_Request;
-use WeDevs\PM\Settings\Models\Settings;
+use WeDevs\PM\Settings\DataStore\Settings_Store;
+use WeDevs\PM\REST\RestController;
 
 /**
  * Loom Preview Controller
@@ -11,7 +12,19 @@ use WeDevs\PM\Settings\Models\Settings;
  * Handles fetching Loom video preview data via the oEmbed API.
  * Loom does not offer a public REST API — only oEmbed is available.
  */
-class Loom_Preview_Controller {
+class Loom_Preview_Controller extends RestController {
+
+    /**
+     * Register this controller's REST routes (pm/v2).
+     *
+     * @return void
+     */
+    public function register_routes() {
+        $this->route( 'POST', 'loom/preview', 'preview', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'POST', 'loom/batch-preview', 'batch_preview', [ \WeDevs\PM\Core\Permissions\Authentic::class ] );
+        $this->route( 'POST', 'loom/test-connection', 'test_connection', [ \WeDevs\PM\Core\Permissions\Settings_Page_Access::class ] );
+    }
+
 
     /**
      * Check if Loom previews are enabled.
@@ -19,9 +32,7 @@ class Loom_Preview_Controller {
      * @return bool
      */
     private function is_previews_enabled() {
-        $setting = Settings::where( 'key', 'loom_enable_previews' )
-            ->whereNull( 'project_id' )
-            ->first();
+        $setting = ( new Settings_Store() )->find_global( 'loom_enable_previews' );
 
         if ( $setting ) {
             return ! in_array( $setting->value, [ false, 'false', '0', 0 ], true );

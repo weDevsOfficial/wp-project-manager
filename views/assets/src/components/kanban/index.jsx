@@ -75,8 +75,8 @@ export const KanbanBoard = ({ id, children, className }) => {
     attributes,
     listeners,
     setNodeRef: setSortableRef,
-    transition,
     transform,
+    transition,
     isDragging,
   } = useSortable({
     id,
@@ -88,9 +88,10 @@ export const KanbanBoard = ({ id, children, className }) => {
   // A column is being dragged over this column (not a card)
   const isColumnOver = activeColumnId && isOver && activeColumnId !== id;
 
+  // dnd-kit's own sorting motion: cards and columns glide into place while dragging.
   const style = {
-    transition,
     transform: CSS.Transform.toString(transform),
+    transition,
   };
 
   return (
@@ -103,7 +104,7 @@ export const KanbanBoard = ({ id, children, className }) => {
       {...attributes}
       {...listeners}
       className={cn(
-        "flex size-full min-h-40 flex-col overflow-hidden rounded-xl border border-pm-border/50 bg-pm-surface-muted/70 text-sm transition-all duration-200 cursor-grab active:cursor-grabbing",
+        "flex size-full min-h-40 flex-col overflow-hidden rounded-xl border border-pm-border/50 bg-pm-surface-muted/70 text-sm cursor-grab active:cursor-grabbing",
         // Card dragged over this column
         isOver && !activeColumnId && "ring-2 ring-pm-accent/50 border-pm-accent/30 bg-pm-accent/5",
         // Column dragged over this column — distinct highlight
@@ -129,8 +130,8 @@ export const KanbanCard = ({
     attributes,
     listeners,
     setNodeRef,
-    transition,
     transform,
+    transition,
     isDragging,
   } = useSortable({
     id,
@@ -138,9 +139,10 @@ export const KanbanCard = ({
   });
   const { activeCardId } = useContext(KanbanContext);
 
+  // dnd-kit's own sorting motion: cards and columns glide into place while dragging.
   const style = {
-    transition,
     transform: CSS.Transform.toString(transform),
+    transition,
   };
 
   return (
@@ -182,7 +184,7 @@ export const KanbanCards = ({
     <ScrollArea className="overflow-hidden">
       <SortableContext items={items}>
         <div
-          className={cn("flex flex-grow flex-col gap-3 p-3", className)}
+          className={cn("flex grow flex-col gap-3 p-3", className)}
           {...props}
         >
           {filteredData.map(children)}

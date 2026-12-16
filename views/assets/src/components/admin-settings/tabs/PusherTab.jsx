@@ -8,7 +8,7 @@ import { Button } from '@components/ui/button'
 import { Input } from '@components/ui/input'
 import { Label } from '@components/ui/label'
 import { Switch } from '@components/ui/switch'
-import { Radio, Zap, Bell, Loader2 } from 'lucide-react'
+import { Radio, Zap, Bell } from 'lucide-react'
 
 const getTriggers = () => [
   { key: 'pusher_notify_task_assign',    label: __('Task assigned',          'wedevs-project-manager'), desc: __('Notify users when assigned to a task',           'wedevs-project-manager') },
@@ -52,6 +52,7 @@ const PusherTab = () => {
 
   const onSubmit = async (e) => {
     e.preventDefault()
+    if (pusherSaving) return
     const secret = (form.pusher_secret || '').trim()
     const { pusher_secret: _omit, ...payload } = form
     if (secret) payload.pusher_secret = secret
@@ -69,6 +70,7 @@ const PusherTab = () => {
   }
 
   const handleTest = async () => {
+    if (testing) return
     setTesting(true)
     try {
       await api.post('pusher/test')
@@ -191,18 +193,19 @@ const PusherTab = () => {
       </div>
 
       <div className="flex items-center gap-3 mt-5">
-        <Button className="h-11 px-5" type="submit" disabled={!isDirty || pusherSaving}>
-          {pusherSaving ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Saving...', 'wedevs-project-manager')}</> : __('Save Changes', 'wedevs-project-manager')}
+        <Button className="h-11 px-5" type="submit" disabled={!isDirty} busy={pusherSaving}>
+          {__('Save Changes', 'wedevs-project-manager')}
         </Button>
         <Button
           type="button"
           variant="outline"
           onClick={handleTest}
-          disabled={testing || isDirty || !form.pusher_app_key || !enabled}
+          disabled={isDirty || !form.pusher_app_key || !enabled}
+          busy={testing}
           className="gap-1.5 h-11 px-5"
         >
           <Zap className="w-4 h-4" />
-          {testing ? <><Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />{__('Testing...', 'wedevs-project-manager')}</> : __('Test Connection', 'wedevs-project-manager')}
+          {__('Test Connection', 'wedevs-project-manager')}
         </Button>
         {isDirty && !pusherSaving && (
           <span className="text-sm text-pm-text-muted">{__('Save changes before testing', 'wedevs-project-manager')}</span>

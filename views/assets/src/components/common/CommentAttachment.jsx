@@ -115,7 +115,7 @@ export default function CommentAttachment({ file: rawFile, onRemove, className, 
   const content = children || defaultContent
 
   const classes = cn(
-    'relative inline-flex rounded-md border border-border/60 bg-background no-underline transition-colors hover:border-pm-accent/50',
+    'relative inline-flex rounded-md border border-border/60 bg-background no-underline hover:border-pm-accent/50',
     children && 'border-0 bg-transparent hover:border-transparent',
     className,
   )
@@ -172,7 +172,7 @@ export default function CommentAttachment({ file: rawFile, onRemove, className, 
               src={file.url || imageUrl}
               alt={fileName}
               draggable={false}
-              className="max-h-[80vh] max-w-full object-contain transition-transform duration-150"
+              className="max-h-[80vh] max-w-full object-contain"
               style={{ transform: `scale(${zoom}) rotate(${rotation}deg)` }}
             />
           )}
@@ -187,7 +187,7 @@ export default function CommentAttachment({ file: rawFile, onRemove, className, 
                 title={__('Zoom out', 'wedevs-project-manager')}
                 disabled={zoom <= 0.5}
                 onClick={() => setZoom((z) => Math.max(0.5, Math.round((z - 0.25) * 100) / 100))}
-                className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary transition-colors hover:bg-muted disabled:opacity-40"
+                className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary hover:bg-muted disabled:opacity-40"
               >
                 <ZoomOut className="h-5 w-5" />
                 {__('Zoom out', 'wedevs-project-manager')}
@@ -200,7 +200,7 @@ export default function CommentAttachment({ file: rawFile, onRemove, className, 
                 title={__('Zoom in', 'wedevs-project-manager')}
                 disabled={zoom >= 4}
                 onClick={() => setZoom((z) => Math.min(4, Math.round((z + 0.25) * 100) / 100))}
-                className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary transition-colors hover:bg-muted disabled:opacity-40"
+                className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary hover:bg-muted disabled:opacity-40"
               >
                 <ZoomIn className="h-5 w-5" />
                 {__('Zoom in', 'wedevs-project-manager')}
@@ -209,7 +209,7 @@ export default function CommentAttachment({ file: rawFile, onRemove, className, 
                 type="button"
                 title={__('Rotate', 'wedevs-project-manager')}
                 onClick={() => setRotation((r) => (r + 90) % 360)}
-                className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary transition-colors hover:bg-muted"
+                className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary hover:bg-muted"
               >
                 <RotateCcw className="h-5 w-5" />
                 {__('Rotate', 'wedevs-project-manager')}
@@ -220,7 +220,7 @@ export default function CommentAttachment({ file: rawFile, onRemove, className, 
           <a
             href={file.url}
             download={fileName}
-            className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary no-underline transition-colors hover:bg-muted hover:no-underline"
+            className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary no-underline hover:bg-muted hover:no-underline"
           >
             <Download className="h-5 w-5" />
             {__('Download', 'wedevs-project-manager')}
@@ -229,7 +229,7 @@ export default function CommentAttachment({ file: rawFile, onRemove, className, 
             href={file.url}
             target="_blank"
             rel="noreferrer"
-            className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary no-underline transition-colors hover:bg-muted hover:no-underline"
+            className="flex min-w-[64px] flex-col items-center gap-1 rounded-md px-3 py-1.5 text-xs font-medium text-pm-text-primary no-underline hover:bg-muted hover:no-underline"
           >
             <ExternalLink className="h-5 w-5" />
             {__('Open', 'wedevs-project-manager')}
@@ -266,7 +266,7 @@ export default function CommentAttachment({ file: rawFile, onRemove, className, 
               event.stopPropagation()
               onRemove(file.id)
             }}
-            className="absolute -right-1.5 -top-1.5 z-10 rounded-full border border-border/60 bg-background p-0.5 text-pm-text-muted shadow-sm hover:border-destructive/40 hover:text-destructive"
+            className="absolute -right-1.5 -top-1.5 z-10 rounded-full border border-border/60 bg-background p-0.5 text-pm-text-muted shadow-xs hover:border-destructive/40 hover:text-destructive"
             title={__('Remove', 'wedevs-project-manager')}
             aria-label={__('Remove', 'wedevs-project-manager')}
           >

@@ -67,7 +67,7 @@ export default function NotionPreviewCard({ previewData, loading, url, onRefresh
   return (
     <div
       className={cn(
-        'flex rounded-lg border border-pm-border bg-pm-surface max-w-md overflow-hidden cursor-pointer hover:border-pm-accent/40 hover:shadow-sm transition-all'
+        'flex rounded-lg border border-pm-border bg-pm-surface max-w-md overflow-hidden cursor-pointer hover:border-pm-accent/40 hover:shadow-xs '
       )}
       onClick={openInNotion}
       role="button"
@@ -75,7 +75,7 @@ export default function NotionPreviewCard({ previewData, loading, url, onRefresh
       onKeyDown={(e) => { if (e.key === 'Enter') openInNotion() }}
     >
       {/* Left accent stripe */}
-      <div className="w-1 shrink-0 bg-gradient-to-b from-[var(--pm-text)] to-[var(--pm-text-muted)]" />
+      <div className="w-1 shrink-0 bg-linear-to-b/srgb from-[var(--pm-text)] to-[var(--pm-text-muted)]" />
 
       <div className="flex-1 p-3 min-w-0">
         {/* Source badge row */}
@@ -87,7 +87,7 @@ export default function NotionPreviewCard({ previewData, loading, url, onRefresh
           <div className="flex items-center gap-1">
             {onRefresh && (
               <button
-                className="p-0.5 rounded hover:bg-muted text-pm-text-muted/40 hover:text-pm-text-muted transition-colors"
+                className="p-0.5 rounded hover:bg-muted text-pm-text-muted/40 hover:text-pm-text-muted"
                 onClick={(e) => { e.stopPropagation(); onRefresh() }}
                 title={__('Refresh', 'wedevs-project-manager')}
                 aria-label={__('Refresh', 'wedevs-project-manager')}

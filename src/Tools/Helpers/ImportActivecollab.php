@@ -7,24 +7,16 @@
  */
 
 namespace WeDevs\PM\Tools\Helpers;
-use Carbon\Carbon;
 use WP_Background_Process;
 use WP_Query;
 use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Role\Models\Role;
-use WeDevs\PM\User\Models\User_Role;
-use WeDevs\PM_Pro\User\Models\User;
-use WeDevs\PM\Milestone\Models\Milestone;
-use WeDevs\PM\Common\Models\Meta;
-use WeDevs\PM\Common\Models\Board;
-use WeDevs\PM\Common\Models\Boardable;
-use WeDevs\PM\Common\Models\Assignee;
-use WeDevs\PM\File\Models\File;
-use WeDevs\PM\Comment\Models\Comment;
-use WeDevs\PM\Settings\Models\Settings;
-use WeDevs\PM\Category\Models\Category;
-use WeDevs\PM\Activity\Models\Activity;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\User\DataStore\User_Role_Store;
+use WeDevs\PM\Common\DataStore\Board_Store;
+use WeDevs\PM\Common\DataStore\Boardable_Store;
+use WeDevs\PM\Common\DataStore\Assignee_Store;
 
 use WeDevs\PM\Tools\Library\PM_ActiveCol;
 
@@ -142,22 +134,23 @@ class ImportActivecollab extends WP_Background_Process
         $fr = new FileData();
         $this->projectDetails = $fr->get_content('acl/active_collab_project_'.$project_id.'.wppm');
         $this->migrateProjectMembers($this->projectDetails['members'], $project_id);
-        $pm_project = new Project();
-        $pm_project->title = $this->projectDetails['title'];
-        $pm_project->description = $this->projectDetails['description'];
-        $pm_project->status = $this->projectDetails['status'];
-        $pm_project->budget = $this->projectDetails['budget'];
-        $pm_project->pay_rate = $this->projectDetails['pay_rate'];
-        $pm_project->est_completion_date = $this->projectDetails['est_completion_date'];
-        $pm_project->color_code = $this->projectDetails['color_code'];
-        $pm_project->order = $this->projectDetails['order'];
-        $pm_project->projectable_type = $this->projectDetails['projectable_type'];
-        $pm_project->completed_at = $this->projectDetails['completed_at'];
-        $pm_project->created_by = $this->getOrCreateUserId($this->makeUname($this->projectDetails['created_by']), $this->projectDetails['created_by']);
-        $pm_project->updated_by = $this->getOrCreateUserId('xyz123', $this->projectDetails['created_by']);
-        $pm_project->created_at = $this->projectDetails['created_at'];
-        $pm_project->updated_at = $this->projectDetails['updated_at'];
-        $pm_project->save();
+        // The ORM stamped the current user over created_by and updated_by; the calls still create the imported users.
+        $this->getOrCreateUserId($this->makeUname($this->projectDetails['created_by']), $this->projectDetails['created_by']);
+        $this->getOrCreateUserId('xyz123', $this->projectDetails['created_by']);
+        $pm_project = ( new Project_Store() )->create_item( [
+            'title'               => $this->projectDetails['title'],
+            'description'         => $this->projectDetails['description'],
+            'status'              => $this->projectDetails['status'],
+            'budget'              => $this->projectDetails['budget'],
+            'pay_rate'            => $this->projectDetails['pay_rate'],
+            'est_completion_date' => $this->projectDetails['est_completion_date'],
+            'color_code'          => $this->projectDetails['color_code'],
+            'order'               => $this->projectDetails['order'],
+            'projectable_type'    => $this->projectDetails['projectable_type'],
+            'completed_at'        => $this->projectDetails['completed_at'],
+        ] );
+        // The import's own timestamps, which the model's save kept.
+        $GLOBALS['wpdb']->update( Project::table(), [ 'created_at' => $this->projectDetails['created_at'], 'updated_at' => $this->projectDetails['updated_at'] ], [ 'id' => $pm_project->id ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one import row.
         $this->fetchAndSaveLists($this->projectDetails['tasks_lists'], $project_id, $pm_project->id);
 
         error_log($this->projectDetails['title']);
@@ -174,30 +167,28 @@ class ImportActivecollab extends WP_Background_Process
 
     public function fetchAndSaveLists( $taskLists, $aclPID, $pm_project_id ){
 
-        $pm_board = new Board();
-        $pm_board->title = "inbox";
-        $pm_board->description = "";
-        $pm_board->order = "1";
-        $pm_board->type = "task_list";
-        $pm_board->status = 1;//$list['closed'];
-        $pm_board->project_id = $pm_project_id;
-        $pm_board->created_by = get_current_user_id();
-        $pm_board->updated_by = get_current_user_id();
-        $pm_board->save();
+        $pm_board = ( new Board_Store() )->create_item( [
+            'title'       => "inbox",
+            'description' => "",
+            'order'       => "1",
+            'type'        => "task_list",
+            'status'      => 1, // $list['closed']
+            'project_id'  => $pm_project_id,
+        ] );
         $this->taskLists['inbox'] = $pm_board->id;
 
 
             foreach ($taskLists as $taskList) {
-                $pm_board_pre = new Board();
-                $pm_board_pre->title = $taskList['title'];
-                $pm_board_pre->description = "";
-                $pm_board_pre->order = "1";
-                $pm_board_pre->type = "task_list";
-                $pm_board_pre->status = 1;//$list['closed'];
-                $pm_board_pre->project_id = $pm_project_id;
-                $pm_board_pre->created_by = $this->getOrCreateUserId($this->makeUname($taskList['created_by']),$taskList['created_by']);
-                $pm_board_pre->updated_by = $this->getOrCreateUserId($this->makeUname($taskList['created_by']),$taskList['created_by']);
-                $pm_board_pre->save();
+                // The ORM stamped the current user over this; the call still creates the imported user.
+                $this->getOrCreateUserId($this->makeUname($taskList['created_by']),$taskList['created_by']);
+                $pm_board_pre = ( new Board_Store() )->create_item( [
+                    'title'       => $taskList['title'],
+                    'description' => "",
+                    'order'       => "1",
+                    'type'        => "task_list",
+                    'status'      => 1, // $list['closed']
+                    'project_id'  => $pm_project_id,
+                ] );
                 $this->taskLists[$taskList['id']] = $pm_board_pre->id;
             }
 
@@ -213,24 +204,24 @@ class ImportActivecollab extends WP_Background_Process
     public function fetchAndSaveTasks($tasks, $pm_project_id){
 
         foreach ($tasks as $task) {
-            $pm_taks = new Task();
-            $pm_taks->title = $task['title'];
-            $pm_taks->description = $task['description'];
-            $pm_taks->estimation = 0;
-            $pm_taks->start_at = $task['start_at'];
-            $pm_taks->due_date = $task['due_date'];
-            $pm_taks->complexity = 0;
-            $pm_taks->priority = 1;
-            $pm_taks->payable = null;
-            $pm_taks->recurrent = 0;
-            $pm_taks->status = 0;
-            $pm_taks->project_id = $pm_project_id;
-            $pm_taks->completed_by = null;
-            $pm_taks->completed_at = null;
-            $pm_taks->parent_id = 0;
-            $pm_taks->created_at = $task['created_at'];
-            $pm_taks->updated_at = $task['updated_at'];
-            $pm_taks->save();
+            $pm_taks = ( new Task_Store() )->create_item( [
+                'title'        => $task['title'],
+                'description'  => $task['description'],
+                'estimation'   => 0,
+                'start_at'     => $task['start_at'],
+                'due_date'     => $task['due_date'],
+                'complexity'   => 0,
+                'priority'     => 1,
+                'payable'      => null,
+                'recurrent'    => 0,
+                'status'       => 0,
+                'project_id'   => $pm_project_id,
+                'completed_by' => null,
+                'completed_at' => null,
+                'parent_id'    => 0,
+            ] );
+            // The import's own timestamps, which the model's save kept.
+            $GLOBALS['wpdb']->update( Task::table(), [ 'created_at' => $task['created_at'], 'updated_at' => $task['updated_at'] ], [ 'id' => $pm_taks->id ] ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- one import row.
 
             $boardid = $this->makeBoardable(
                 $this->taskLists[$task['task_list_id']],
@@ -267,7 +258,7 @@ class ImportActivecollab extends WP_Background_Process
                 'created_at' => $tasksub['created_at'],
                 'updated_at' => $tasksub['updated_at']
             );
-            $__sub_task =Task::create($subtask);
+            $__sub_task = ( new Task_Store() )->create_item($subtask);
 
             $boardable = array(
                 'board_id' => $pm_board_id,
@@ -278,7 +269,7 @@ class ImportActivecollab extends WP_Background_Process
                 'created_by' => 0,
                 'updated_by' => 0,
             );
-            Boardable::create($boardable);
+            ( new Boardable_Store() )->create_item($boardable);
 
             $this->setAssignee($tasksub['assignee_id'], $__sub_task->id, $pm_project_id);
         }
@@ -287,15 +278,14 @@ class ImportActivecollab extends WP_Background_Process
 
     public function makeBoardable($board_id, $pm_task_id){
 
-        $boardable = new Boardable();
-        $boardable->board_id = $board_id;
-        $boardable->board_type = "task_list";
-        $boardable->boardable_id = $pm_task_id;
-        $boardable->boardable_type = "task";
-        $boardable->order = 1;
-        $boardable->created_by = 0;
-        $boardable->updated_by = 0;
-        $boardable->save();
+        // created_by/updated_by: the ORM stamped the current user over any given value.
+        ( new Boardable_Store() )->create_item( [
+            'board_id'       => $board_id,
+            'board_type'     => "task_list",
+            'boardable_id'   => $pm_task_id,
+            'boardable_type' => "task",
+            'order'          => 1,
+        ] );
         return $board_id;
     }
 
@@ -307,7 +297,7 @@ class ImportActivecollab extends WP_Background_Process
                 'status' => '0',
                 'project_id' => $pm_project_id
             );
-            Assignee::create($assignee);
+            ( new Assignee_Store() )->create_item($assignee);
         }
     }
     /**
@@ -361,7 +351,7 @@ class ImportActivecollab extends WP_Background_Process
                     'project_id' => $pm_project_id,
                     'assigned_by' => '0',
                 );
-                User_Role::create($user_role);
+                ( new User_Role_Store() )->create_item($user_role);
             }
             $this->members[$member['id']] = $user_id;
 
@@ -394,7 +384,7 @@ class ImportActivecollab extends WP_Background_Process
                         'status' => '0',
                         'project_id' => $pm_project_id
                     );
-                    Assignee::create($assignee);
+                    ( new Assignee_Store() )->create_item($assignee);
                 }
             }
         }
@@ -476,7 +466,7 @@ class ImportActivecollab extends WP_Background_Process
                             'created_by' => get_current_user_id(),
                             'updated_by' => get_current_user_id()
                         );
-                        $__sub_task =Task::create($subtask);
+                        $__sub_task = ( new Task_Store() )->create_item($subtask);
 
                         $projectable = array(
                             'board_id' => $pm_board_id,
@@ -487,7 +477,7 @@ class ImportActivecollab extends WP_Background_Process
                             'created_by' => get_current_user_id(),
                             'updated_by' => get_current_user_id(),
                         );
-                        Boardable::create($projectable);
+                        ( new Boardable_Store() )->create_item($projectable);
                     }
                 }
             }

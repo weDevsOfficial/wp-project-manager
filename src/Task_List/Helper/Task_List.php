@@ -2,7 +2,8 @@
 namespace WeDevs\PM\Task_List\Helper;
 
 use WeDevs\PM\Milestone\Helper\Milestone;
-use WeDevs\PM\task\Helper\Task;
+use WeDevs\PM\Common\Privacy;
+use WeDevs\PM\Task\Helper\Task;
 use WeDevs\PM\Comment\Helper\Comment;
 use WeDevs\PM\File\Helper\File;
 use WP_REST_Request;
@@ -20,7 +21,6 @@ use WP_REST_Request;
 class Task_List {
 	private static $_instance;
 	private $query_params;
-	private $select;
 	private $join;
 	private $where;
 	private $limit;
@@ -333,7 +333,10 @@ class Task_List {
         }
 
         foreach ( $results as $key => $result ) {
-            $items[$result->list_id][] = $key_tasks[$result->task_id];
+            // Tasks the viewer may not see are not in $key_tasks.
+            if ( isset( $key_tasks[ $result->task_id ] ) ) {
+                $items[$result->list_id][] = $key_tasks[$result->task_id];
+            }
         }
         
         foreach ( $this->lists as $key => $list ) {
@@ -399,7 +402,10 @@ class Task_List {
         }
 
         foreach ( $results as $key => $result ) {
-            $items[$result->list_id][] = $key_tasks[$result->task_id];
+            // Tasks the viewer may not see are not in $key_tasks.
+            if ( isset( $key_tasks[ $result->task_id ] ) ) {
+                $items[$result->list_id][] = $key_tasks[$result->task_id];
+            }
         }
         
         foreach ( $this->lists as $key => $list ) {
@@ -521,7 +527,11 @@ class Task_List {
 	}
 
 	private function meta() {
-		
+		// No list matched: the counters below need at least one list id.
+		if ( empty( $this->list_ids ) ) {
+			return $this;
+		}
+
 			$this->get_meta_tb_data()
 				->total_tasks_count()
 				->total_complete_tasks_count()
@@ -769,50 +779,6 @@ class Task_List {
 		return $this;
 	}
 
-	private function get_selectable_items( $tb, $key ) {
-		$select = '';
-		$select_items = $this->query_params[$key];
-
-		if ( empty( $select_items ) ) {
-			$select = $tb . '.*';
-		}
-
-		$select_items = str_replace( ' ', '', $select_items );
-		$select_items = explode( ',', $select_items );
-
-		foreach ( $select_items as $key => $item ) {
-			$select .= $tb . '.' . $item . ',';
-		}
-
-		return substr( $select, 0, -1 );
-	}
-
-	private function select() {
-		$select = '';
-
-		if ( empty( $this->query_params['select'] ) ) {
-			$this->select = $this->tb_list . '.*';
-
-			return $this;
-		}
-
-		$select_items = $this->query_params['select'];
-
-		if ( ! is_array( $select_items ) ) {
-			$select_items = str_replace( ' ', '', $select_items );
-			$select_items = explode( ',', $select_items );
-		}
-
-		foreach ( $select_items as $key => $item ) {
-			$item = str_replace( ' ', '', $item );
-			$select .= $this->tb_list . '.' . $item . ',';
-		}
-
-		$this->select = substr( $select, 0, -1 );
-
-		return $this;
-	}
-
 	private function join() {
 		return $this;
 	}
@@ -821,7 +787,25 @@ class Task_List {
 		$this->where_id()
 			->where_project_id()
 			->where_task_id()
-			->where_title();
+			->where_title()
+			->where_privacy();
+
+		return $this;
+	}
+
+	/**
+	 * Hide private lists the caller may not see (see Privacy); creators keep theirs.
+	 *
+	 * @return self
+	 */
+	private function where_privacy() {
+		global $wpdb;
+
+		$this->where .= Privacy::where_visible(
+			'task_list',
+			"{$this->tb_list}.id",
+			$wpdb->prepare( "{$this->tb_list}.created_by = %d", get_current_user_id() )
+		);
 
 		return $this;
 	}
@@ -866,7 +850,7 @@ class Task_List {
 		}
 
 		// $this->where .= " AND {$this->tb_list}.title LIKE '%$title%'";
-		$this->where .= $wpdb->prepare( " AND {$this->tb_list}.title LIKE %s", '%'.$title.'%' );
+		$this->where .= $wpdb->prepare( " AND {$this->tb_list}.title LIKE %s", '%' . $wpdb->esc_like( $title ) . '%' );
 
 		return $this;
 	}
@@ -1000,6 +984,11 @@ class Task_List {
 
         foreach ( $orders as $key => $value ) {
 			$order[] =  $tb_pj . '.' . esc_sql($key) . ' ' . esc_sql($value);
+        }
+
+        // No allowed column given: keep the default order, not an empty ORDER BY.
+        if ( ! $order ) {
+            return $this;
         }
 
         $this->orderby = "ORDER BY " . implode( ', ', $order);

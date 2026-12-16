@@ -22,8 +22,8 @@ export function CalendarEvent({ event, onClick, continuesBefore = false, continu
           <button
             type="button"
             className={cn(
-              'w-full min-w-0 min-h-[32px] flex items-center gap-1.5 px-2 py-0.5 rounded text-sm font-medium text-left cursor-pointer transition-colors',
-              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-pm-accent/40',
+              'w-full min-w-0 min-h-[32px] flex items-center gap-1.5 px-2 py-0.5 rounded text-sm font-medium text-left cursor-pointer ',
+              'focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-pm-accent/40',
               // A bar that carries on into the previous or next week keeps a square edge there.
               continuesBefore && 'rounded-l-none',
               continuesAfter && 'rounded-r-none',

@@ -1,9 +1,5 @@
 <?php
 
-use Illuminate\Database\Capsule\Manager as Capsule;
-use WeDevs\PM\Core\Router\Router;
-use WeDevs\PM\Core\Router\WP_Router;
-use WeDevs\PM\Core\Database\Migrater;
 use WeDevs\PM\Core\WP\Frontend;
 use enshrined\svgSanitize\Sanitizer;
 
@@ -46,74 +42,8 @@ function wedevs_pm_load_libs() {
     unset( $files );
 }
 
-/**
- * All php files in the routes directory will be loaded automatically.
- * These files will be considered as route files only, nothing else.
- * So make files in that directoy carefully.
- */
-function wedevs_pm_load_routes() {
-    $files = glob( __DIR__ . "/../routes/*.php" );
-
-    if ( $files === false ) {
-        throw new RuntimeException( "Failed to glob for route files" );
-    }
-
-    foreach ( $files as $file ) {
-        require_once $file;
-    }
-
-    unset( $file );
-    unset( $files );
-}
-
-function wedevs_pm_load_orm() {
-    $capsule = new Capsule;
-    $config_db = wedevs_pm_config('db');
-    $status = $capsule->addConnection( $config_db );
-
-    // Setup eloquent model events
-    $capsule->setEventDispatcher(new \Illuminate\Events\Dispatcher());
-
-    // Make this Capsule instance available globally via static methods... (optional)
-    $capsule->setAsGlobal();
-
-    // Setup the Eloquent ORM... (optional; unless you've used setEventDispatcher())
-    $capsule->bootEloquent();
-}
-
-function wedevs_pm_load_schema() {
-    $contents = [];
-    $files = glob( __DIR__ . "/../db/migrations/*.php" );
-
-    if ( $files === false ) {
-        throw new RuntimeException( "Failed to glob for migration files" );
-    }
-
-    foreach ( $files as $file ) {
-        $contents[basename( $file, '.php' )] = file_get_contents( $file );
-    }
-
-    unset( $file );
-    unset( $files );
-
-    return $contents;
-}
-
-function wedevs_pm_migrate_db() {
-    $migrater = new Migrater();
-
-    $migrater->create_migrations_table();
-    $migrater->build_schema();
-}
-
 function wedevs_pm_seed_db() {
     (new WeDevs_PM_RoleTableSeeder())->run();
-}
-
-function wedevs_pm_register_routes() {
-    $routes = Router::get_routes();
-
-    WP_Router::register($routes);
 }
 
 function wedevs_pm_view() {
@@ -194,7 +124,13 @@ function wedevs_pm_clean_svg() {
 
         $sanitizer = new Sanitizer();
         $sanitizer->removeRemoteReferences( true );
-        $clean_svg = $sanitizer->sanitize( $dirty_svg );
+
+        // svg-sanitize throws on a document whose root is not <svg>: refuse it, not a 500.
+        try {
+            $clean_svg = $sanitizer->sanitize( $dirty_svg );
+        } catch ( \Throwable $e ) {
+            return $reject;
+        }
 
         // svg-sanitize returns false for a document it refuses (e.g. one that
         // defines DTD entities); keeping the raw file then would store it unsanitized.

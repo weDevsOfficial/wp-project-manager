@@ -3,9 +3,10 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit; // Exit if accessed directly
 }
 
-// Lowest Pro version that works with this Free version (Free and Pro 4.1.0 ship as a pair)
+// Lowest Pro version that works with this Free version. 4.2.0 rebuilt the backend
+// Pro runs on, so an older Pro is paused (updater only) until it is updated.
 function wedevs_pm_min_pro_version() {
-    return '4.1.0';
+    return '4.2.0';
 }
 
 /**
@@ -97,6 +98,32 @@ function wedevs_pm_prevent_old_pro_activation( $plugin, $network_wide = false ) 
                 [ 'back_link' => true ]
             );
         }
+
+        // An older Pro that can pause activates paused, so its updater can offer the
+        // new version. Its own installer calls the old backend and would fail, so it
+        // is skipped here and the current Pro's installer runs once after the update.
+        if ( $pro_version && wedevs_pm_can_pause_pro( $pro_version ) ) {
+            remove_all_actions( 'activate_' . $plugin );
+            update_option( 'wedevs_pm_pro_install_pending', 1, false );
+        }
+    }
+}
+
+add_action( 'admin_init', 'wedevs_pm_run_pending_pro_install' );
+
+/**
+ * Run the Pro installer that was skipped while an outdated Pro was activated,
+ * once Pro is on a supported version.
+ */
+function wedevs_pm_run_pending_pro_install() {
+    if ( ! get_option( 'wedevs_pm_pro_install_pending' ) || ! defined( 'PM_PRO_VERSION' ) || version_compare( PM_PRO_VERSION, wedevs_pm_min_pro_version(), '<' ) ) {
+        return;
+    }
+
+    delete_option( 'wedevs_pm_pro_install_pending' );
+
+    if ( function_exists( 'wedevs_pm_pro_activate' ) ) {
+        wedevs_pm_pro_activate();
     }
 }
 

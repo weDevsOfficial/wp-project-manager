@@ -1,12 +1,39 @@
 // Shared download-with-progress system. Any CSV/PDF/file export routes through
-// here so the user sees the app toast card with 0–100% progress instead of a
+// here so the user sees a toast with 0–100% progress instead of a
 // silent browser navigation. Exposed to Pro via window.PM.download.
 //
 // - downloadFile(url, opts): fetches to a blob with real byte progress (falls
 //   back to indeterminate when the server sends no Content-Length), then saves.
 // - downloadBlob(blob, filename): client-side data already in memory (CSV);
 //   shows a brief determinate ramp so the action still feels acknowledged.
-import { createDownloadToast } from '@lib/toast-custom'
+import { __ } from '@wordpress/i18n'
+import { toast } from 'sonner'
+
+// Download progress as one Sonner toast: loading with a percentage, then
+// success or error under the same id.
+let downloadSeq = 0
+
+function createDownloadToast(name) {
+  const id = `pm-download-${++downloadSeq}`
+  const preparing = __('Preparing…', 'wedevs-project-manager')
+
+  toast.loading(name, { id, description: preparing })
+
+  return {
+    progress(p, indeterminate = false) {
+      toast.loading(name, {
+        id,
+        description: indeterminate ? preparing : `${__('Downloading…', 'wedevs-project-manager')} ${Math.round(p || 0)}%`,
+      })
+    },
+    done() {
+      toast.success(name, { id, description: __('Downloaded', 'wedevs-project-manager') })
+    },
+    error(msg) {
+      toast.error(name, { id, description: msg || __('Download failed', 'wedevs-project-manager') })
+    },
+  }
+}
 
 function filenameFromResponse(res, fallback) {
   const cd = res.headers.get('Content-Disposition') || ''

@@ -3,6 +3,7 @@ namespace WeDevs\PM\Activity\Helper;
 
 
 use WP_REST_Request;
+use WeDevs\PM\Common\Privacy;
 // data: {
 // 	with: '',
 // 	per_page: '10',
@@ -61,7 +62,7 @@ class Activity {
 		$response = $self->format_activities( $self->activities );
 
 		if ( wedevs_pm_is_single_query( $params ) ) {
-			return ['data' => $response['data'][0]] ;
+			return ['data' => $response['data'][0] ?? null] ;
 		}
 
 		return $response;
@@ -172,7 +173,7 @@ class Activity {
                 break;
         }
 
-        return $parsed_meta;
+        return \WeDevs\PM\Activity\Controllers\Activity_Controller::viewer_file_url( $parsed_meta );
     }
 
     private function parse_meta_for_task( $activity ) {
@@ -331,6 +332,7 @@ class Activity {
 			->where_actor_id()
 			->where_project_id()
 			->where_membership()
+			->where_privacy()
 			->where_resource_id()
 			->where_resource_type()
 			->where_updated_at();
@@ -529,15 +531,9 @@ class Activity {
 		}
 
 		global $wpdb;
-		$user_id      = get_current_user_id();
-		$tb_role_user = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
 
-		$project_ids = $wpdb->get_col( $wpdb->prepare(
-			"SELECT DISTINCT project_id FROM {$tb_role_user} WHERE user_id = %d",
-			$user_id
-		) );
-
-		$project_ids = array_map( 'absint', (array) $project_ids );
+		// The projects the user may view (Core\Caps view_project), as the project routes allow.
+		$project_ids = array_keys( ( new \WeDevs\PM\User\DataStore\User_Role_Store() )->role_ids( get_current_user_id() ) );
 
 		if ( empty( $project_ids ) ) {
 			$this->where .= ' AND 0 = 1';
@@ -547,6 +543,18 @@ class Activity {
 
 		$format = implode( ',', array_fill( 0, count( $project_ids ), '%d' ) );
 		$this->where .= $wpdb->prepare( " AND {$this->tb_activity}.project_id IN ($format)", $project_ids );
+
+		return $this;
+	}
+
+	/**
+	 * Drop activities about private items, and comments on them, that the
+	 * caller may not see (see Privacy).
+	 *
+	 * @return self
+	 */
+	private function where_privacy() {
+		$this->where .= Privacy::where_activity_visible( $this->tb_activity );
 
 		return $this;
 	}
@@ -631,6 +639,11 @@ class Activity {
 			$order[] =  $this->tb_activity . '.' . esc_sql($key) . ' ' . esc_sql($value);
         }
         
+        // No allowed column given: keep the default order, not an empty ORDER BY.
+        if ( ! $order ) {
+            return $this;
+        }
+
         $this->orderby = "ORDER BY " . implode( ', ', $order);
 
         return $this;

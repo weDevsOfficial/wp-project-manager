@@ -2,15 +2,13 @@
 
 use WeDevs\PM\Core\Textdomain\Textdomain;
 use WeDevs\PM\Core\Notifications\Email;
-use League\Fractal;
-use League\Fractal\Resource\Item as Item;
-use WeDevs\PM\Task\Transformers\Task_Transformer;
-use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Task_List\Models\Task_List;
-use WeDevs\PM\Milestone\Models\Milestone;
-use WeDevs\PM\Discussion_Board\Models\Discussion_Board;
-use Illuminate\Database\Eloquent\Collection;
-use WeDevs\PM\Project\Models\Project;
+use WeDevs\PM\Task\DataStore\Task_Store;
+use WeDevs\PM\Task_List\DataStore\Task_List_Store;
+use WeDevs\PM\Task\Controllers\Task_Controller;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
+use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
+use WeDevs\PM\Project\DataStore\Project_Store;
+use WeDevs\PM\User\DataStore\User_Role_Store;
 
 /**
  * Get translated text (Deprecated)
@@ -78,8 +76,12 @@ function wedevs_pm_tzstring_to_tzcode( $tzstr ) {
 
 function wedevs_pm_format_date( $date ) {
 
-        if ( $date && !is_object($date) ) {
-            $date =  \Carbon\Carbon::parse($date);
+        if ( $date && ! $date instanceof \DateTimeInterface ) {
+            try {
+                $date = new \DateTimeImmutable( (string) $date );
+            } catch ( \Exception $e ) {
+                $date = null;
+            }
         }
         $date_format = get_option( 'date_format' );
         $time_format = get_option( 'time_format' );
@@ -91,7 +93,7 @@ function wedevs_pm_format_date( $date ) {
             'time'      => $date ? $date->format( 'H:i:s' ) : null,
             'datetime'      => $date ? $date->format( 'Y-m-d H:i:s' ) : null,
             'timezone'  => wedevs_pm_tzcode_to_tzstring( $timezone ),
-            'timestamp' => $date ?  $date->toATOMString() : null
+            'timestamp' => $date ? $date->format( DATE_ATOM ) : null
         ];
 }
 
@@ -108,7 +110,7 @@ function wedevs_pm_make_carbon_date( $date ) {
     $time = $date ? strtotime( $date ) : null;
 
     if ( $time ) {
-        return new \Carbon\Carbon( $date, $timezone );
+        return new \DateTimeImmutable( $date, new \DateTimeZone( $timezone ) );
     }
 
     return null;
@@ -132,31 +134,25 @@ function wedevs_pm_get_wp_roles() {
 }
 
 function wedevs_pm_get_setting( $key = null, $project_id = false ) {
-    $settings     = null;
-    $all_settings = null;
+    $store = new \WeDevs\PM\Settings\DataStore\Settings_Store();
 
-    if ( $key && $project_id ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->where('project_id', $project_id)
-            ->first();
-    } else if ($key) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->first();
-    } else {
-        $hide = \WeDevs\PM\Settings\Models\Settings::$hideSettings;
-        $all_settings = \WeDevs\PM\Settings\Models\Settings::whereNotIn( 'key', $hide )->get();
+    if ( $key ) {
+        $settings = $project_id ? $store->lookup( $project_id, $key ) : $store->find_by_key( $key );
+
+        return $settings ? $settings->value : null;
     }
 
-    if ( $settings ) {
-        return $settings->value;
+    // Global rows only, later rows winning a key; hidden keys left out. Project
+    // rows (webhooks, tokens) must not reach every user's PM_Vars.
+    $all = [];
+
+    foreach ( $store->lookup( 0, '' ) as $setting ) {
+        if ( ! in_array( $setting->key, \WeDevs\PM\Settings\Models\Settings::$hideSettings, true ) ) {
+            $all[ $setting->key ] = $setting->value;
+        }
     }
 
-    if ( $all_settings ) {
-        $settings =  $all_settings->toArray();
-        return wp_list_pluck( $settings, 'value', 'key' );
-    }
-
-    return null;
+    return $all;
 }
 
 /**
@@ -182,40 +178,31 @@ function wedevs_pm_localized_settings() {
 }
 
 function wedevs_pm_get_settings( $key = null, $project_id = false ) {
-    $settings = null;
+    $where = [];
 
-    if ( $key && $project_id ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->where('project_id', $project_id)
-            ->get()
-            ->toArray();
-    } else if ( $key ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->get()
-            ->toArray();
-
-    } else if ( $project_id ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'project_id', $project_id )
-            ->get()
-            ->toArray();
+    if ( $key ) {
+        $where['key'] = $key;
     }
 
-    return $settings;
+    if ( $project_id ) {
+        $where['project_id'] = $project_id;
+    }
+
+    if ( ! $where ) {
+        return null;
+    }
+
+    return array_map( function ( $setting ) {
+        return array_merge( $setting->to_array(), [ 'value' => $setting->value ] );
+    }, ( new \WeDevs\PM\Settings\DataStore\Settings_Store() )->query( [ 'where' => $where ] ) );
 }
 
 function wedevs_pm_delete_settings( $key, $project_id = false ) {
-
-    if ( $project_id ) {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->where('project_id', $project_id)
-            ->first();
-    } else {
-        $settings = \WeDevs\PM\Settings\Models\Settings::where( 'key', $key )
-            ->first();
-    }
+    $store    = new \WeDevs\PM\Settings\DataStore\Settings_Store();
+    $settings = $project_id ? $store->lookup( $project_id, $key ) : $store->find_by_key( $key );
 
     if ( $settings ) {
-        $settings->delete();
+        $store->delete( $settings->get_id() );
 
         wp_send_json_success();
     }
@@ -224,102 +211,93 @@ function wedevs_pm_delete_settings( $key, $project_id = false ) {
 }
 
 function wedevs_pm_set_settings( $key, $value, $project_id = false ){
+    $where = $project_id == false ? [ 'key' => $key ] : [ 'key' => $key, 'project_id' => $project_id ];
 
-    if ( $project_id == false ){
-        $settings = \WeDevs\PM\Settings\Models\Settings::updateOrCreate(['key' => $key], ['value' => $value ]);
-    }else {
-        $settings = \WeDevs\PM\Settings\Models\Settings::updateOrCreate(['key' => $key, 'project_id' => $project_id ], ['value' => $value ]);
-    }
-
-    return $settings;
+    return ( new \WeDevs\PM\Settings\DataStore\Settings_Store() )->update_or_create( $where, [ 'value' => $value ] );
 }
 
 function wedevs_pm_add_meta( $id, $project_id, $type, $key, $value ) {
-    // phpcs:disable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-    WeDevs\PM\Common\Models\Meta::create([
+    ( new \WeDevs\PM\Common\DataStore\Meta_Store() )->create_item( [
         'entity_id'   => $id,
         'entity_type' => $type,
-        'meta_key'    => $key,
-        'meta_value'  => $value,
+        'meta_key'    => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+        'meta_value'  => $value, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column, not a WP meta query.
         'project_id'  => $project_id,
-        'created_by'  => get_current_user_id(),
-        'created_by'  => get_current_user_id()
-    ]);
-    // phpcs:enable WordPress.DB.SlowDBQuery.slow_db_query_meta_key, WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+    ] );
 }
 
 
 function wedevs_pm_update_meta( $id, $project_id, $type, $key, $value ) {
-    // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-    $meta = WeDevs\PM\Common\Models\Meta::where( 'entity_id', $id )
-        ->where( 'project_id', $project_id )
-        ->where( 'entity_type', $type )
-        ->where( 'meta_key', $key )
-        ->first();
+    $store = new \WeDevs\PM\Common\DataStore\Meta_Store();
+    $meta  = $store->find_first( [
+        'entity_id'   => $id,
+        'project_id'  => $project_id,
+        'entity_type' => $type,
+        'meta_key'    => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+    ] );
 
     if ( $meta ) {
-        // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Custom Eloquent model table (pm_meta), not WordPress core meta tables.
-        $meta->update(['meta_value' => $value]);
+        $store->update_item( $meta, [ 'meta_value' => $value ] ); // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- pm_meta column, not a WP meta query.
     } else {
         wedevs_pm_add_meta( $id, $project_id, $type, $key, $value );
     }
 }
 
+/**
+ * @return \WeDevs\PM\Common\Models\Meta|null|array The first row, or with $single false every row as an array.
+ */
 function wedevs_pm_get_meta( $entity_id, $project_id, $type, $key, $single = true ) {
-    $entity_id = wedevs_pm_get_prepare_data( $entity_id );
+    $entity_id = array_values( wedevs_pm_get_prepare_data( $entity_id ) );
 
-    $meta = WeDevs\PM\Common\Models\Meta::where( function($q) use($project_id) {
-            if ( !empty( $project_id ) ) {
-                $q->where( 'project_id', $project_id );
-            }
-        } )
-        ->whereIn( 'entity_id', $entity_id )
-        ->where( 'entity_type',  $type )
-        ->where( 'meta_key', $key );
-
-    if ( $single ) {
-        $meta = $meta->first();
-    } else {
-        $meta = $meta->get()->toArray();
+    if ( ! $entity_id ) {
+        return $single ? null : [];
     }
 
-    return $meta;
+    $where = [
+        'entity_id'   => $entity_id,
+        'entity_type' => $type,
+        'meta_key'    => $key, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+    ];
+
+    if ( ! empty( $project_id ) ) {
+        $where['project_id'] = $project_id;
+    }
+
+    $store = new \WeDevs\PM\Common\DataStore\Meta_Store();
+
+    if ( $single ) {
+        return $store->find_first( $where );
+    }
+
+    return array_map( function ( $meta ) {
+        return $meta->to_array();
+    }, $store->query( [ 'where' => $where ] ) );
 }
 
 function wedevs_pm_delete_meta( $id, $project_id, $type, $key = false ) {
-    $meta = WeDevs\PM\Common\Models\Meta::where( 'entity_id', $id )
-        ->where( 'project_id', $project_id )
-        ->where( 'entity_type', $type );
+    $store = new \WeDevs\PM\Common\DataStore\Meta_Store();
+    $where = [
+        'entity_id'   => $id,
+        'project_id'  => $project_id,
+        'entity_type' => $type,
+    ];
 
-    if ( $key ) {
-        $meta = $meta->where( 'meta_key', $key );
-        $meta = $meta->first();
+    if ( ! $key ) {
+        $store->delete_where( $where );
+        return;
     }
 
+    $where['meta_key'] = $key; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column, not a WP meta query.
+    $meta              = $store->find_first( $where );
+
     if ( $meta ) {
-        $meta->delete();
+        $store->delete( $meta->get_id() );
     }
 }
 
+// The only caller passes no resource; Fractal resources no longer exist.
 function wedevs_pm_get_response( $resource, $extra = [] ) {
-    $manager = new \League\Fractal\Manager();
-    $data_serialize = new \League\Fractal\Serializer\DataArraySerializer();
-    $manager->setSerializer( $data_serialize );
-
-    // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified at REST API layer via register_rest_route() in WP_Router.
-    if ( isset( $_GET['with'] ) ) {
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Nonce verified at REST API layer via register_rest_route() in WP_Router.
-        $manager->parseIncludes( sanitize_text_field( wp_unslash( $_GET['with'] ) ) );
-    }
-
-    if ($resource) {
-        $response = $manager->createData( $resource )->toArray();
-
-    } else {
-        $response = [];
-    }
-
-    return array_merge( $extra, $response );
+    return $extra;
 }
 
 /**
@@ -334,9 +312,7 @@ function wedevs_pm_pr() {
 }
 
 function wedevs_pm_pro_get_project_capabilities( $project_id ) {
-    $caps = WeDevs\PM\Settings\Models\Settings::where('key', 'capabilities')
-        ->where('project_id', $project_id)
-        ->first();
+    $caps = $project_id ? ( new WeDevs\PM\Settings\DataStore\Settings_Store() )->lookup( $project_id, 'capabilities' ) : null;
 
     if ( ! $caps ) {
         return [
@@ -357,35 +333,50 @@ function wedevs_pm_pro_get_project_capabilities( $project_id ) {
 }
 
 function wedevs_pm_is_user_in_project( $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $user_in_project = WeDevs\PM\User\Models\User_Role::where( 'project_id', $project_id )
-        ->where( 'user_id', $user_id )
-        ->first();
+    // One membership read per user and request (capability checks run per project and type).
+    $roles = ( new User_Role_Store() )->role_ids( $user_id );
 
-    return $user_in_project ? true : false;
+    return isset( $roles[ $project_id ] );
 }
 
 function wedevs_pm_is_user_in_task( $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $user_in_task = WeDevs\PM\Common\Models\Assignee::where( 'project_id', $project_id )
-        ->where( 'assigned_to', $user_id )
-        ->first();
+    $user_in_task = ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->find_first( [
+        'project_id'  => $project_id,
+        'assigned_to' => $user_id,
+    ] );
 
     return $user_in_task ? true : false;
 }
 
 function wedevs_pm_get_role( $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $role = WeDevs\PM\User\Models\User_Role::with('role')
-        ->where( 'project_id', $project_id )
-        ->where( 'user_id', $user_id )
-        ->first();
+    $roles = ( new User_Role_Store() )->role_ids( $user_id );
+    $slug  = isset( $roles[ $project_id ] ) ? ( new WeDevs\PM\Role\DataStore\Role_Store() )->slug( $roles[ $project_id ] ) : null;
 
-    if ( $role ) {
-        return $role->role->slug;
+    // The role row can point at a role that no longer exists (e.g. Pro's client
+    // role after Pro was removed): treat that as no role instead of a PHP warning.
+    if ( null !== $slug ) {
+        return $slug;
     }
 
     return false;
@@ -402,7 +393,12 @@ function wedevs_pm_get_role_caps( $project_id, $role ) {
 }
 
 function wedevs_pm_is_manager( $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
     $role = wedevs_pm_get_role( $project_id, $user_id );
 
@@ -421,14 +417,8 @@ function wedevs_pm_current_user_is_manager_anywhere( $user_id = false ) {
         return true;
     }
 
-    global $wpdb;
-    $table = $wpdb->prefix . 'pm_role_user';
-    $count = $wpdb->get_var( $wpdb->prepare(
-        "SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND role_id = 1",
-        $user_id
-    ) );
-
-    return intval( $count ) > 0;
+    // Role 1 is the project manager role; the membership map is cached per request.
+    return in_array( 1, ( new User_Role_Store() )->role_ids( $user_id ), true );
 }
 
 /**
@@ -484,7 +474,8 @@ function wedevs_pm_user_can_access( $cap = false, $user_id = false ) {
     $user_id = $user_id ? $user_id : get_current_user_id();
     $cap = empty( $cap ) ? wedevs_pm_manager_cap_slug() : $cap;
 
-    if ( wedevs_pm_has_manage_capability() ) {
+    // Evaluate $user_id, not the current user (matters when checking someone else).
+    if ( wedevs_pm_has_manage_capability( $user_id ) ) {
         return true;
     }
 
@@ -502,56 +493,56 @@ function wedevs_pm_user_can_access( $cap = false, $user_id = false ) {
  * @return [type]
  */
 function wedevs_pm_user_can( $cap, $project_id, $user_id = false ) {
-    $user_id = $user_id ? $user_id : get_current_user_id();
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
+    $user_id    = $user_id ? (int) $user_id : get_current_user_id();
 
-    $cache_key  = 'pm_user_can-' . md5( serialize( [
-        'cap'        => $cap,
-        'project_id' => $project_id,
-        'user_id'    => $user_id
-    ] ) );
+    // Not cached: roles and capabilities change through settings, and a
+    // persistent object cache kept serving the old answer.
+    if ( wedevs_pm_has_manage_capability( $user_id ) ) {
+        return true;
+    }
 
-    $items  = wp_cache_get( $cache_key, 'pm' );
+    if ( ! wedevs_pm_is_user_in_project( $project_id, $user_id ) ) {
+        return false;
+    }
 
-    if ( false === $items ) {
-        if ( wedevs_pm_has_manage_capability( $user_id ) ) {
-            return true;
-        }
+    if ( wedevs_pm_is_manager( $project_id, $user_id ) ) {
+        return true;
+    }
 
-        if ( ! wedevs_pm_is_user_in_project( $project_id, $user_id ) ) {
-            return false;
-        }
+    $role = wedevs_pm_get_role( $project_id, $user_id );
+    
+    if ( !$role ) {
+        return false;
+    }
 
-        if ( wedevs_pm_is_manager( $project_id, $user_id ) ) {
-            return true;
-        }
+    if ( $cap === 'view_project' ) {
+        return true;
+    }
 
-        $role = wedevs_pm_get_role( $project_id, $user_id );
-        
-        if ( !$role ) {
-            return false;
-        }
+    $role_caps = wedevs_pm_get_role_caps( $project_id, $role );
 
-        if ( $cap === 'view_project' ) {
-            return true;
-        }
-
-        $role_caps = wedevs_pm_get_role_caps( $project_id, $role );
-
-        if ( isset( $role_caps[$cap] ) ) {
-            return $role_caps[$cap];
-        }
-
-        wp_cache_set( $cache_key, $items, 'pm' );
+    if ( isset( $role_caps[$cap] ) ) {
+        return $role_caps[$cap];
     }
 
     return false;
 }
 
 function wedevs_pm_has_project_create_capability( $user_id = false ) {
-    return wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug() );
+    return wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug(), $user_id );
 }
 
 function wedevs_pm_has_project_managing_capability( $project_id, $user_id = false ) {
+    // IDs must be scalar: an array here would add extra bindings to the role queries.
+    if ( ! is_scalar( $project_id ) || ( $user_id && ! is_scalar( $user_id ) ) ) {
+        return false;
+    }
+    $project_id = (int) $project_id;
     if ( wedevs_pm_has_manage_capability( $user_id ) ) {
         return true;
     }
@@ -562,7 +553,7 @@ function wedevs_pm_has_project_managing_capability( $project_id, $user_id = fals
     return false;
 }
 
-function wedevs_pm_user_can_complete_task( $task, $user_id = false ) {
+function wedevs_pm_user_can_complete_task( $task, $user_id = false, $assignees = null ) {
     if(!$task) {
         return false;
     }
@@ -580,8 +571,8 @@ function wedevs_pm_user_can_complete_task( $task, $user_id = false ) {
         return true;
     }
 
-    $assignees = $task->assignees->toArray(); //pluck( 'assigned_to' )->all();
-    $assignees = wp_list_pluck( $assignees, 'assigned_to' );
+    // Callers that already read the task's assignees pass them in.
+    $assignees = null === $assignees ? ( new \WeDevs\PM\Common\DataStore\Assignee_Store() )->user_ids( $task->id ) : $assignees;
     $in_array = in_array( $user_id, $assignees );
 
     if ( !empty( $in_array ) ) {
@@ -765,9 +756,7 @@ function wedevs_pm_get_discuss_url( $project_id, $discuss_id, $is_admin ) {
 }
 
 function wedevs_pm_get_task( $task_id ) {
-    $task = Task::with('task_lists')
-        ->where( 'id', $task_id )
-        ->first();
+    $task = ( new Task_Store() )->read( $task_id );
 
     if ( $task == NULL ) {
         return wedevs_pm_get_response( null,  [
@@ -775,9 +764,7 @@ function wedevs_pm_get_task( $task_id ) {
         ] );
     }
 
-    $resource = new Item( $task, new Task_Transformer );
-
-    return wedevs_pm_get_response( $resource );
+    return Task_Controller::task_response( $task );
 }
 
 function wedevs_pm_get_file_download_url( $project_id, $user_id, $file_id ) {
@@ -824,27 +811,27 @@ function wedevs_pm_get_project_page( $type = false ) {
 }
 
 function wedevs_pm_total_projects() {
-    $project = Project::count();
+    $project = ( new Project_Store() )->count();
     return $project;
 }
 
 function wedevs_pm_total_task() {
-    $task = Task::count();
+    $task = ( new Task_Store() )->count();
     return $task;
 }
 
 function wedevs_pm_total_task_list() {
-    $task_list = Task_List::count();
+    $task_list = ( new Task_List_Store() )->count();
     return $task_list;
 }
 
 function wedevs_pm_total_milestone() {
-    $milestone = Milestone::count();
+    $milestone = ( new Milestone_Store() )->count();
     return $milestone;
 }
 
 function wedevs_pm_total_message() {
-    $message = Discussion_Board::count();
+    $message = ( new Discussion_Board_Store() )->count();
     return $message;
 }
 /**
@@ -1014,7 +1001,7 @@ function wedevs_pm_get_prepare_data( $args, $delimiter = ',' ) {
     }
 
     if ( ! is_array( $args ) ) {
-        $args = explode( $delimiter, $args );
+        $args = explode( $delimiter, (string) $args );
 
         foreach ( $args as $date_key => $value ) {
             if ( empty( $value ) ) {
@@ -1256,7 +1243,7 @@ function wedevs_pm_get_task_lists( $params = [] ) {
  * @return [type]
  */
 function wedevs_pm_get_tasks( $params = [] ) {
-     return \WeDevs\PM\task\Helper\Task::get_results( $params );
+     return \WeDevs\PM\Task\Helper\Task::get_results( $params );
 }
 
 /**
@@ -1415,24 +1402,25 @@ function wedevs_pm_validate_assignee( $assignees){
             return [];
     }
 
-    foreach ( $assignees as &$assignee ) {
-        // Sanitize user_id and role_id
-        $assignee['user_id'] = absint( $assignee['user_id'] );
-        $assignee['role_id'] = absint( $assignee['role_id'] );
-        
-        // validate user_id exists
-        $user = get_user_by( 'id', $assignee['user_id'] );
-        if ( ! $user ) {
+    $valid = [];
+
+    foreach ( $assignees as $assignee ) {
+        // Each row is { user_id, role_id } of an existing user; other rows are dropped.
+        if ( ! is_array( $assignee ) || ! isset( $assignee['user_id'] ) || ! is_scalar( $assignee['user_id'] ) ) {
             continue;
         }
-        
-        // validate role_id is a valid role in your system
-        if ( ! get_role( $assignee['role_id'] ) ) {
+
+        $user_id = absint( $assignee['user_id'] );
+        $role_id = isset( $assignee['role_id'] ) && is_scalar( $assignee['role_id'] ) ? absint( $assignee['role_id'] ) : 0;
+
+        if ( ! get_user_by( 'id', $user_id ) ) {
             continue;
         }
+
+        $valid[] = [ 'user_id' => $user_id, 'role_id' => $role_id ];
     }
 
-    return $assignees;
+    return $valid;
 }
                                                                                     
 /**
@@ -1520,4 +1508,33 @@ function wedevs_pm_safe_unserialize( $value ) {
     $unserialized = @unserialize( $value, [ 'allowed_classes' => false ] );
 
     return false === $unserialized && 'b:0;' !== $value ? $value : $unserialized;
+}
+
+/**
+ * fputcsv() for exports that contain user text (task, list and project titles).
+ * A cell starting with = + - @ or a tab/CR is run as a formula by Excel and
+ * Sheets, so it gets a leading apostrophe; numbers and '====' / '----'
+ * separator rows are left alone.
+ *
+ * @param resource $handle File handle.
+ * @param array    $cells  Row cells.
+ *
+ * @return int|false
+ */
+function wedevs_pm_fputcsv( $handle, array $cells ) {
+    $cells = array_map( function ( $cell ) {
+        if ( is_int( $cell ) || is_float( $cell ) || null === $cell ) {
+            return $cell;
+        }
+
+        $cell = (string) $cell;
+
+        if ( '' === $cell || is_numeric( $cell ) || preg_match( '/^([=\-])\1*$/', $cell ) ) {
+            return $cell;
+        }
+
+        return preg_match( "/^[=+\-@\t\r]/", $cell ) ? "'" . $cell : $cell;
+    }, $cells );
+
+    return fputcsv( $handle, $cells, ',', '"', '\\' );
 }

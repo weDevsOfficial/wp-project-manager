@@ -15,6 +15,7 @@ export default function SearchAddTask({
   projectId,
   boardId,
   onAdd,
+  canPick = () => true,
   iconStyle,
 }) {
   const [open, setOpen] = useState(false);
@@ -45,7 +46,7 @@ export default function SearchAddTask({
         })
         .then((res) => {
           const d = res?.data ?? res;
-          setResults(Array.isArray(d) ? d : Object.values(d || {}));
+          setResults((Array.isArray(d) ? d : Object.values(d || {})).filter(canPick));
         })
         .catch(() => setResults([]))
         .finally(() => setSearching(false));
@@ -62,7 +63,7 @@ export default function SearchAddTask({
     <>
       <button
         onClick={() => setOpen(true)}
-        className="p-1 rounded-lg hover:bg-black/10 border-none outline-none shadow-none bg-transparent transition-colors"
+        className="p-1 rounded-lg hover:bg-black/10 border-none outline-hidden shadow-none bg-transparent"
         style={iconStyle}
         title={__("Search & add existing task", 'wedevs-project-manager')}
         aria-label={__("Search & add existing task", 'wedevs-project-manager')}
@@ -86,7 +87,7 @@ export default function SearchAddTask({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={__("Search by title (min 3 chars)...", 'wedevs-project-manager')}
-              className="flex-1 min-w-0 h-full bg-transparent text-sm placeholder:text-muted-foreground/70 focus:outline-none !border-0 !p-0 !shadow-none"
+              className="flex-1 min-w-0 h-full bg-transparent text-sm placeholder:text-muted-foreground/70 focus:outline-hidden !border-0 !p-0 !shadow-none"
               autoFocus
             />
           </div>
@@ -103,6 +104,7 @@ export default function SearchAddTask({
             ) : results.length === 0 ? (
               <EmptyState
                 compact
+                bordered={false}
                 icon={Search}
                 title={__("No tasks found", 'wedevs-project-manager')}
               />
@@ -111,7 +113,7 @@ export default function SearchAddTask({
                 {results.map((t) => (
                   <li key={t.id}>
                     <button
-                      className="w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-pm-surface-muted border border-transparent hover:border-pm-border transition-colors"
+                      className="w-full text-left px-3 py-2 text-sm rounded-lg hover:bg-pm-surface-muted border border-transparent hover:border-pm-border"
                       onClick={() => handleAdd(t.id)}
                     >
                       <div className="font-medium text-pm-text-primary truncate">

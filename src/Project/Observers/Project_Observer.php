@@ -4,13 +4,12 @@ namespace WeDevs\PM\Project\Observers;
 
 use WeDevs\PM\Core\Database\Model_Observer;
 use WeDevs\PM\Project\Models\Project;
-use WeDevs\PM\Activity\Models\Activity;
-use Carbon\Carbon;
+use WeDevs\PM\Activity\DataStore\Activity_Store;
 
 class Project_Observer extends Model_Observer {
 
     public function created( $resource ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => 'create_project',
             'action_type'   => 'create',
@@ -23,12 +22,12 @@ class Project_Observer extends Model_Observer {
         ]);
     }
 
-    public function updated( $resource ) {
-        $this->call_attribute_methods( $resource );
+    public function updated( $resource, $old = null ) {
+        $this->call_attribute_methods( $resource, $old );
     }
 
     protected function title( Project $item, $old_value ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => 'update_project_title',
             'action_type'   => 'update',
@@ -43,7 +42,7 @@ class Project_Observer extends Model_Observer {
     }
 
     protected function description( Project $item, $old_value ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => 'update_project_description',
             'action_type'   => 'update',
@@ -57,7 +56,7 @@ class Project_Observer extends Model_Observer {
     }
 
     protected function status( Project $item, $old_value ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => 'update_project_status',
             'action_type'   => 'update',
@@ -73,7 +72,7 @@ class Project_Observer extends Model_Observer {
     }
 
     protected function budget( Project $item, $old_value ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => 'update_project_budget',
             'action_type'   => 'update',
@@ -89,7 +88,7 @@ class Project_Observer extends Model_Observer {
     }
 
     protected function pay_rate( Project $item, $old_value ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => 'update_project_pay_rate',
             'action_type'   => 'update',
@@ -105,7 +104,7 @@ class Project_Observer extends Model_Observer {
     }
 
     protected function est_completion_date( Project $item, $old_value ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => 'update_project_est_completion_date',
             'action_type'   => 'update',
@@ -114,15 +113,14 @@ class Project_Observer extends Model_Observer {
             'meta'          => [
                 'project_title'                   => $item->title,
                 'project_est_completion_date_old' => $old_value,
-                'project_est_completion_date_new' => $item->est_completion_date instanceof Carbon
-                    ? $item->est_completion_date->toDateTimeString() : null,
+                'project_est_completion_date_new' => $item->est_completion_date ? $item->est_completion_date : null,
             ],
             'project_id'    => $item->id,
         ]);
     }
 
     protected function color_code( Project $item, $old_value ) {
-        Activity::create([
+        ( new Activity_Store() )->create_item([
             'actor_id'      => get_current_user_id(),
             'action'        => 'update_project_color_code',
             'action_type'   => 'update',
