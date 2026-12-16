@@ -269,7 +269,8 @@ class Discussion_Board_Controller extends RestController {
         // Validate and sanitize user_ids
         if ( is_array( $user_ids ) ) {
             $user_ids = array_map( 'intval', $user_ids );
-            $user_ids = array_filter( $user_ids ); // Remove 0 values
+            // Only project members, so an id cannot name (and read back) any site user.
+            $user_ids = array_intersect( $user_ids, ( new \WeDevs\PM\Project\DataStore\Project_Store() )->user_ids( $discussion_board->project_id ) );
             
             foreach ( $user_ids as $user_id ) {
                 $data = [

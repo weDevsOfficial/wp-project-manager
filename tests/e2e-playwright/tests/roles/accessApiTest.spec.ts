@@ -202,6 +202,20 @@ test.describe('REST access by role', () => {
     }
   });
 
+  test('RAA0008 : Attaching users to a list or discussion keeps only project members', async () => {
+    for (const [what, route, users] of [
+      ['list', `${P()}/task-lists/${listId}/attach-users`, `${coworker.userId},${outsider.userId}`],
+      ['discussion', `${P()}/discussion-boards/${discussionId}/attach-users`, [coworker.userId, outsider.userId]],
+    ] as const) {
+      const res = await manager.call('PUT', route, { users });
+      expect(res.status, `attach to ${what}`).toBe(200);
+      const read = JSON.stringify(ok(await admin.call('GET', route.replace('/attach-users', ''), { with: 'users,assignees' }), what));
+      expect(read, `${what} keeps the member`).toContain(`"id":${coworker.userId},`);
+      expect(read, `${what} drops the outsider`).not.toContain(`"id":${outsider.userId},`);
+      expect(res.text, `${what} response names the outsider`).not.toContain(`"id":${outsider.userId},`);
+    }
+  });
+
   test('RAA0006 : The manager deletes the file; it is gone from the project and its download', async () => {
     expect((await manager.call('POST', `${P()}/files/${fileId}/delete`)).status).toBe(200);
     expect((await admin.call('GET', `${P()}/files/${fileId}`)).status).toBe(404);

@@ -730,7 +730,8 @@ class Task_List_Controller extends RestController {
             return new \WP_Error( 'pm_task_list', __( 'Task list not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $user_ids = explode( ',', $request->get_param( 'users' ) );
+        // Only project members, so an id cannot name (and read back) any site user.
+        $user_ids = array_intersect( array_map( 'intval', explode( ',', (string) $request->get_param( 'users' ) ) ), ( new \WeDevs\PM\Project\DataStore\Project_Store() )->user_ids( $project_id ) );
 
         if ( !empty( $user_ids ) ) {
             foreach ( $user_ids as $user_id ) {
