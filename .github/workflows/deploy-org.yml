@@ -83,11 +83,13 @@ jobs:
             rsync -rc "$GITHUB_WORKSPACE/.wordpress-org/" assets/ --delete
           fi
           svn add . --force > /dev/null
-          svn status | grep '^!' | cut -c9- > "$RUNNER_TEMP/missing.txt" || true
+          svn status > "$RUNNER_TEMP/before.txt"
+          grep '^!' "$RUNNER_TEMP/before.txt" | cut -c9- > "$RUNNER_TEMP/missing.txt" || true
           echo "Removing $(wc -l < "$RUNNER_TEMP/missing.txt") paths"
           while IFS= read -r p; do svn rm --force -q "$p@" || true; done < "$RUNNER_TEMP/missing.txt"
-          if svn status | grep -q '^!'; then
-            echo "::error::Some deleted files could not be removed from SVN"; svn status | grep '^!' | head -20; exit 1
+          svn status > "$RUNNER_TEMP/left.txt"
+          if grep -q '^!' "$RUNNER_TEMP/left.txt"; then
+            echo "::error::Some deleted files could not be removed from SVN"; grep '^!' "$RUNNER_TEMP/left.txt" | head -20 || true; exit 1
           fi
           svn cp trunk "tags/$VERSION"
           for ext in png:image/png jpg:image/jpeg gif:image/gif svg:image/svg+xml; do
