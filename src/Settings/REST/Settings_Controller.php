@@ -145,12 +145,23 @@ class Settings_Controller extends RestController {
         $project_id = (int) $this->url_param( $request, 'project_id' );
         $key        = sanitize_key( (string) $request->get_param( 'key' ) );
         $rows       = $this->store->lookup( $project_id, $key );
+        $hide_slack = $project_id && ! current_user_can( 'pm_manage_project', $project_id );
+        $prepare    = function ( $row ) use ( $hide_slack ) {
+            $data = self::prepare_setting( $row );
+
+            // The Slack webhook URL lets anyone post to the team's channel: only for those who manage the project.
+            if ( $hide_slack && 'slack' === $data['key'] ) {
+                $data['value'] = null;
+            }
+
+            return $data;
+        };
 
         if ( $project_id && $key ) {
-            return $rows ? $this->item_response( self::prepare_setting( $rows ) ) : [];
+            return $rows ? $this->item_response( $prepare( $rows ) ) : [];
         }
 
-        return $this->item_response( array_map( [ __CLASS__, 'prepare_setting' ], $rows ) );
+        return $this->item_response( array_map( $prepare, $rows ) );
     }
 
     /**
