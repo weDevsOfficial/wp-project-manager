@@ -26,6 +26,7 @@ class Update_Project extends Abstract_Validator {
         return [
             'title' => 'required|max:255|pm_unique:Project,title,'.$id,
             'description' => 'max:65535,bytes',
+            'projectable_type' => 'max:255',
             'id'    => 'required|gtz', //Greater than zero (gtz)
         ];
     }

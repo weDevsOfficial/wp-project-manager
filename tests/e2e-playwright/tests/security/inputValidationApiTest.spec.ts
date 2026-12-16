@@ -63,6 +63,7 @@ test.describe('REST input validation', () => {
     }
     expect((await admin.call('POST', `pm/v2/projects/${pid}/comments`, { content: 'A'.repeat(70000), commentable_id: fits.json.data.id, commentable_type: 'task' })).status).toBe(400);
     expect((await admin.call('POST', 'pm/v2/projects', { title: 'A'.repeat(300) })).status).toBe(400);
+    expect((await admin.call('POST', 'pm/v2/projects', { title: `${tag} pt`, projectable_type: 'A'.repeat(300) })).status).toBe(400);
   });
 
   test('IVA0003 : Wrong-type ids, lists and nulls on task, list, board and comment writes are refused or normalised, never a server error', async () => {
