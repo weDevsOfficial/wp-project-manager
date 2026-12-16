@@ -256,13 +256,15 @@ class Comment_Observer extends Model_Observer {
 
     private function comment_on_file( Comment $comment, File $file, $action_type ) {
         $physical_file = File_System::get_file( $file->attachment_id );
+        // The attachment can be gone (deleted from Media): log the comment without a file link.
+        $physical_file = is_array( $physical_file ) ? $physical_file : [ 'url' => '', 'name' => '', 'file_extension' => '' ];
 
         $meta = [
             'comment_id'    => $comment->id,
             'parent'        => $file->parent,
             // No nonce in stored meta: each viewer gets their own at response time.
-            'file_url'      => remove_query_arg( '_wpnonce', $physical_file['url'] ),
-            'file_title'    => $physical_file['name'] . '.' . $physical_file['file_extension'],
+            'file_url'      => $physical_file['url'] ? remove_query_arg( '_wpnonce', $physical_file['url'] ) : '',
+            'file_title'    => $physical_file['name'] ? $physical_file['name'] . '.' . $physical_file['file_extension'] : '',
             'attachment_id' => $file->attachment_id,
         ];
 

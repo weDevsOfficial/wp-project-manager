@@ -277,8 +277,9 @@ function wedevs_pm_pusher_after_new_comment( $comment, $params ) {
             break;
 
         case 'task':
-            $task  = Task::get_results([ 'id' =>  $params['commentable_id']]);
-            $title = $task['data']['title'];
+            // The store also reads sub-tasks, which the task helper leaves out.
+            $task  = ( new \WeDevs\PM\Task\DataStore\Task_Store() )->read( intval( $params['commentable_id'] ) );
+            $title = $task ? $task->title : '';
 
             $url   = wedevs_pm_pusher_task_url( $params['project_id'], false, $params['commentable_id'] );
             $on    = __( 'task', 'wedevs-project-manager' );
@@ -371,8 +372,8 @@ function wedevs_pm_pusher_after_update_comment( $comment, $params ) {
 
         case 'task':
 
-            $task  = Task::get_results([ 'id' =>  $commentable_id]);
-            $title = $task['data']['title'] ?? '';
+            $task  = ( new \WeDevs\PM\Task\DataStore\Task_Store() )->read( intval( $commentable_id ) );
+            $title = $task ? $task->title : '';
             $url   = wedevs_pm_pusher_task_url( $params['project_id'], false, $commentable_id );
             $on    = __( 'task', 'wedevs-project-manager' );
             break;
