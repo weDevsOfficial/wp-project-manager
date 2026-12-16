@@ -417,14 +417,8 @@ function wedevs_pm_current_user_is_manager_anywhere( $user_id = false ) {
         return true;
     }
 
-    global $wpdb;
-    $table = $wpdb->prefix . 'pm_role_user';
-    $count = $wpdb->get_var( $wpdb->prepare(
-        "SELECT COUNT(*) FROM {$table} WHERE user_id = %d AND role_id = 1",
-        $user_id
-    ) );
-
-    return intval( $count ) > 0;
+    // Role 1 is the project manager role; the membership map is cached per request.
+    return in_array( 1, ( new User_Role_Store() )->role_ids( $user_id ), true );
 }
 
 /**
@@ -540,7 +534,7 @@ function wedevs_pm_user_can( $cap, $project_id, $user_id = false ) {
 }
 
 function wedevs_pm_has_project_create_capability( $user_id = false ) {
-    return wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug() );
+    return wedevs_pm_user_can_access( wedevs_pm_manager_cap_slug(), $user_id );
 }
 
 function wedevs_pm_has_project_managing_capability( $project_id, $user_id = false ) {
