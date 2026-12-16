@@ -56,7 +56,7 @@ SANITIZERS_JS = re.compile(r'sanitizeHtml|renderRichText|DOMPurify|purify\.sanit
 VAR = re.compile(r'self::\$\w+|static::\$\w+|\$this->\w+\b(?!\s*\()|\$\w+')
 # esc_sql() is no guard outside quotes (ORDER BY, IN lists), so its argument is checked like any other value.
 SQL_SAFE_CALLS = r'wedevs_pm_get_prepare_format|absint|intval|floatval|count|wedevs_pm_tb_prefix|wedevs_pm_pro_tb_prefix|get_current_user_id|wp_parse_id_list|array_fill|sanitize_key|\$wpdb->prepare|\$wpdb->esc_like|array_map(?=\s*\(\s*[\'"](?:absint|intval)[\'"])|(?:\$this->|self::|static::)(?:sanitize|validate|esc)_\w+'
-ESC_CALLS = r'sanitize_hex_color|esc_html|esc_attr|esc_url|esc_textarea|esc_js|esc_html__|esc_attr__|esc_html_x|esc_attr_x|wp_kses|wp_kses_post|wp_kses_data|absint|intval|number_format_i18n|number_format|wp_json_encode|json_encode|count|sanitize_text_field|selected|checked|disabled'
+ESC_CALLS = r'sanitize_hex_color|esc_html|esc_attr|esc_url|esc_textarea|esc_js|esc_html__|esc_attr__|esc_html_x|esc_attr_x|wp_kses|wp_kses_post|wp_kses_data|wedevs_pm_pro_pdf_kses|absint|intval|number_format_i18n|number_format|wp_json_encode|json_encode|count|sanitize_text_field|selected|checked|disabled'
 
 
 # ------------------------------------------------------------------ source
