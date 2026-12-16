@@ -46,8 +46,8 @@ class Profile_Update {
      */
     public function profile( \WP_User $profile_user ) {
 
-        // Bail if current user cannot edit users
-        if ( ! current_user_can( 'edit_user', $profile_user->ID ) || !current_user_can( 'manage_options') ) {
+        // An admin sees any user's section; everyone else only their own (notification preferences).
+        if ( ! current_user_can( 'edit_user', $profile_user->ID ) || ( ! current_user_can( 'manage_options' ) && get_current_user_id() !== (int) $profile_user->ID ) ) {
             return;
         }
 
@@ -66,7 +66,7 @@ class Profile_Update {
     }
 
     protected function capbility_form( $user ) {
-        if ( user_can( $user->ID, 'manage_options' ) ) {
+        if ( user_can( $user->ID, 'manage_options' ) || ! current_user_can( 'manage_options' ) ) {
             return;
         }
 
@@ -116,14 +116,14 @@ class Profile_Update {
         }
 
         $cap_key = empty( $_POST['pm_capability'] ) ? '' : sanitize_text_field( wp_unslash( $_POST['pm_capability'] ) );
-
-        if ( !current_user_can( 'manage_options' ) ) {
-            return;
-        }
-
         $user_id = empty( $user_id ) ? 0 : absint( $user_id );
 
-        $this->update_user_capability( $user_id, $cap_key );
+        // An admin saves any user's section; everyone else only their own preferences, never a capability.
+        if ( current_user_can( 'manage_options' ) ) {
+            $this->update_user_capability( $user_id, $cap_key );
+        } elseif ( get_current_user_id() !== $user_id || ! current_user_can( 'edit_user', $user_id ) ) {
+            return;
+        }
 
         do_action( 'wedevs_pm_update_profile', $user_id, $prev_data );
     }
