@@ -315,8 +315,9 @@ class Comment_Controller extends RestController {
                 $found = $id === intval( $project_id );
                 break;
 
+            // An unknown type names nothing in this project; add-ons allow theirs through the filter below.
             default:
-                $found = true;
+                $found = false;
         }
 
         return (bool) apply_filters( 'wedevs_pm_commentable_in_project', $found, $type, $id, $project_id );
