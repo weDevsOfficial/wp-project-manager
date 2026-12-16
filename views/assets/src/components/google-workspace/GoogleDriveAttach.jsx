@@ -11,7 +11,7 @@ import { __ } from '@wordpress/i18n'
  */
 import React, { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@store/index'
-import { fetchStatus, fetchCanUse, fetchAttachmentsFor, detachFileFor } from '@store/googleWorkspaceSlice'
+import { ensureStatus, fetchCanUse, fetchAttachmentsFor, detachFileFor } from '@store/googleWorkspaceSlice'
 import { Button } from '@components/ui/button'
 import { FileText, Plus, ExternalLink, Trash2, Link2, Lock, X, HardDrive, Loader2 } from 'lucide-react'
 import { EmptyState } from '@components/common/EmptyState'
@@ -52,7 +52,7 @@ export default function GoogleDriveAttach({ projectId, attachableType, attachabl
   const [detachingId, setDetachingId] = useState(null)
 
   useEffect(() => {
-    if (!status.configured && !status.connected) dispatch(fetchStatus())
+    if (!status.configured && !status.connected) dispatch(ensureStatus())
   }, [dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {

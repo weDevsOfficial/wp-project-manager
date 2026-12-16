@@ -25,6 +25,12 @@ export const fetchStatus = createAsyncThunk(
   },
 )
 
+// Mount-time status read: one request per page load, also while Google is not set up.
+export const ensureStatus = () => (dispatch, getState) => {
+  const g = getState().googleWorkspace
+  if (!g.statusFetched && !g.statusLoading) dispatch(fetchStatus())
+}
+
 export const fetchSettings = createAsyncThunk(
   'googleWorkspace/fetchSettings',
   async (_, { rejectWithValue }) => {

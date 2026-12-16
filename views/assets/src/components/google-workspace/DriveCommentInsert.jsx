@@ -7,7 +7,7 @@ import { __ } from '@wordpress/i18n'
  */
 import React, { useEffect, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '@store/index'
-import { fetchStatus, fetchCanUse } from '@store/googleWorkspaceSlice'
+import { ensureStatus, fetchCanUse } from '@store/googleWorkspaceSlice'
 import { Button } from '@components/ui/button'
 import { DriveMonoGlyph } from '@components/google-workspace/GoogleIcons'
 import DrivePickerModal from './DrivePickerModal'
@@ -33,7 +33,7 @@ export default function DriveCommentInsert({ projectId, onInsert }) {
   const [pickerOpen, setPickerOpen] = useState(false)
 
   useEffect(() => {
-    if (!status.configured && !status.connected) dispatch(fetchStatus())
+    if (!status.configured && !status.connected) dispatch(ensureStatus())
   }, [dispatch]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (projectId && canUse === undefined) dispatch(fetchCanUse({ projectId }))
