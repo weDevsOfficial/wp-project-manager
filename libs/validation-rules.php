@@ -8,6 +8,21 @@ function wedevs_pm_numeric( $value ) {
     return is_numeric( $value );
 }
 
+/**
+ * At most N characters (max:N), or N bytes for TEXT columns (max:N,bytes).
+ */
+function wedevs_pm_max( $value, $args ) {
+    if ( ! is_scalar( $value ) ) {
+        return false;
+    }
+
+    $value = (string) $value;
+    $limit = isset( $args[0] ) ? (int) $args[0] : 255;
+    $bytes = isset( $args[1] ) && 'bytes' === trim( $args[1] );
+
+    return ( $bytes ? strlen( $value ) : mb_strlen( $value ) ) <= $limit;
+}
+
 function wedevs_pm_email( $value ) {
     return is_email( $value );
 }

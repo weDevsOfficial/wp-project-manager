@@ -16,12 +16,14 @@ class Create_Project extends Abstract_Validator {
         
         if ( apply_filters( 'wedevs_pm_check_project_title_unique', true ) ) {
             return [
-                'title'  => 'required|pm_unique:Project,title',
+                'title'  => 'required|max:255|pm_unique:Project,title',
+                'description' => 'max:65535,bytes',
             ];
         } 
         
         return [
-            'title'  => 'required',
+            'title'  => 'required|max:255',
+            'description' => 'max:65535,bytes',
         ];
     }
 }

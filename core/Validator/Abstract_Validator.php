@@ -10,6 +10,7 @@ abstract class Abstract_Validator implements Validator {
         'wedevs_pm_required',
         'wedevs_pm_gtz',
         'wedevs_pm_numeric',
+        'wedevs_pm_max',
         'wedevs_pm_unique',
         'wedevs_pm_kses',
         'wedevs_pm_pro_required',
@@ -60,8 +61,15 @@ abstract class Abstract_Validator implements Validator {
         foreach ( $fns as $fn ) {
             if ( !$this->call_validation_fn( $value, $fn ) ) {
                 $fname = explode( ':', $fn );
-                /* translators: %s: request field name */
-                $this->errors[$key][] = isset( $messages[ $key . '.' . $fname[0] ] ) ? $messages[ $key . '.' . $fname[0] ] : sprintf( __( 'The %s field is invalid.', 'wedevs-project-manager' ), $key );
+                if ( isset( $messages[ $key . '.' . $fname[0] ] ) ) {
+                    $this->errors[$key][] = $messages[ $key . '.' . $fname[0] ];
+                } elseif ( 'max' === $fname[0] ) {
+                    /* translators: %s: request field name */
+                    $this->errors[$key][] = sprintf( __( 'The %s is too long.', 'wedevs-project-manager' ), $key );
+                } else {
+                    /* translators: %s: request field name */
+                    $this->errors[$key][] = sprintf( __( 'The %s field is invalid.', 'wedevs-project-manager' ), $key );
+                }
             }
         }
 

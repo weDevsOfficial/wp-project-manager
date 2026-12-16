@@ -15,7 +15,8 @@ class Update_Task extends Abstract_Validator {
 
     public function rules() {
         return [
-            'title' => 'required',
+            'title' => 'required|max:255',
+            'description' => 'max:65535,bytes',
             'id'    => 'required|gtz', //Greater than zero (gtz)
         ];
     }

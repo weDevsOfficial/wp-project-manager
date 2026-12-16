@@ -24,7 +24,8 @@ class Update_Project extends Abstract_Validator {
         $id = intval( $id );
         
         return [
-            'title' => 'required|pm_unique:Project,title,'.$id,
+            'title' => 'required|max:255|pm_unique:Project,title,'.$id,
+            'description' => 'max:65535,bytes',
             'id'    => 'required|gtz', //Greater than zero (gtz)
         ];
     }
