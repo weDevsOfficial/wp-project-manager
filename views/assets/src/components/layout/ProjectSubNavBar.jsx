@@ -2,7 +2,7 @@ import { __ } from '@wordpress/i18n';
 import { useEffect, useMemo, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { usePermissions } from '@hooks/usePermissions'
-import { useCurrentProject } from '@hooks/useCurrentProject'
+import { useCurrentProject, useProjectLoadFailed, projectLoadStatus } from '@hooks/useCurrentProject'
 import { useActiveProModules, isProModuleActive } from '@hooks/useActiveProModules'
 import { LayoutList, Layout, MessageSquare, Milestone, FileText, Activity, Columns3, GitBranch, Receipt, Settings, Calendar } from 'lucide-react'
 import { cn } from '@lib/utils'
@@ -47,7 +47,9 @@ export function ProjectSubNavBar() {
   }, [location.pathname])
 
   // Invoices and Settings follow this project's manager role (or a PM manager).
-  const { isPro, isManager: canSeeManagerItems } = usePermissions(useCurrentProject(activeProjectId))
+  const project = useCurrentProject(activeProjectId)
+  const loadFailed = useProjectLoadFailed(activeProjectId)
+  const { isPro, isManager: canSeeManagerItems } = usePermissions(project)
 
   const subNav = useMemo(() => {
     const SUB_NAV_FREE = getSubNavFree()
@@ -84,6 +86,8 @@ export function ProjectSubNavBar() {
 
   // Render whenever inside a project (both plugin + WP sidebar modes)
   if (!activeProjectId) return null
+  // No tabs above "Access denied": the project is not ours to see, or it is gone.
+  if (!project && loadFailed && [403, 404].includes(projectLoadStatus(activeProjectId))) return null
 
   return (
     <div className="shrink-0 bg-pm-surface border-b border-pm-border px-6 py-3">
