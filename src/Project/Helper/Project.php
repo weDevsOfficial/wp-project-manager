@@ -201,7 +201,7 @@ class Project {
 		$incomplete_project_count = $wpdb->get_var( $wpdb->prepare( 
 			"SELECT DISTINCT COUNT(id) FROM {$tb_projects} WHERE status = %d", 
 			$type 
-		) );
+		) . $this->visible_projects_sql( "{$tb_projects}.id" ) );
 
 		return $incomplete_project_count;
 	}
@@ -219,10 +219,27 @@ class Project {
 			LEFT JOIN $tb_meta ON $tb_meta.project_id = $tb_projects.id
 			WHERE $tb_meta.meta_key = %s 
 			AND $tb_meta.entity_id = %d
-			AND $tb_meta.meta_value is not null", 'favourite_project', $current_user_id ) );
+			AND $tb_meta.meta_value is not null", 'favourite_project', $current_user_id ) . $this->visible_projects_sql( "{$tb_projects}.id" ) );
 
 		return $favourite_project_count;
 
+	}
+
+	/**
+	 * Condition that keeps the projects the current user can see, as where_users() does for the list.
+	 *
+	 * @param string $id_col Project id column.
+	 *
+	 * @return string " AND ..." or '' for admins.
+	 */
+	private function visible_projects_sql( $id_col ) {
+		global $wpdb;
+
+		if ( wedevs_pm_has_admin_capability( get_current_user_id() ) ) {
+			return '';
+		}
+
+		return $wpdb->prepare( " AND {$id_col} IN ( SELECT project_id FROM {$this->tb_project_user} WHERE user_id = %d )", get_current_user_id() ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- column and table from code.
 	}
 
 	/**
