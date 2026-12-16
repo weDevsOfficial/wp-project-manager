@@ -635,6 +635,16 @@ class Project_Controller extends RestController {
 		if ( is_array( $assignees ) ) {
 			$roles        = new User_Role_Store();
 			$previous_ids = $roles->pluck( 'user_id', [ 'project_id' => $project->id ] );
+
+			// A member is a user the project's managers may read (email, billing address), so only
+			// someone who may list the site's users adds a new one; the others keep to the members.
+			if ( ! current_user_can( 'pm_list_users' ) ) {
+				$members   = array_map( 'intval', $previous_ids );
+				$assignees = array_values( array_filter( $assignees, function ( $assignee ) use ( $members ) {
+					return in_array( $assignee['user_id'], $members, true );
+				} ) );
+			}
+
 			$roles->delete_where( [ 'project_id' => $project->id ] );
 			$this->assign_users( $project, $assignees );
 
