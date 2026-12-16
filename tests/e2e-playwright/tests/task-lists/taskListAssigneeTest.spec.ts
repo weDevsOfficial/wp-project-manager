@@ -1,6 +1,7 @@
 import { Browser, BrowserContext, Page, test, chromium, expect } from '@playwright/test';
 import { BasicLoginPage } from '../../pages/basicLogin';
 import { ProjectPage } from '../../pages/project';
+import { RolesPage } from '../../pages/roles';
 import { ProjectData, TaskListData, Users } from '../../utils/testData';
 import { configureSpecFailFast } from '../../utils/specFailFast';
 import { pmContextOptions } from '../../utils/auth';
@@ -17,7 +18,7 @@ const proj = ProjectData.randomProject();
 const list = TaskListData.random();
 let projectId = '';
 let listId = 0;
-const MEMBER_ID = 3; // pm_manager_user (seeded)
+let MEMBER_ID = 0; // seeded co-worker, made a project member: only members can be attached
 
 // pm/v2 in-page fetch (nonce + is_admin), method-aware — attach-users is a PUT.
 async function pmApi(page: Page, method: string, path: string, body?: unknown) {
@@ -48,6 +49,10 @@ test.beforeAll(async () => {
   await pp.createProject(proj.title, proj.description);
   await pp.openProject(proj.title);
   projectId = pp.currentProjectId();
+  const roles = new RolesPage(page);
+  MEMBER_ID = await roles.resolveUserId(Users.coworkerEmail);
+  expect(MEMBER_ID, 'seeded co-worker user id').toBeGreaterThan(0);
+  expect(await roles.assignRoles(projectId, proj.title, [{ userId: MEMBER_ID, roleId: 2 }]), 'co-worker added as project member').toBe(200);
   const created = await pmApi(page, 'POST', `projects/${projectId}/task-lists`, { title: list.title });
   listId = created?.data?.id ?? 0;
 });
