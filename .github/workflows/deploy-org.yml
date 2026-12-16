@@ -3,6 +3,16 @@ on:
   push:
     tags:
       - "*"
+  # Re-run a deploy for a tag that already exists (the workflow file comes from the branch it runs on).
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag to deploy, e.g. v4.2.0"
+        required: true
+      dry_run:
+        description: "true = prepare SVN but do not commit"
+        required: false
+        default: "false"
 permissions:
   contents: write
 jobs:
@@ -12,6 +22,8 @@ jobs:
     steps:
    
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag || github.ref }}
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
@@ -41,11 +53,51 @@ jobs:
           retention-days: 5
         env:
          SLUG: wedevs-project-manager # optional, remove if GitHub repo name matches SVN slug, including capitalization
+      # Same steps as 10up/action-wordpress-plugin-deploy, except deletions: the action pipes
+      # `svn status` straight into `xargs svn rm`, so on a release that deletes many files the
+      # running status sees the working copy locked ("L" column) and every svn rm fails (4.2.0).
+      # Here the list of missing paths is written to a file first, then deleted.
       - name: WordPress Plugin Deploy
-        uses: 10up/action-wordpress-plugin-deploy@stable
-        with:
-          dry-run: false
         env:
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
           SLUG: wedevs-project-manager
+          TAG: ${{ github.event.inputs.tag || github.ref_name }}
+          DRY_RUN: ${{ github.event.inputs.dry_run || 'false' }}
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq && sudo apt-get install -y -qq subversion rsync > /dev/null
+          VERSION="${TAG#v}"
+          SVN_URL="https://plugins.svn.wordpress.org/${SLUG}/"
+          SVN_DIR="${HOME}/svn-${SLUG}"
+          svn checkout --depth immediates "$SVN_URL" "$SVN_DIR"
+          cd "$SVN_DIR"
+          svn update --set-depth infinity assets
+          svn update --set-depth infinity trunk
+          svn update --set-depth immediates tags
+          if [[ -d "tags/$VERSION" ]]; then
+            echo "Version $VERSION is already on WordPress.org"; exit 0
+          fi
+          rsync -rc --exclude-from="$GITHUB_WORKSPACE/.distignore" "$GITHUB_WORKSPACE/" trunk/ --delete --delete-excluded
+          if [[ -d "$GITHUB_WORKSPACE/.wordpress-org/" ]]; then
+            rsync -rc "$GITHUB_WORKSPACE/.wordpress-org/" assets/ --delete
+          fi
+          svn add . --force > /dev/null
+          svn status | grep '^!' | cut -c9- > "$RUNNER_TEMP/missing.txt" || true
+          echo "Removing $(wc -l < "$RUNNER_TEMP/missing.txt") paths"
+          while IFS= read -r p; do svn rm --force -q "$p@" || true; done < "$RUNNER_TEMP/missing.txt"
+          if svn status | grep -q '^!'; then
+            echo "::error::Some deleted files could not be removed from SVN"; svn status | grep '^!' | head -20; exit 1
+          fi
+          svn cp trunk "tags/$VERSION"
+          for ext in png:image/png jpg:image/jpeg gif:image/gif svg:image/svg+xml; do
+            f="${ext%%:*}"; m="${ext#*:}"
+            if compgen -G "assets/*.$f" > /dev/null; then svn propset svn:mime-type "$m" assets/*."$f" || true; fi
+          done
+          svn update
+          svn status | head -50
+          if [[ "$DRY_RUN" == "true" ]]; then
+            echo "Dry run: not committed"; exit 0
+          fi
+          svn commit -m "Update to version $VERSION from GitHub" --no-auth-cache --non-interactive --username "$SVN_USERNAME" --password "$SVN_PASSWORD"
+          echo "Deployed $VERSION to WordPress.org"
