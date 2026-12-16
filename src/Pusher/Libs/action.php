@@ -297,6 +297,10 @@ function wedevs_pm_pusher_after_new_comment( $comment, $params ) {
             $url = wedevs_pm_pusher_message_url( $params['project_id'], $params['commentable_id'] );
             $on = __( 'discussion board', 'wedevs-project-manager' );
             break;
+
+        // Milestones and other types have no page to link to: no notification.
+        default:
+            return;
     }
 
     $event    = wedevs_pm_pusher_get_event( 'new_comment' );
@@ -385,6 +389,10 @@ function wedevs_pm_pusher_after_update_comment( $comment, $params ) {
             $url     = wedevs_pm_pusher_message_url( $params['project_id'], $commentable_id );
             $on      = __( 'discussion board', 'wedevs-project-manager' );
             break;
+
+        // Milestones and other types have no page to link to: no notification.
+        default:
+            return;
     }
 
     $event    = wedevs_pm_pusher_get_event( 'new_comment' );

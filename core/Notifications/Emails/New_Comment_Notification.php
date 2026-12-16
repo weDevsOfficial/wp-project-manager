@@ -13,6 +13,7 @@ use WeDevs\PM\Discussion_Board\DataStore\Discussion_Board_Store;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Comment\DataStore\Comment_Store;
 use WeDevs\PM\File\DataStore\File_Store;
+use WeDevs\PM\Milestone\DataStore\Milestone_Store;
 
 class New_Comment_Notification extends Email {
     
@@ -110,6 +111,14 @@ class New_Comment_Notification extends Email {
             ] );
                             
             $title = $filemeta->meta_value ?? '';
+        } else if ( $request['commentable_type'] == 'milestone' ) {
+            $type         = __( 'Milestone', 'wedevs-project-manager' );
+            $comment_link = $this->pm_link() . '#/projects/' . $project->id . '/milestones';
+            $milestone    = ( new Milestone_Store() )->read( $request['commentable_id'] );
+            $title        = $milestone ? $milestone->title : '';
+        } else {
+            // No title or link for any other type: send nothing rather than a blank mail.
+            return;
         }
 
         $template_name = apply_filters( 'wedevs_pm_new_comment_email_template_path', $this->get_template_path( '/html/new-comment.php' ) );

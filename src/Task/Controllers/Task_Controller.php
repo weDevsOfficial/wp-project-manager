@@ -1082,6 +1082,11 @@ class Task_Controller extends RestController {
             wp_send_json_error( [ 'message' => __( 'The task does not belong to this project.', 'wedevs-project-manager' ) ], 403 );
         }
 
+        // orders is a list of { id, index } rows (it may be empty).
+        if ( ! is_array( $orders ) || count( array_filter( $orders, 'is_array' ) ) !== count( $orders ) ) {
+            wp_send_json_error( [ 'message' => __( 'The task order is invalid.', 'wedevs-project-manager' ) ], 400 );
+        }
+
         if ( ! empty( $orders ) && is_array( $orders ) ) {
             $order_ids = array_values( array_unique( array_filter( array_map( function ( $order ) {
                 return empty( $order['id'] ) ? 0 : intval( $order['id'] );
