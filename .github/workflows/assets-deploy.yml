@@ -12,7 +12,28 @@ jobs:
     steps:
       - uses: actions/checkout@master
 
+      # A release merge sets "Stable tag" to a version whose tag the tag deploy has not created
+      # yet. Publishing the readme then tells WordPress.org about a version that does not exist,
+      # and its update service can keep serving the old version for a while (v4.2.0). Skip until
+      # the tag is on WordPress.org; the tag deploy publishes the readme with the release anyway.
+      - name: Check the stable tag is already on WordPress.org
+        id: guard
+        env:
+          SLUG: wedevs-project-manager
+        run: |
+          set -euo pipefail
+          VERSION=$(grep -m1 -iE "^[[:space:]]*Stable tag:" readme.txt | sed -E "s/^[^:]*:[[:space:]]*//" | tr -d "\r[:space:]")
+          CODE=$(curl -s -o /dev/null -w "%{http_code}" "https://plugins.svn.wordpress.org/${SLUG}/tags/${VERSION}/" || true)
+          echo "Stable tag ${VERSION}: tags/${VERSION} answered HTTP ${CODE}"
+          if [ "$CODE" = "404" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "::notice::tags/${VERSION} is not on WordPress.org yet; skipping so the readme does not announce ${VERSION} before the release deploy creates it."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: WordPress.org plugin asset/readme update
+        if: steps.guard.outputs.skip != 'true'
         uses: 10up/action-wordpress-plugin-asset-update@stable
         env:
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
