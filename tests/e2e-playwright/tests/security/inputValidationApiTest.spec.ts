@@ -64,4 +64,31 @@ test.describe('REST input validation', () => {
     expect((await admin.call('POST', `pm/v2/projects/${pid}/comments`, { content: 'A'.repeat(70000), commentable_id: fits.json.data.id, commentable_type: 'task' })).status).toBe(400);
     expect((await admin.call('POST', 'pm/v2/projects', { title: 'A'.repeat(300) })).status).toBe(400);
   });
+
+  test('IVA0003 : Wrong-type ids, lists and nulls on task, list, board and comment writes are refused or normalised, never a server error', async () => {
+    const list = ok(await admin.call('POST', `pm/v2/projects/${pid}/task-lists`, { title: `${tag} list 3` }), 'list').id;
+    // A null field on create is a field left out.
+    const task = await admin.call('POST', `pm/v2/projects/${pid}/tasks`, { title: `${tag} t3`, board_id: list, project_id: pid, priority: null, parent_id: null });
+    expect(task.status).toBe(200);
+    const taskId = task.json.data.id;
+
+    // Control: an assignee list is saved; a scalar in its place must not crash.
+    expect((await admin.call('POST', `pm/v2/projects/${pid}/tasks/${taskId}/update`, { title: `${tag} t3`, assignees: [admin.userId] })).status).toBe(200);
+    expect((await admin.call('POST', `pm/v2/projects/${pid}/tasks/${taskId}/update`, { title: `${tag} t3`, assignees: 'abc' })).status).toBe(200);
+
+    expect((await admin.call('PUT', `pm/v2/projects/${pid}/task-lists/${list}/detach-users`, { users: [admin.userId] })).status).toBe(200);
+
+    // A board needs a title; with one it is created.
+    expect((await admin.call('POST', `pm/v2/projects/${pid}/kanboard`, {})).status).toBe(400);
+    const board = await admin.call('POST', `pm/v2/projects/${pid}/kanboard`, { board_title: `${tag} col` });
+    expect(board.status).toBe(200);
+    expect((await admin.call('POST', `pm/v2/projects/${pid}/kanboard/${board.json.data.id}/header_background`, { header_background: ['#fff'] })).status).toBe(200);
+
+    const comment = await admin.call('POST', `pm/v2/projects/${pid}/comments`, { content: 'x', commentable_id: taskId, commentable_type: ['task'] });
+    expect(comment.status).toBeGreaterThanOrEqual(400);
+    expect(comment.status).toBeLessThan(500);
+
+    // Project members sent in the wrong shape are dropped, not crashed on.
+    expect((await admin.call('POST', `pm/v2/projects/${pid}/update`, { title: `${tag} project`, assignees: ['x', { user_id: admin.userId, role_id: 1 }] })).status).toBe(200);
+  });
 });

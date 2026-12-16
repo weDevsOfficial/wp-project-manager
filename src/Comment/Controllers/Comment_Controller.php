@@ -284,6 +284,10 @@ class Comment_Controller extends RestController {
      * `wedevs_pm_commentable_in_project` filter.
      */
     private function commentable_in_project( $type, $id, $project_id ) {
+        if ( ! is_string( $type ) ) {
+            return false;
+        }
+
         $id = is_scalar( $id ) ? intval( $id ) : 0;
 
         switch ( $type ) {

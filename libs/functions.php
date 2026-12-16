@@ -1408,24 +1408,25 @@ function wedevs_pm_validate_assignee( $assignees){
             return [];
     }
 
-    foreach ( $assignees as &$assignee ) {
-        // Sanitize user_id and role_id
-        $assignee['user_id'] = absint( $assignee['user_id'] );
-        $assignee['role_id'] = absint( $assignee['role_id'] );
-        
-        // validate user_id exists
-        $user = get_user_by( 'id', $assignee['user_id'] );
-        if ( ! $user ) {
+    $valid = [];
+
+    foreach ( $assignees as $assignee ) {
+        // Each row is { user_id, role_id } of an existing user; other rows are dropped.
+        if ( ! is_array( $assignee ) || ! isset( $assignee['user_id'] ) || ! is_scalar( $assignee['user_id'] ) ) {
             continue;
         }
-        
-        // validate role_id is a valid role in your system
-        if ( ! get_role( $assignee['role_id'] ) ) {
+
+        $user_id = absint( $assignee['user_id'] );
+        $role_id = isset( $assignee['role_id'] ) && is_scalar( $assignee['role_id'] ) ? absint( $assignee['role_id'] ) : 0;
+
+        if ( ! get_user_by( 'id', $user_id ) ) {
             continue;
         }
+
+        $valid[] = [ 'user_id' => $user_id, 'role_id' => $role_id ];
     }
 
-    return $assignees;
+    return $valid;
 }
                                                                                     
 /**

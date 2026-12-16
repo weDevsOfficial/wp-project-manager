@@ -516,11 +516,13 @@ class Task_Controller extends RestController {
     }
 
     public function store( WP_REST_Request $request ) {
-        $data          = $this->extract_non_empty_values( $request );
+        // A null field is a field left out: the column default applies, not a failed insert.
+        $data          = array_filter( $this->extract_non_empty_values( $request ), function ( $value ) {
+            return null !== $value;
+        } );
         $project_id    = intval( $request->get_param( 'project_id' ) );
         $board_id      = intval( $request->get_param( 'board_id' ) );
-        $assignees     = is_array($request->get_param('assignees')) ?
-        array_map('intval', $request->get_param('assignees')) : [];
+        $assignees     = is_array( $request->get_param( 'assignees' ) ) ? wedevs_pm_id_list( $request->get_param( 'assignees' ) ) : [];
 
         $is_private    = $request->get_param( 'privacy' );
         $type_id       = intval( $request->get_param( 'type_id' ) );
@@ -553,6 +555,10 @@ class Task_Controller extends RestController {
         if ( $project ) {
             $data = apply_filters( 'wedevs_pm_before_create_task', $data, $board_id, $request->get_params() );
             $task = ( new Task_Store() )->create_item( $data );
+        }
+
+        if ( ! $task ) {
+            return new \WP_Error( 'pm_task', __( 'The task could not be saved.', 'wedevs-project-manager' ), [ 'status' => 500 ] );
         }
 
         do_action( 'wedevs_cpm_task_new', $board_id, $task->id, $request->get_params() );
@@ -720,7 +726,7 @@ class Task_Controller extends RestController {
         if ( ! isset( $params['assignees'] ) ) {
             $assignees  = $assignee->user_ids( $task->id );
         } else {
-            $assignees  = empty( $params['assignees'] ) ? [] : array_map( 'intval', $params['assignees'] );
+            $assignees  = empty( $params['assignees'] ) ? [] : wedevs_pm_id_list( (array) $params['assignees'] );
         }
 
         $list_id              = $task->task_list;

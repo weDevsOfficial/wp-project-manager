@@ -274,18 +274,28 @@ class Kanboard_Controller extends RestController {
 
     public function store( WP_REST_Request $request ) {
         $project_id  = $request->get_param( 'project_id' );
+        $title       = $request->get_param( 'board_title' );
+        $title       = is_scalar( $title ) ? sanitize_text_field( (string) $title ) : '';
+
+        if ( '' === $title || mb_strlen( $title ) > 255 ) {
+            return new \WP_Error( 'rest_invalid_param', __( 'Enter a board title of at most 255 characters.', 'wedevs-project-manager' ), [ 'status' => 400 ] );
+        }
 
         $store        = new Kanboard_Store();
         $latest_order = $store->latest_order( $project_id );
 
         $data = [
-            'title'      => $request->get_param( 'board_title' ),
+            'title'      => $title,
             'order'      => $latest_order + 1,
             'type'       => 'kanboard',
             'project_id' => $request->get_param( 'project_id' ),
         ];
 
         $kanboard = $store->create_item( $data );
+
+        if ( ! $kanboard ) {
+            return new \WP_Error( 'pm_kanboard', __( 'The board could not be saved.', 'wedevs-project-manager' ), [ 'status' => 500 ] );
+        }
 
         $message  = [
             'message' => 'New board has been created successfully'
@@ -1019,7 +1029,8 @@ class Kanboard_Controller extends RestController {
         if ( ! $this->board_in_project( $board_id, $project_id ) ) {
             return new \WP_Error( 'not_found', __( 'Board not found', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
-        $header_background = sanitize_hex_color( $request->get_param('header_background') ) ?: '#fbfcfd';
+        $header_background = $request->get_param( 'header_background' );
+        $header_background = ( is_string( $header_background ) ? sanitize_hex_color( $header_background ) : '' ) ?: '#fbfcfd';
 
         wedevs_pm_update_meta( $board_id, $project_id, 'kanboard', 'header_background', $header_background );
 

@@ -731,7 +731,7 @@ class Task_List_Controller extends RestController {
         }
 
         // Only project members, so an id cannot name (and read back) any site user.
-        $user_ids = array_intersect( array_map( 'intval', explode( ',', (string) $request->get_param( 'users' ) ) ), ( new \WeDevs\PM\Project\DataStore\Project_Store() )->user_ids( $project_id ) );
+        $user_ids = array_intersect( wp_parse_id_list( wedevs_pm_id_list( $request->get_param( 'users' ) ) ), ( new \WeDevs\PM\Project\DataStore\Project_Store() )->user_ids( $project_id ) );
 
         if ( !empty( $user_ids ) ) {
             foreach ( $user_ids as $user_id ) {
@@ -757,7 +757,7 @@ class Task_List_Controller extends RestController {
             return new \WP_Error( 'pm_task_list', __( 'Task list not found in this project.', 'wedevs-project-manager' ), [ 'status' => 404 ] );
         }
 
-        $user_ids = array_map( 'intval', explode( ',', $request->get_param( 'users' ) ) );
+        $user_ids = wp_parse_id_list( wedevs_pm_id_list( $request->get_param( 'users' ) ) );
 
         ( new Boardable_Store() )->delete_where( [
             'board_id'       => $task_list->id,

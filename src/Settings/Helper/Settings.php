@@ -9,15 +9,14 @@ class Settings {
 
 	public function update_project_permission( $pmison_setts, $project_id  ) {
 		
-		if ( is_array( $pmison_setts ) ) { 
-			foreach ( $pmison_setts as $key => $pmison_sett ) {
-				if ( $pmison_sett['key'] == 'capabilities' ) {
-					$this->update( $pmison_sett, $project_id );
- 				}
-			}
-		} else {
-			if ( $pmison_setts['key'] == 'capabilities' ) {
-				$this->update( $pmison_setts, $project_id );
+		// One row ({ key, value }) or a list of rows.
+		if ( isset( $pmison_setts['key'] ) ) {
+			$pmison_setts = [ $pmison_setts ];
+		}
+
+		foreach ( (array) $pmison_setts as $pmison_sett ) {
+			if ( is_array( $pmison_sett ) && isset( $pmison_sett['key'] ) && 'capabilities' === $pmison_sett['key'] ) {
+				$this->update( $pmison_sett, $project_id );
 			}
 		}
 	}

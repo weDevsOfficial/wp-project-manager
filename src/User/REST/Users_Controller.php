@@ -283,7 +283,9 @@ class Users_Controller extends RestController {
             'user_registered'      => $request->get_param( 'user_registered' ),
             'use_ssl'              => $request->get_param( 'use_ssl' ),
         ];
-        $user_data = array_filter( $user_data );
+        $user_data = array_filter( $user_data, function ( $value ) {
+            return $value && is_scalar( $value );
+        } );
 
         // User password insertion
         if ( !array_key_exists( 'user_pass', $user_data ) ) {
