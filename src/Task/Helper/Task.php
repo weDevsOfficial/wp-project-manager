@@ -2032,7 +2032,8 @@ class Task {
 			$order[] =  $tb_pj . '.' . esc_sql($key) . ' ' . esc_sql($value);
 	    }
 
-	    $this->orderby = "ORDER BY " . implode( ', ', $order);
+	    // No allowed column given: keep the default order, not an empty ORDER BY.
+	    $this->orderby = $order ? "ORDER BY " . implode( ', ', $order) : ' ORDER BY boardable.order DESC';
 	    
 		return $this;
 	}

@@ -639,6 +639,11 @@ class Activity {
 			$order[] =  $this->tb_activity . '.' . esc_sql($key) . ' ' . esc_sql($value);
         }
         
+        // No allowed column given: keep the default order, not an empty ORDER BY.
+        if ( ! $order ) {
+            return $this;
+        }
+
         $this->orderby = "ORDER BY " . implode( ', ', $order);
 
         return $this;

@@ -206,6 +206,8 @@ class WP_Router {
 			$request->set_param( $key, $value );
 		}
 
+		self::normalise_paging( $request );
+
 		foreach ( $permissions as $permission ) {
 			$permission_obj = new $permission( $request );
 			$has_permission = $permission_obj->check();
@@ -224,6 +226,35 @@ class WP_Router {
 		}
 		
 		return $permitted;
+	}
+
+	/**
+	 * A list page that is not a positive integer (per_page also -1 for all)
+	 * falls back to the route's default: the list helpers put the raw value
+	 * into LIMIT and answered a SQL error.
+	 *
+	 * @param WP_REST_Request $request Request.
+	 *
+	 * @return void
+	 */
+	private static function normalise_paging( WP_REST_Request $request ) {
+		if ( 'GET' !== $request->get_method() ) {
+			return;
+		}
+
+		foreach ( [ 'page', 'pages', 'per_page' ] as $key ) {
+			$value = $request->get_param( $key );
+
+			if ( null === $value ) {
+				continue;
+			}
+
+			$valid = is_scalar( $value ) && ( ( ctype_digit( (string) $value ) && (int) $value > 0 ) || ( 'per_page' === $key && '-1' === (string) $value ) );
+
+			if ( ! $valid ) {
+				$request->set_param( $key, null );
+			}
+		}
 	}
 
 	function merge_permission_error($wp_errors) {
