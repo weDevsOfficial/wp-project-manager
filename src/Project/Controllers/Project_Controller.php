@@ -703,6 +703,7 @@ class Project_Controller extends RestController {
 			( new User_Role_Store() )->delete_where( [ 'project_id' => $project->id ] );
 			( new File_Store() )->delete_for_project( $project->id );
 			( new Settings_Store() )->delete_for_project( $project->id );
+			delete_option( 'projectId_git_bit_hash_' . $project->id );
 			( new Activity_Store() )->delete_where( [ 'project_id' => $project->id ] );
 			( new Meta_Store() )->delete_where( [ 'project_id' => $project->id ] );
 			(new Project_Role_Relation)->after_delete_project( $project->id );
@@ -766,6 +767,7 @@ class Project_Controller extends RestController {
 		( new User_Role_Store() )->delete_where( [ 'project_id' => $project->id ] );
 		( new File_Store() )->delete_for_project( $project->id );
 		( new Settings_Store() )->delete_for_project( $project->id );
+		delete_option( 'projectId_git_bit_hash_' . $project->id );
 		( new Activity_Store() )->delete_where( [ 'project_id' => $project->id ] );
 		( new Meta_Store() )->delete_where( [ 'project_id' => $project->id ] );
 		(new Project_Role_Relation)->after_delete_project( $id );
