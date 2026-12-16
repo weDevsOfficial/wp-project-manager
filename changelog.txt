@@ -10,6 +10,12 @@
 **Security:** Uploading files to comments and discussions follows the project's "create files" permission, and only people who may edit a task can add or remove its Google Drive files (people assigned to the task can add files too).
 **Security:** A project manager can no longer change site-wide settings or the settings of another project.
 **Security:** Email addresses of members are shown only to admins and to the managers of their projects.
+**Security:** People removed from a project can no longer edit, complete or delete what they created there.
+**Security:** Only project members can be assigned or attached to tasks, task lists and discussions, and a project manager can add new people to a project only if they are allowed to browse the site's users.
+**Security:** The GitHub and Bitbucket webhook address of a project can no longer be guessed. Projects that already use it keep working; a new "Regenerate webhook URL" button gives them a new address.
+**Security:** Notification emails about private items go only to people who may see them, and the creator and the people assigned to a private task now receive them.
+**Security:** A file link can no longer be used to make changes on someone's behalf, and the Project Manager page cannot be shown inside another site.
+**Security:** The Slack webhook address and old import tokens are no longer shown to people who cannot manage them.
 **New:** Sort the tasks on the Task Lists page by due date, priority, title or newest first.
 **New:** A quick actions menu on task rows and on My Tasks: open comments, mark complete or reopen, copy the link, assign to me, remove me, set the due date or priority, without opening the task.
 **New:** Click the comment count on a task to open the task straight on its comments.
@@ -23,6 +29,8 @@
 **Improved:** Filter buttons stay disabled until you change a filter, Cancel buttons come first and have a border, and buttons in small menus and inline forms are more compact.
 **Improved:** A calmer interface without animations; only loading indicators and drag and drop move. Icons have one consistent style.
 **Improved:** If one page has a problem, the rest of the plugin keeps working, and anything that takes too long to load stops with a clear message.
+**Improved:** Titles stop at 255 characters, and a value the server refuses shows a clear message under its field instead of an error.
+**Improved:** The Projects page counts only the projects you can open.
 **Improved:** The text editor, charts and notifications are updated.
 **Fixed:** Downloading a file from the Files page works again instead of showing "Permission denied".
 **Fixed:** File names show as you uploaded them, without "Private:" in front.
@@ -35,6 +43,8 @@
 **Fixed:** The milestone unlink button on tasks is visible without hovering.
 **Fixed:** The task CSV export fills in the task list and project name.
 **Fixed:** The first date on activity charts is no longer cut off.
+**Fixed:** Opening a project you have no access to shows only the "Access denied" message, without the project tabs.
+**Fixed:** Saving a project's GitHub settings keeps the repository the admin chose.
 **Fixed:** The file upload list scrolls, so the Upload button stays on screen when you add many files.
 **Fixed:** Activating an older WP Project Manager Pro no longer fails; it stays paused and offers its update.
 **Fixed:** The Trello import no longer stops on an empty board, and warning messages in the error log on PHP 8.1 to 8.4 are gone.
