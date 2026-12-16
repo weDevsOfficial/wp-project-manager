@@ -723,6 +723,11 @@ class Project_Controller extends RestController {
 		// Find the requested resource
 		$store   = new Project_Store();
 		$project = $store->read( $id );
+
+		if ( ! $project ) {
+			return new \WP_Error( 'project', __( 'No projects found.', 'wedevs-project-manager' ), array( 'status' => 404 ) );
+		}
+
 		do_action( 'wedevs_cpm_delete_project_prev', $id ); // will be deprecated
 		do_action( 'wedevs_cpm_project_delete', $id, true );
 		do_action( 'wedevs_pm_before_delete_project', $project, $request->get_params() );
