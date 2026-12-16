@@ -13,11 +13,8 @@ use WeDevs\PM\Activity\Controllers\Activity_Controller;
 use WeDevs\PM\Activity\DataStore\Activity_Store;
 use WeDevs\PM\User\Helper\Avatar;
 use WeDevs\PM\Common\DataStore\Assignee_Store;
-use WeDevs\PM\Common\DataStore\Boardable_Store;
-use WeDevs\PM\Common\DataStore\Meta_Store;
 use WeDevs\PM\Project\DataStore\Project_Store;
 use WeDevs\PM\Task\Models\Task;
-use WeDevs\PM\Settings\DataStore\Settings_Store;
 use WeDevs\PM\REST\RestController;
 
 
@@ -135,7 +132,6 @@ class MyTask_Controller extends RestController {
         $tb_users     = esc_sql( $wpdb->base_prefix . 'users' );
         $tb_user_meta = esc_sql( $wpdb->base_prefix . 'usermeta' );
 
-        $tb_role_user    = esc_sql( wedevs_pm_tb_prefix() . 'pm_role_user' );
         $current_user_id = get_current_user_id();
 
         $user_id     = empty( $user_id ) ? absint( $current_user_id ) : absint( $user_id );
@@ -288,45 +284,17 @@ class MyTask_Controller extends RestController {
             ) );
         }
 
-        $user_roles = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT DISTINCT user_id, project_id, role_id FROM {$tb_role_user} WHERE user_id=%d", $current_user_id
-            )
-        );
-
-        $tasks = $this->Calendar_Transformer( $events, $user_roles );
+        $tasks = $this->Calendar_Transformer( $events );
         wp_send_json_success( $tasks );
     }
 
-    public function Calendar_Transformer( $events, $user_roles ) {
-        $current_user_id = get_current_user_id();
-        $has_manage_cap  = wedevs_pm_has_manage_capability();
-
-        $roles = [];
+    public function Calendar_Transformer( $events ) {
         $tasks = [];
-
-        foreach ( $user_roles as $user_role ) {
-            $roles[ $user_role->project_id ][ $user_role->user_id ] = $user_role->role_id;
-        }
 
         $related = $this->get_calendar_task_relations( $events );
 
         foreach ( $events as $event ) {
-            $role = 0;
-
-            if ( ! empty( $roles[ $event->project_id ][ $current_user_id ] ) ) {
-                $role = $roles[ $event->project_id ][ $current_user_id ];
-            }
-
-            $list_id = $related['list_ids'][ $event->id ] ?? '';
-
-            $event->list_id       = $list_id;
-            $event->settings      = $related['settings'][ $event->project_id ] ?? '';
-            $event->assignees     = [ 'data' => $related['assignees'][ $event->id ] ?? [] ];
-            $event->task_privacy  = $related['task_privacy'][ $event->id ] ?? '';
-            $event->list_privacy  = '' === $list_id ? '' : ( $related['list_privacy'][ $list_id ] ?? '' );
-            $event->project_title = $related['project_titles'][ $event->project_id ] ?? '';
-
+            $event->assignees = [ 'data' => $related['assignees'][ $event->id ] ?? [] ];
 
             if ( in_array( (int) $event->id, Privacy::hidden_ids( 'task' ), true ) ) {
                 continue;
@@ -349,40 +317,17 @@ class MyTask_Controller extends RestController {
         return $tasks;
     }
 
-    // Batch-loads per-task calendar data; replaces GROUP_CONCAT ... SEPARATOR, which SQLite cannot run.
+    // Batch-loads the assignees of the calendar tasks; replaces GROUP_CONCAT ... SEPARATOR, which SQLite cannot run.
     public function get_calendar_task_relations( $events ) {
         $related = [
-            'list_ids'       => [],
-            'task_privacy'   => [],
-            'list_privacy'   => [],
-            'assignees'      => [],
-            'settings'       => [],
-            'project_titles' => [],
+            'assignees' => [],
         ];
 
-        $task_ids    = array_values( array_unique( array_map( 'intval', wp_list_pluck( $events, 'id' ) ) ) );
-        $project_ids = array_values( array_unique( array_map( 'intval', wp_list_pluck( $events, 'project_id' ) ) ) );
+        $task_ids = array_values( array_unique( array_map( 'intval', wp_list_pluck( $events, 'id' ) ) ) );
 
         if ( empty( $task_ids ) ) {
             return $related;
         }
-
-        $boardables = ( new Boardable_Store() )->query( [
-            'where' => [
-                'boardable_id'   => $task_ids,
-                'board_type'     => 'task_list',
-                'boardable_type' => 'task',
-            ],
-        ] );
-
-        foreach ( $boardables as $boardable ) {
-            if ( ! isset( $related['list_ids'][ $boardable->boardable_id ] ) ) {
-                $related['list_ids'][ $boardable->boardable_id ] = $boardable->board_id;
-            }
-        }
-
-        $related['task_privacy'] = $this->get_privacy_meta_values( 'task', $task_ids );
-        $related['list_privacy'] = $this->get_privacy_meta_values( 'task_list', array_values( $related['list_ids'] ) );
 
         $assignees = ( new Assignee_Store() )->query( [ 'where' => [ 'task_id' => $task_ids ] ] );
 
@@ -416,52 +361,7 @@ class MyTask_Controller extends RestController {
             $related['assignees'][ $task_id ] = array_values( $task_users );
         }
 
-        if ( ! empty( $project_ids ) ) {
-            $related['project_titles'] = ( new Project_Store() )->titles( $project_ids );
-
-            $settings = ( new Settings_Store() )->query( [
-                'where' => [
-                    'project_id' => array_values( $project_ids ),
-                    'key'        => 'capabilities',
-                ],
-            ] );
-
-            foreach ( $settings as $setting ) {
-                if ( ! isset( $related['settings'][ $setting->project_id ] ) ) {
-                    // Raw column, unserialized the same way get_settings_value() does.
-                    $value = $setting->to_array()['value'] ?? '';
-
-                    $related['settings'][ $setting->project_id ] = ! empty( $value ) ? wedevs_pm_safe_unserialize( $value ) : '';
-                }
-            }
-        }
-
         return $related;
-    }
-
-    private function get_privacy_meta_values( $entity_type, $entity_ids ) {
-        $values = [];
-
-        if ( empty( $entity_ids ) ) {
-            return $values;
-        }
-
-        $metas = ( new Meta_Store() )->query( [
-            'where' => [
-                'entity_id'   => array_map( 'intval', $entity_ids ),
-                'entity_type' => $entity_type,
-                'meta_key'    => 'privacy', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- pm_meta column.
-            ],
-        ] );
-
-        foreach ( $metas as $meta ) {
-            if ( ! isset( $values[ $meta->entity_id ] ) ) {
-                // The column as stored, not unserialized.
-                $values[ $meta->entity_id ] = null === $meta->meta_value ? '' : maybe_serialize( $meta->meta_value );
-            }
-        }
-
-        return $values;
     }
 
     public function get_current_user_project_ids( $user_id, $project_id = false ) {
