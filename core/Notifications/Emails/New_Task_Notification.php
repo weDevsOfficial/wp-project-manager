@@ -47,13 +47,12 @@ class New_Task_Notification extends Email {
         }
 
         $template_name = apply_filters( 'wedevs_pm_new_task_email_template_path', $this->get_template_path( '/html/new-task.php' ) );
-        /* translators: 1: Blog name, 2: Project title, 3: Task title */
-        $subject = sprintf( __( '[%1$s][%2$s] New Task Assigned: %3$s', 'wedevs-project-manager' ), $this->get_blogname(), $task_raw['project_title'], $task_raw['title'] );
+        $this->send_localized( $users, function () use ( $task_raw, $template_name ) {
+            /* translators: 1: Blog name, 2: Project title, 3: Task title */
+            $subject = sprintf( __( '[%1$s][%2$s] New Task Assigned: %3$s', 'wedevs-project-manager' ), $this->get_blogname(), $task_raw['project_title'], $task_raw['title'] );
 
-
-        $message = $this->get_content_html( $template_name, $task_raw );
-
-        $this->send( $users, $subject, $message );
+            return [ $subject, $this->get_content_html( $template_name, $task_raw ) ];
+        } );
 
     }
 
