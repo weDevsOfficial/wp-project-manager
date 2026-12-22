@@ -27,8 +27,6 @@ class New_Project_Notification extends Email {
         }
 
         $template_name = apply_filters( 'wedevs_pm_new_project_email_template_path', $this->get_template_path( '/html/new-project.php' ) );
-        /* translators: 1: Blog name, 2: Project title */
-        $subject       = sprintf( __( '[%1$s] New Project Created: %2$s', 'wedevs-project-manager' ), $this->get_blogname(), $project['title'] );
         $assignees     = isset( $project['assignees']['data'] ) ? $project['assignees']['data'] : [];
         $users         = array();
 
@@ -53,9 +51,12 @@ class New_Project_Notification extends Email {
             return ;
         }
 
-        $message = $this->get_content_html( $template_name, $project );
+        $this->send_localized( $users, function () use ( $project, $template_name ) {
+            /* translators: 1: Blog name, 2: Project title */
+            $subject = sprintf( __( '[%1$s] New Project Created: %2$s', 'wedevs-project-manager' ), $this->get_blogname(), $project['title'] );
 
-        $this->send( $users, $subject, $message );
+            return [ $subject, $this->get_content_html( $template_name, $project ) ];
+        } );
 
     }
 

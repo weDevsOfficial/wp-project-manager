@@ -84,23 +84,19 @@ class New_Comment_Notification extends Email {
         }
 
         if ( $request['commentable_type'] == 'discussion_board' ) {
-            $type = __( 'Message', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/'.$project->id.'/discussions/'.$request['commentable_id'];
             $board = ( new Discussion_Board_Store() )->read( $request['commentable_id'] );
             $title = $board ? $board->title : '';
 
         } else if ( $request['commentable_type'] == 'task_list' ) {
-            $type = __( 'Task List', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/'.$project->id.'/task-lists/'.$request['commentable_id'];
             $title = ( new Task_List_Store() )->read( $request['commentable_id'] )->title;
 
         } else if ( $request['commentable_type'] == 'task' ) {
-            $type        = __( 'Task', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/'.$project->id. '/task-lists/tasks/'.$request['commentable_id'];
             $title = ( new Task_Store() )->read( $request['commentable_id'] )->title;
 
         } else if ( $request['commentable_type'] == 'file' ) {
-            $type        = __( 'File', 'wedevs-project-manager' );
             $file = ( new File_Store() )->read( $request['commentable_id'] );
             $comment_link = $this->pm_link() . '#/projects/'. $project->id .'/files/'. $file->parent .'/'. $file->type .'/'. $request['commentable_id'];
             $filemeta = ( new Meta_Store() )->find_first( [
@@ -112,7 +108,6 @@ class New_Comment_Notification extends Email {
                             
             $title = $filemeta->meta_value ?? '';
         } else if ( $request['commentable_type'] == 'milestone' ) {
-            $type         = __( 'Milestone', 'wedevs-project-manager' );
             $comment_link = $this->pm_link() . '#/projects/' . $project->id . '/milestones';
             $milestone    = ( new Milestone_Store() )->read( $request['commentable_id'] );
             $title        = $milestone ? $milestone->title : '';
@@ -122,21 +117,22 @@ class New_Comment_Notification extends Email {
         }
 
         $template_name = apply_filters( 'wedevs_pm_new_comment_email_template_path', $this->get_template_path( '/html/new-comment.php' ) );
-        /* translators: 1: Blog name, 2: Project title, 3: Commentable title */
-        $subject       = sprintf( __( '[%1$s][%2$s] New Comment on: %3$s', 'wedevs-project-manager' ), $this->get_blogname(), $project->title , $title );       
         
-        $message = $this->get_content_html( $template_name, [
-            'id'                => $commentData['data']['id'],
-            'content'           => $request['content'],
-            'updater'           => $commentData['data']['updater']['data']['display_name'],
-            'commnetable_title' => $title,
-            'commnetable_type'  => $type,
-            'comment_link'      => $comment_link,
-            'created_at'        => $commentData['data']['created_at']['date'],
-            'creator'           => $commentData['data']['creator'],
-        ] );
+        $this->send_localized( $users, function () use ( $commentData, $request, $project, $title, $comment_link, $template_name ) {
+            /* translators: 1: Blog name, 2: Project title, 3: Commentable title */
+            $subject = sprintf( __( '[%1$s][%2$s] New Comment on: %3$s', 'wedevs-project-manager' ), $this->get_blogname(), $project->title , $title );
 
-        $this->send( $users, $subject, $message );
+            return [ $subject, $this->get_content_html( $template_name, [
+                'id'                => $commentData['data']['id'],
+                'content'           => $request['content'],
+                'updater'           => $commentData['data']['updater']['data']['display_name'],
+                'commnetable_title' => $title,
+                'commnetable_type'  => $this->commentable_label( $request['commentable_type'] ),
+                'comment_link'      => $comment_link,
+                'created_at'        => $commentData['data']['created_at']['date'],
+                'creator'           => $commentData['data']['creator'],
+            ] ) ];
+        } );
     }
 
 }
