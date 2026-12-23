@@ -1,6 +1,6 @@
 # WP Project Manager — Side-by-Side Test (Old UI vs New UI)
 
-- **New UI** = `we-pm.test` (ui-modernization + all fixes)
+- **New UI** = `pm.test` (ui-modernization + all fixes)
 - **Old UI** = `we-pm-old.test` (develop + all fixes, identical cloned data)
 - Legend: ✅ verified live · ⚙️ code+build verified (not re-clicked) · 🔁 parity (same shared code path)
 

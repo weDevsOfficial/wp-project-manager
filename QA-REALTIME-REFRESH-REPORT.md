@@ -11,7 +11,7 @@
 
 | Item | New UI | Old UI |
 |---|---|---|
-| Site | `https://we-pm.test` | `https://we-pm-old.test` |
+| Site | `https://pm.test` | `https://we-pm-old.test` |
 | Branch (free / pro) | `ui-modernization` / `ui-modernization` | `develop` / `develop` |
 | Data | full demo seed | **identical clone** of the new-UI DB |
 | Active plugins | `wedevs-project-manager`, `pm-pro`, `user-switching` only | same |
