@@ -1,7 +1,7 @@
 # WP Project Manager — AI Settings Fix + Full Module Functional Sweep
 
 Date: 2026-08-24
-Env: new UI `we-pm.test` (ui-modernization + Pro, Business license) · old UI `we-pm-old.test` (develop clone)
+Env: new UI `pm.test` (ui-modernization + Pro, Business license) · old UI `we-pm-old.test` (develop clone)
 Method: real browser testing (Playwright); DB used only for root-cause probing, not for pass/fail sign-off.
 
 ---
