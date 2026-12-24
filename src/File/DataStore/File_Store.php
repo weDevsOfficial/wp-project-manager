@@ -68,63 +68,16 @@ class File_Store extends Base_Store {
     }
 
     /**
-     * Ids of files the current user may not see in a project, unless they
-     * uploaded them: files flagged private (any non-zero `private` meta) when
-     * the user lacks view_private_file, and files attached to a task, list,
-     * milestone, discussion or comment the user may not see.
+     * Ids of files the current user may not see (Privacy): private files, what
+     * private folders hold, and files attached to a hidden item or comment,
+     * unless they uploaded them.
      *
      * @param int $project_id Project id.
      *
      * @return int[]
      */
     public function private_ids( $project_id ) {
-        global $wpdb;
-
-        $files   = esc_sql( File::table() );
-        $user_id = get_current_user_id();
-        // Private files, and what private folders hold, the user did not upload (Privacy).
-        $ids     = Privacy::hidden_ids( 'file', $user_id );
-
-        $fileables = self::hidden_fileables_sql( $user_id );
-
-        if ( $fileables ) {
-            $ids = array_merge( $ids, (array) $wpdb->get_col( $wpdb->prepare(
-                "SELECT id FROM {$files} WHERE project_id = %d AND ( created_by IS NULL OR created_by != %d ) AND ( {$fileables} )", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table escaped, condition built from ints.
-                $project_id,
-                $user_id
-            ) ) );
-        }
-
-        return array_values( array_unique( array_map( 'intval', $ids ) ) );
-    }
-
-    /**
-     * Condition on pm_files matching files attached to items, or comments,
-     * hidden from the user by Privacy (items the user made, or for tasks is
-     * assigned to, are not hidden).
-     *
-     * @param int $user_id User id.
-     *
-     * @return string '' when nothing is hidden.
-     */
-    private static function hidden_fileables_sql( $user_id ) {
-        $parts = [];
-
-        foreach ( [ 'task', 'task_list', 'milestone', 'discussion_board' ] as $type ) {
-            $ids = Privacy::hidden_ids( $type, $user_id );
-
-            if ( $ids ) {
-                $parts[] = "( fileable_type = '{$type}' AND fileable_id IN (" . implode( ',', array_map( 'absint', $ids ) ) . ') )';
-            }
-        }
-
-        $comments = Privacy::hidden_comments( $user_id );
-
-        if ( $comments ) {
-            $parts[] = "( fileable_type = 'comment' AND fileable_id IN (" . implode( ',', array_map( 'absint', $comments ) ) . ') )';
-        }
-
-        return implode( ' OR ', $parts );
+        return $this->private_ids_of( [ $project_id ] );
     }
 
     /**
