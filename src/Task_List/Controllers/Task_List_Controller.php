@@ -398,7 +398,7 @@ class Task_List_Controller extends RestController {
                 return ( new Comment_Store() )->count_on( 'task_list', $ids );
             }, 0 ),
             'totla_files'            => Prefetch::get( 'list.files', $id, function ( $ids ) {
-                return ( new File_Store() )->count_by( 'fileable_id', $ids, [ 'fileable_type' => 'task_list' ] );
+                return ( new File_Store() )->count_by( 'fileable_id', $ids, [ 'fileable_type' => 'task_list' ], Privacy::where_visible( 'file', 'id' ) );
             }, 0 ),
             'total_assignees'        => count( self::list_user_ids( $id ) ),
         ] );
@@ -605,7 +605,12 @@ class Task_List_Controller extends RestController {
         if ( $milestone ) {
             $this->attach_milestone( $task_list, $milestone );
         } else {
-            $this->detach_milestone( $task_list );
+            $linked = ( new Milestone_Store() )->for_item( 'task_list', $task_list->get_id() );
+
+            // A private milestone the user may not see is not on their form: an empty field does not take it off.
+            if ( ! $linked || ! Privacy::hides( 'milestone', $linked ) ) {
+                $this->detach_milestone( $task_list );
+            }
         }
 
         do_action( 'wedevs_pm_update_task_list_before_response', $task_list, $request->get_params() );

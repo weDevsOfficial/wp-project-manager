@@ -266,7 +266,8 @@ class Milestone_Store extends Base_Store {
     }
 
     /**
-     * Milestone rows of task lists, keyed by list id, with status as its name.
+     * Milestone rows of task lists the user may see, keyed by list id, with
+     * status as its name.
      *
      * @param int[] $list_ids Task list ids.
      *
@@ -283,7 +284,7 @@ class Milestone_Store extends Base_Store {
 
         $boards     = esc_sql( Milestone::table() );
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $rows       = $wpdb->get_results( "SELECT m.*, b.boardable_id AS list_id FROM {$boards} m LEFT JOIN {$boardables} b ON m.id = b.board_id WHERE m.type = 'milestone' AND b.board_type = 'milestone' AND b.boardable_id IN (" . implode( ',', $list_ids ) . ") AND b.boardable_type = 'task_list'", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
+        $rows       = $wpdb->get_results( "SELECT m.*, b.boardable_id AS list_id FROM {$boards} m LEFT JOIN {$boardables} b ON m.id = b.board_id WHERE m.type = 'milestone' AND b.board_type = 'milestone' AND b.boardable_id IN (" . implode( ',', $list_ids ) . ") AND b.boardable_type = 'task_list'" . \WeDevs\PM\Common\Privacy::where_visible( 'milestone', 'm.id' ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
         $returns    = [];
 
         foreach ( (array) $rows as $row ) {

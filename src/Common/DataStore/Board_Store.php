@@ -3,6 +3,7 @@
 namespace WeDevs\PM\Common\DataStore;
 
 use WeDevs\PM\Common\Models\Board;
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Core\Abstracts\Base_Store;
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -55,6 +56,18 @@ class Board_Store extends Base_Store {
     }
 
     /**
+     * Condition that drops the private lists, milestones and discussions the
+     * user may not see.
+     *
+     * @param string $id_col Board id column.
+     *
+     * @return string " AND ..." or ''.
+     */
+    private static function visible_boards( $id_col ) {
+        return Privacy::where_visible( 'task_list', $id_col ) . Privacy::where_visible( 'milestone', $id_col ) . Privacy::where_visible( 'discussion_board', $id_col );
+    }
+
+    /**
      * of_task() totals of many tasks in one query.
      *
      * @param int[] $task_ids Task ids.
@@ -72,14 +85,14 @@ class Board_Store extends Base_Store {
 
         $boards     = esc_sql( Board::table() );
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, COUNT(*) AS total FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.boardable_type = 'task' GROUP BY l.boardable_id" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
+        $rows       = $wpdb->get_results( "SELECT l.boardable_id AS task_id, COUNT(*) AS total FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id IN (" . implode( ',', $task_ids ) . ") AND l.boardable_type = 'task'" . self::visible_boards( 'b.id' ) . ' GROUP BY l.boardable_id' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- tables escaped, absint ids.
 
         return array_map( 'intval', array_column( array_map( 'get_object_vars', (array) $rows ), 'total', 'task_id' ) );
     }
 
     /**
-     * Boards a task is linked to (any board type), newest first, as the
-     * task's boards relation read them.
+     * Boards a task is linked to (any board type) and the user may see,
+     * newest first.
      *
      * @param int $task_id  Task id.
      * @param int $per_page Page size; 0 counts only.
@@ -92,7 +105,7 @@ class Board_Store extends Base_Store {
 
         $boards     = esc_sql( Board::table() );
         $boardables = esc_sql( wedevs_pm_tb_prefix() . 'pm_boardables' );
-        $from       = $wpdb->prepare( " FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id = %d AND l.boardable_type = 'task'", $task_id ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
+        $from       = $wpdb->prepare( " FROM {$boards} b INNER JOIN {$boardables} l ON b.id = l.board_id WHERE l.boardable_id = %d AND l.boardable_type = 'task'", $task_id ) . self::visible_boards( 'b.id' ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- tables escaped.
         $total      = (int) $wpdb->get_var( 'SELECT COUNT(*)' . $from ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- prepared above.
 
         if ( ! $total || $per_page < 1 ) {

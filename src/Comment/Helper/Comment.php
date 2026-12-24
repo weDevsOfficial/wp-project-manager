@@ -244,7 +244,10 @@ class Comment {
         }
 
         foreach ( $results as $key => $result ) {
-            $files[$result->comment_id][] = $key_files[$result->file_id];
+            // One the viewer may not see is not in the list.
+            if ( isset( $key_files[ $result->file_id ] ) ) {
+                $files[$result->comment_id][] = $key_files[$result->file_id];
+            }
         }
 
         foreach ( $this->comments as $key => $comment ) {

@@ -2,6 +2,7 @@
 
 namespace WeDevs\PM\File\Helper;
 
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Core\File_System\File_System;
 
 class File {
@@ -163,6 +164,8 @@ class File {
 
 	private function where() {
 		$this->where_id();
+
+		$this->where .= Privacy::where_visible( 'file', "{$this->tb_file}.id" );
 
 		return $this;
 	}
