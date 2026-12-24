@@ -83,8 +83,11 @@ try {
     }
 
     // Stored as strings, as the settings screen saves them.
-    $caps = array_fill_keys( [ 'view_private_task', 'view_private_list', 'view_private_milestone', 'view_private_message', 'view_private_file' ], 'false' ) + [ 'create_list' => 'true' ];
-    $insert( $pm . 'settings', [ 'project_id' => $project, 'key' => 'capabilities', 'value' => maybe_serialize( [ 'co_worker' => $caps, 'client' => $caps ] ) ] + $stamp );
+    $set_view_private = function ( $value ) use ( $wpdb, $pm, $project, $insert, $stamp ) {
+        $caps = array_fill_keys( [ 'view_private_task', 'view_private_list', 'view_private_milestone', 'view_private_message', 'view_private_file' ], $value ) + [ 'create_list' => 'true' ];
+        $wpdb->delete( $pm . 'settings', [ 'project_id' => $project, 'key' => 'capabilities' ] );
+        $insert( $pm . 'settings', [ 'project_id' => $project, 'key' => 'capabilities', 'value' => maybe_serialize( [ 'co_worker' => $caps, 'client' => $caps ] ) ] + $stamp );
+    };
 
     // The member owns the public items; the private files and milestone are the owner's.
     $mine  = [ 'project_id' => $project, 'created_by' => $users['member'] ] + $stamp;
@@ -170,7 +173,11 @@ try {
         }
     };
 
-    foreach ( [ 'manager' => true, 'owner' => true, 'member' => false ] as $who => $sees_private ) {
+    // The last run is the same member with every view_private permission: they made none of the private items.
+    foreach ( [ [ 'manager', true, 'false' ], [ 'owner', true, 'false' ], [ 'member', false, 'false' ], [ 'member', true, 'true' ] ] as list( $who, $sees_private, $view_private ) ) {
+        $set_view_private( $view_private );
+        $as( $users[ $who ] );
+        $check( "$who, permission in force", 'manager' === $who || 'true' === $view_private, (bool) wedevs_pm_user_can( 'view_private_file', $project ) );
         $walk( $who, $sees_private );
         $link( 'private' );
         $as( $users[ $who ] );
@@ -190,6 +197,8 @@ try {
     $linked = function () use ( $wpdb, $pm, $list ) {
         return (int) $wpdb->get_var( $wpdb->prepare( "SELECT board_id FROM {$pm}boardables WHERE boardable_type = 'task_list' AND board_type = 'milestone' AND boardable_id = %d", $list ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from the prefix.
     };
+
+    $set_view_private( 'false' );
 
     // Saving the list without the milestone: one the member may not see stays, one they may see is taken off.
     $as( $users['member'] );
