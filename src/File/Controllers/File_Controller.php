@@ -262,7 +262,7 @@ class File_Controller extends RestController {
     }
 
     /**
-     * One page of an item's files as an include: { data, meta.pagination }.
+     * One page of the item's files the user may see, as an include: { data, meta.pagination }.
      *
      * @param string $fileable_type Item type.
      * @param int    $fileable_id   Item id.
@@ -273,7 +273,7 @@ class File_Controller extends RestController {
      */
     public static function attached_page( $fileable_type, $fileable_id, $per_page, $page ) {
         $page  = max( 1, is_scalar( $page ) ? (int) $page : 1 );
-        $files = ( new File_Store() )->paginate( [ 'fileable_type' => $fileable_type, 'fileable_id' => $fileable_id ], $per_page, $page );
+        $files = ( new File_Store() )->paginate( [ 'fileable_type' => $fileable_type, 'fileable_id' => $fileable_id ], $per_page, $page, '', Privacy::where_visible( 'file', 'id' ) );
 
         return [
             'data' => self::prepare_files( $files['items'] ),

@@ -22,7 +22,7 @@ class File_Store extends Base_Store {
     protected $model = File::class;
 
     /**
-     * Files attached to an item.
+     * Files attached to an item, without the private files the user may not see.
      *
      * @param string $fileable_type Item type (task, task_list, discussion_board, comment, ...).
      * @param int    $fileable_id   Item id.
@@ -31,7 +31,7 @@ class File_Store extends Base_Store {
      * @return File[]
      */
     public function attached_to( $fileable_type, $fileable_id, $order = '' ) {
-        return $this->paginate( [ 'fileable_type' => $fileable_type, 'fileable_id' => $fileable_id ], 0, 1, $order )['items'];
+        return $this->paginate( [ 'fileable_type' => $fileable_type, 'fileable_id' => $fileable_id ], 0, 1, $order, Privacy::where_visible( 'file', 'id' ) )['items'];
     }
 
     /**
@@ -47,7 +47,7 @@ class File_Store extends Base_Store {
         $fileable_ids = array_values( array_unique( array_filter( array_map( 'absint', $fileable_ids ) ) ) );
         $files        = [];
 
-        foreach ( $fileable_ids ? $this->paginate( [ 'fileable_type' => $fileable_type, 'fileable_id' => $fileable_ids ], 0, 1, '' === $order ? '`id` ASC' : $order )['items'] : [] as $file ) {
+        foreach ( $fileable_ids ? $this->paginate( [ 'fileable_type' => $fileable_type, 'fileable_id' => $fileable_ids ], 0, 1, '' === $order ? '`id` ASC' : $order, Privacy::where_visible( 'file', 'id' ) )['items'] : [] as $file ) {
             $files[ (int) $file->fileable_id ][] = $file;
         }
 

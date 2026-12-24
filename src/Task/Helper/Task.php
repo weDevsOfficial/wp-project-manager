@@ -1201,13 +1201,14 @@ class Task {
 		$task_ids_safe = array_map( 'absint', $this->task_ids );
 		$task_placeholders = implode( ', ', array_fill( 0, count( $task_ids_safe ), '%d' ) );
 		$query_data    = array_merge( $task_ids_safe, array( 'task' ) );
+		$visible       = Privacy::where_visible( 'file', 'fl.id' );
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DISTINCT count(fl.id) as count,  fl.fileable_id as task_id
 				from {$tb_pm_files} as fl
 				where fl.fileable_id IN ({$task_placeholders})
-				AND fl.fileable_type = %s
+				AND fl.fileable_type = %s {$visible}
 				group by fl.fileable_id",
 				$query_data
 			)

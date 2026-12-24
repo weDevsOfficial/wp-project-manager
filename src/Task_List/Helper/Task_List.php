@@ -267,7 +267,10 @@ class Task_List {
         }
 
         foreach ( $results as $key => $result ) {
-            $items[$result->list_id][] = $key_files[$result->file_id];
+            // One the viewer may not see is not in the list.
+            if ( isset( $key_files[ $result->file_id ] ) ) {
+                $items[$result->list_id][] = $key_files[$result->file_id];
+            }
         }
         
         foreach ( $this->lists as $key => $list ) {
@@ -463,7 +466,10 @@ class Task_List {
         }
 
         foreach ( $results as $key => $result ) {
-            $items[$result->list_id] = $key_milestones[$result->milestone_id];
+            // One the viewer may not see is not in the list.
+            if ( isset( $key_milestones[ $result->milestone_id ] ) ) {
+                $items[$result->list_id] = $key_milestones[$result->milestone_id];
+            }
         }
         
         foreach ( $this->lists as $key => $list ) {
