@@ -35,6 +35,10 @@ const EMAIL = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}
 // Every include a pm/v2 or pm-pro/v2 resource offers; unknown names are ignored by the API.
 const WITH_ALL = 'assignees,projects,tasks,task_lists,milestones,discussion_boards,comments,files,activities,creator,updater,categories,roles,meta,users,boards,labels,sub_tasks,task_list,project,complete_tasks,incomplete_tasks,time'
 
+// Nested includes: a private item under a public one leaks here first.
+const WITH_NESTED = ['tasks', 'incomplete_tasks', 'complete_tasks', 'task_lists', 'discussion_boards']
+  .flatMap((p) => ['files', 'boards', 'milestone', 'comments', 'tasks.files', 'tasks.boards'].map((k) => `${p}.${k}`)).concat('milestone', 'comments.files').join(',')
+
 const ROLES = ['admin', 'manager', 'coworker', 'client', 'outsider']
 const PM_ROLE_ID = { manager: 1, coworker: 2, client: 3 }
 
@@ -171,6 +175,13 @@ async function seed() {
   const membersA = Object.entries(PM_ROLE_ID).filter(([, role_id]) => hasRole(role_id)).map(([role, role_id]) => ({ user_id: users[role].id, role_id }))
   const A = await project('Contract Project A', membersA)
   const B = await project(`${SECRET} Project`, [])
+  // The member who may not see private items: the client, or on a Free-only site a co-worker with those permissions off.
+  const blind = hasRole(PM_ROLE_ID.client) ? 'client' : 'coworker'
+  if (blind === 'coworker') {
+    const off = Object.fromEntries(['task', 'list', 'milestone', 'message', 'file'].flatMap((k) => [[`create_${k}`, 'true'], [`view_private_${k}`, 'false']]))
+    await must(admin.call('POST', `pm/v2/projects/${A.id}/settings`, { body: { settings: [{ key: 'capabilities', value: { co_worker: off, client: off } }] } }), 'capabilities')
+  }
+  const pro = (await admin.call('GET', 'pm-pro/v2')).status === 200
 
   const fill = async (p, tag) => {
     const pid = p.id
@@ -184,6 +195,19 @@ async function seed() {
     const discussion = await must(admin.call('POST', `pm/v2/projects/${pid}/discussion-boards`, { body: { title: `${tag} discussion`, description: `${tag} discussion` } }), 'discussion')
     const comment = await must(admin.call('POST', `pm/v2/projects/${pid}/comments`, { body: { content: `${tag} comment`, commentable_type: 'task', commentable_id: task.id, project_id: pid } }), 'comment')
     await must(admin.call('POST', `pm/v2/projects/${pid}/comments`, { body: { content: `${tag} ${PRIVATE} comment`, commentable_type: 'task', commentable_id: privTask.id, project_id: pid } }), 'private comment')
+    // A private milestone holding public items, and private files on public items (the file flag is set through Pro).
+    const privMilestone = await must(admin.call('POST', `pm/v2/projects/${pid}/milestones`, { body: { title: `${tag} ${PRIVATE} milestone`, description: PRIVATE, achieve_date: '2030-01-01' } }), 'private milestone')
+    await must(admin.call('POST', `pm/v2/projects/${pid}/milestones/privacy/${privMilestone.id}`, { body: { is_private: 1 } }), 'milestone privacy')
+    await must(admin.call('POST', `pm/v2/projects/${pid}/task-lists/${list.id}/update`, { body: { id: list.id, title: `${tag} list`, description: `${tag} list`, milestone: privMilestone.id } }), 'list in private milestone')
+    await must(admin.call('PUT', `pm/v2/projects/${pid}/tasks/${task.id}/boards`, { body: { board_id: privMilestone.id } }), 'task in private milestone')
+    await must(admin.call('POST', `pm/v2/projects/${pid}/discussion-boards`, { body: { title: `${tag} second discussion`, description: tag, milestone: privMilestone.id } }), 'discussion in private milestone')
+    for (const [type, id] of pro ? [['task', task.id], ['task_list', list.id], ['discussion_board', discussion.id], ['comment', comment.id]] : []) {
+      const privFile = await must(admin.upload(`pm/v2/projects/${pid}/files&fileable_type=${type}&fileable_id=${id}`, `${PRIVATE}-${type}.txt`, PRIVATE), `private ${type} file`)
+      await must(admin.call('POST', `pm-pro/v2/projects/${pid}/files/${privFile.id}`, { body: { private: 1 } }), `${type} file privacy`)
+    }
+    // A file on the private task, and a comment on that file.
+    const taskFile = await must(admin.upload(`pm/v2/projects/${pid}/files&fileable_type=task&fileable_id=${privTask.id}`, `${PRIVATE}-hidden.txt`, PRIVATE), 'file on private task')
+    await must(admin.call('POST', `pm/v2/projects/${pid}/comments`, { body: { content: `${tag} ${PRIVATE} file comment`, commentable_type: 'file', commentable_id: taskFile.id, project_id: pid } }), 'comment on that file')
     // A project file: its direct uploads URL and its gated download URL must stay closed to anonymous visitors.
     const marker = `${tag} file body`
     const file = await must(admin.upload(`pm/v2/projects/${pid}/files`, 'contract-file.txt', marker), 'file')
@@ -196,7 +220,7 @@ async function seed() {
   }
 
   const category = await must(admin.call('POST', 'pm/v2/categories', { body: { title: 'Contract category', description: 'contract', categorible_type: 'project' } }), 'category')
-  const seedData = { users, A: { ...(await fill(A, 'Contract A')), category_id: category.id }, B: { ...(await fill(B, SECRET)), category_id: category.id } }
+  const seedData = { users, blind, A: { ...(await fill(A, 'Contract A')), category_id: category.id }, B: { ...(await fill(B, SECRET)), category_id: category.id } }
   fs.writeFileSync(SEED_FILE, JSON.stringify(seedData, null, 2))
   console.log(`seeded: project A ${seedData.A.project_id}, project B ${seedData.B.project_id}`)
 }
@@ -296,7 +320,7 @@ async function access(s, seedData) {
   const leaks = (role, text) => {
     if (role === 'admin') return null
     if (text.includes(SECRET)) return SECRET
-    if (role === 'client' && text.includes(PRIVATE)) return PRIVATE
+    if (role === seedData.blind && text.includes(PRIVATE)) return PRIVATE
     // Password hashes, activation keys and raw WP_User rows never reach a non-admin.
     const secret = text.match(SECRET_KEYS)
     if (secret) return `secret ${secret[0]}`
@@ -310,7 +334,7 @@ async function access(s, seedData) {
   const fuzz = [
     {}, { project_id: B }, { id: B }, { 'project_id[]': B }, { project_id: [B, seedData.A.project_id] },
     { project_id: -B }, { project_id: `${B} OR 1=1` }, { inUsers: seedData.users.admin.id }, { per_page: 100000 },
-    { with: WITH_ALL },
+    { with: WITH_ALL }, { with: WITH_NESTED },
   ]
   // B's object ids under A's project: a member of A must not read B's objects through A's routes.
   const mixed = { ...seedData.B, project_id: seedData.A.project_id, category_id: seedData.A.category_id }

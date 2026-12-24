@@ -2,7 +2,8 @@
 /**
  * Self-check: files attached to a private item, the comments on those files,
  * the replies and their Google Drive data are hidden from members who may not
- * see the item, and stay visible to everyone else.
+ * see the item, and stay visible to everyone else. The activity feed and the
+ * project totals leave out the same items.
  *
  * Everything is written in one transaction and rolled back.
  *
@@ -105,12 +106,12 @@ try {
 
     foreach ( [ 'task' => 'tasks', 'task_list' => 'boards', 'milestone' => 'boards', 'discussion_board' => 'boards' ] as $type => $table ) {
         foreach ( [ 'private' => 1, 'public' => 0 ] as $label => $private ) {
-            $row = [ 'title' => $tag, 'is_private' => $private, 'project_id' => $project ] + $by;
+            $row = [ 'title' => $tag, 'status' => 0, 'is_private' => $private, 'project_id' => $project ] + $by;
             $sets[ "$label $type" ] = $attach( $type, $insert( $pm . $table, 'boards' === $table ? $row + [ 'type' => $type ] : $row ) );
         }
     }
 
-    $assigned = $insert( $pm . 'tasks', [ 'title' => $tag, 'is_private' => 1, 'project_id' => $project ] + $by );
+    $assigned = $insert( $pm . 'tasks', [ 'title' => $tag, 'status' => 0, 'is_private' => 1, 'project_id' => $project ] + $by );
     $insert( $pm . 'assignees', [ 'task_id' => $assigned, 'assigned_to' => $users['member'], 'project_id' => $project ] + $by );
     $sets['assigned task'] = $attach( 'task', $assigned );
 
@@ -122,11 +123,35 @@ try {
         }
     }
 
+    // One activity per file and comment.
+    foreach ( $sets as $set ) {
+        foreach ( [ 'file' => $set['files'], 'comment' => $set['comments'] ] as $type => $ids ) {
+            foreach ( $ids as $id ) {
+                $insert( $pm . 'activities', [ 'actor_id' => $users['manager'], 'action' => 'selfcheck', 'action_type' => 'create', 'resource_id' => $id, 'resource_type' => $type, 'meta' => serialize( [] ), 'project_id' => $project, 'created_at' => $now, 'updated_at' => $now ] );
+            }
+        }
+    }
+
     $get = function ( $route, array $query = [] ) {
         $request = new WP_REST_Request( 'GET', $route );
         $request->set_query_params( $query );
 
         return rest_do_request( $request );
+    };
+
+    // Nine sets of 5 files (one uploaded by the member), 4 comments and 8 activities; four sets hang under a private item.
+    $totals = function ( $who, $sees_private ) use ( $get, $base, $check, $project ) {
+        $expected = $sees_private
+            ? [ 'total_tasks' => 3, 'total_incomplete_tasks' => 3, 'total_task_lists' => 2, 'total_milestones' => 2, 'total_discussion_boards' => 2, 'total_files' => 45, 'total_comments' => 36, 'total_activities' => 72 ]
+            : [ 'total_tasks' => 2, 'total_incomplete_tasks' => 2, 'total_task_lists' => 1, 'total_milestones' => 1, 'total_discussion_boards' => 1, 'total_files' => 29, 'total_comments' => 20, 'total_activities' => 40 ];
+        $item     = wedevs_pm_get_projects( [ 'id' => $project ] )['data'];
+        $counts   = isset( $item['meta']['data'] ) ? $item['meta']['data'] : $item['meta'];
+
+        foreach ( $expected as $key => $number ) {
+            $check( "$who, project $key", $number, (int) $counts[ $key ] );
+        }
+
+        $check( "$who, activity feed", $expected['total_activities'], (int) $get( "$base/activities" )->get_data()['meta']['pagination']['total'] );
     };
 
     $walk = function ( $who, $sees_private ) use ( $sets, $get, $base, $check, $tag, $project ) {
@@ -165,9 +190,11 @@ try {
 
     $as( $users['viewer'] );
     $walk( 'viewer', true );
+    $totals( 'viewer', true );
 
     $as( $users['member'] );
     $walk( 'member', false );
+    $totals( 'member', false );
 
     // May see private files, but not private tasks, lists, milestones or discussions.
     $set_caps( 'true' );

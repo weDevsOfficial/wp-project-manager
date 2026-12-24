@@ -64,7 +64,7 @@ class Discussion_Board {
 		$response = $self->format_discussion_boards( $self->discussion_boards );
 
 		if ( wedevs_pm_is_single_query( $params ) ) {
-			return ['data' => $response['data'][0]] ;
+			return ['data' => $response['data'][0] ?? null] ;
 		}
 
 		return $response;
@@ -437,7 +437,7 @@ class Discussion_Board {
 		global $wpdb;
 
 		if ( empty( $this->discussion_board_ids ) ) {
-			return 0;
+			return $this;
 		}
 
 		$tb_comments   = esc_sql( $wpdb->prefix . 'pm_comments' );
@@ -470,7 +470,7 @@ class Discussion_Board {
 		global $wpdb;
 		
 		if ( empty( $this->discussion_board_ids ) ) {
-			return 0;
+			return $this;
 		}
 
 		$tb_files      = esc_sql( $wpdb->prefix . 'pm_files' );

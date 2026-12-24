@@ -67,7 +67,7 @@ class Task_List {
 		$response = $self->format_tasklists( $self->lists );
 
 		if ( wedevs_pm_is_single_query( $params ) ) {
-			return ['data' => $response['data'][0]] ;
+			return ['data' => $response['data'][0] ?? null] ;
 		}
 
 		return $response;

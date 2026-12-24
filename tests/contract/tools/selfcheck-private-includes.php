@@ -194,11 +194,19 @@ try {
         $check( "$who, discussion file count", $files, (int) $call( 'GET', "$base/discussion-boards/$discussion" )->get_data()['data']['meta']['total_files'] );
     }
 
+    $set_view_private( 'false' );
+
+    // One hidden or missing item: an empty answer and no warning.
+    $as( $users['member'] );
+    $check( 'hidden milestone by id', null, wedevs_pm_get_milestones( [ 'id' => $milestones['private'] ] )['data'] );
+
+    foreach ( [ 'milestones', 'files', 'discussions', 'comments', 'task_lists', 'users' ] as $helper ) {
+        $check( "missing item, $helper", null, call_user_func( 'wedevs_pm_get_' . $helper, [ 'id' => 999999999 ] )['data'] );
+    }
+
     $linked = function () use ( $wpdb, $pm, $list ) {
         return (int) $wpdb->get_var( $wpdb->prepare( "SELECT board_id FROM {$pm}boardables WHERE boardable_type = 'task_list' AND board_type = 'milestone' AND boardable_id = %d", $list ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- table from the prefix.
     };
-
-    $set_view_private( 'false' );
 
     // Saving the list without the milestone: one the member may not see stays, one they may see is taken off.
     $as( $users['member'] );
