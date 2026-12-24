@@ -2,6 +2,7 @@
 
 namespace WeDevs\PM\Comment\Helper;
 
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\File\Helper\File;
 
 class Comment {
@@ -130,6 +131,8 @@ class Comment {
 		$this->where_id()
 			->where_commentable_id()
 			->where_commentable_type();
+
+		$this->where .= Privacy::where_comment_visible( $this->tb_comment );
 
 		return $this;
 	}

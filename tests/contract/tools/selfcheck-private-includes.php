@@ -196,9 +196,24 @@ try {
 
     $set_view_private( 'false' );
 
-    // One hidden or missing item: an empty answer and no warning.
-    $as( $users['member'] );
-    $check( 'hidden milestone by id', null, wedevs_pm_get_milestones( [ 'id' => $milestones['private'] ] )['data'] );
+    // One hidden or missing item: an empty answer and no warning. Who may see it still gets it.
+    $hidden_task = $insert( $pm . 'tasks', [ 'title' => 'hidden', 'status' => 0, 'is_private' => 1 ] + $other );
+    $hidden      = [
+        'milestones'  => $milestones['private'],
+        'task_lists'  => $insert( $pm . 'boards', [ 'title' => 'hidden', 'type' => 'task_list', 'status' => 1, 'is_private' => 1 ] + $other ),
+        'discussions' => $insert( $pm . 'boards', [ 'title' => 'hidden', 'type' => 'discussion_board', 'status' => 1, 'is_private' => 1 ] + $other ),
+        'files'       => $insert( $pm . 'files', [ 'fileable_type' => 'task', 'fileable_id' => $hidden_task, 'type' => 'file', 'attachment_id' => 0, 'parent' => 0 ] + $other ),
+        'comments'    => $insert( $pm . 'comments', [ 'content' => 'hidden', 'commentable_type' => 'task', 'commentable_id' => $hidden_task ] + $other ),
+    ];
+
+    foreach ( [ 'manager' => true, 'owner' => true, 'member' => false ] as $who => $sees ) {
+        $as( $users[ $who ] );
+
+        foreach ( $hidden as $helper => $id ) {
+            $found = call_user_func( 'wedevs_pm_get_' . $helper, [ 'id' => $id ] )['data'];
+            $check( "$who, hidden item by id, $helper", $sees ? $id : null, $sees && $found ? (int) $found['id'] : $found );
+        }
+    }
 
     foreach ( [ 'milestones', 'files', 'discussions', 'comments', 'task_lists', 'users' ] as $helper ) {
         $check( "missing item, $helper", null, call_user_func( 'wedevs_pm_get_' . $helper, [ 'id' => 999999999 ] )['data'] );

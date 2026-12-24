@@ -554,6 +554,8 @@ class Discussion_Board {
 			->where_project_id()
 			->where_title();
 
+		$this->where .= Privacy::where_visible( 'discussion_board', "{$this->tb_discussion_board}.id" );
+
 		return $this;
 	}
 
