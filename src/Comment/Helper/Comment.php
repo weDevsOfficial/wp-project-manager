@@ -2,6 +2,7 @@
 
 namespace WeDevs\PM\Comment\Helper;
 
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\File\Helper\File;
 
 class Comment {
@@ -48,7 +49,7 @@ class Comment {
 		$response = $self->format_comments( $self->comments );
 
 		if ( wedevs_pm_is_single_query( $params ) ) {
-			return ['data' => $response['data'][0]] ;
+			return ['data' => $response['data'][0] ?? null] ;
 		}
 
 		return $response;
@@ -130,6 +131,8 @@ class Comment {
 		$this->where_id()
 			->where_commentable_id()
 			->where_commentable_type();
+
+		$this->where .= Privacy::where_comment_visible( $this->tb_comment );
 
 		return $this;
 	}
@@ -244,7 +247,10 @@ class Comment {
         }
 
         foreach ( $results as $key => $result ) {
-            $files[$result->comment_id][] = $key_files[$result->file_id];
+            // One the viewer may not see is not in the list.
+            if ( isset( $key_files[ $result->file_id ] ) ) {
+                $files[$result->comment_id][] = $key_files[$result->file_id];
+            }
         }
 
         foreach ( $this->comments as $key => $comment ) {

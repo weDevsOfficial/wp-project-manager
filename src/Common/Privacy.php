@@ -18,7 +18,8 @@ if ( ! defined( 'ABSPATH' ) ) {
  * member who lacks the matching view_private_* capability in that project
  * (clients by default) must not receive them from any query, unless they
  * made the item or, for a task, are assigned to it. Sub-tasks of a hidden
- * task and what a hidden folder holds are hidden with it.
+ * task and what a hidden folder holds are hidden with it, and so are the
+ * comments, replies and files attached to a hidden item.
  *
  * An item counts as private when its is_private column is set, or when the
  * older pm_meta `privacy` flag is set (lists and files only had the meta).
@@ -96,7 +97,8 @@ class Privacy {
 
     /**
      * Ids of private items of $type the user may not see: neither made by
-     * them nor, for tasks, assigned to them.
+     * them nor, for tasks, assigned to them. For files also those attached to
+     * a hidden item or comment.
      *
      * @param string $type    A key of TYPES.
      * @param int    $user_id Defaults to the current user.
@@ -104,8 +106,6 @@ class Privacy {
      * @return int[]
      */
     public static function hidden_ids( $type, $user_id = 0 ) {
-        global $wpdb;
-
         $user_id = $user_id ? (int) $user_id : get_current_user_id();
         $key     = $type . ':' . $user_id;
 
@@ -113,10 +113,94 @@ class Privacy {
             return self::$ids[ $key ];
         }
 
+        $ids = self::flagged_ids( $type, $user_id );
+
+        return self::$ids[ $key ] = 'file' === $type ? self::with_attached( $ids, $user_id ) : $ids;
+    }
+
+    /**
+     * The hidden files plus the files attached to a hidden item, or to a
+     * comment on one, that the user did not upload.
+     *
+     * @param int[] $files   Files hidden by their own flag or folder.
+     * @param int   $user_id User id.
+     *
+     * @return int[]
+     */
+    private static function with_attached( array $files, $user_id ) {
+        global $wpdb;
+
+        $table  = esc_sql( wedevs_pm_tb_prefix() . 'pm_files' );
+        $hidden = [ 'comment' => self::comments_on( 'file', $files ) ];
+
+        foreach ( array_diff( array_keys( self::TYPES ), [ 'file' ] ) as $type ) {
+            $hidden[ $type ]   = self::hidden_ids( $type, $user_id );
+            $hidden['comment'] = array_merge( $hidden['comment'], self::hidden_comment_ids( $type, $user_id ) );
+        }
+
+        // A hidden file can have comments, which can have files again.
+        // shortcut: follows 10 levels; raise the bound if deeper chains appear.
+        for ( $depth = 0; $depth < 10; $depth++ ) {
+            $attached = [];
+
+            foreach ( array_filter( $hidden ) as $type => $ids ) {
+                $attached[] = "( fileable_type = '{$type}' AND fileable_id IN (" . self::in( $ids ) . ') )';
+            }
+
+            if ( ! $attached ) {
+                break;
+            }
+
+            $found  = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE ( created_by IS NULL OR created_by != %d ) AND ( " . implode( ' OR ', $attached ) . ' )', $user_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- table escaped, types from TYPES, lists of ints.
+            $found  = array_values( array_diff( array_map( 'absint', $found ), $files ) );
+            $files  = array_merge( $files, $found );
+            $hidden = [ 'comment' => self::comments_on( 'file', $found ) ];
+        }
+
+        return $files;
+    }
+
+    /**
+     * Ids of the comments on these items, and of the replies under them.
+     *
+     * @param string $type Commentable type.
+     * @param int[]  $ids  Item ids.
+     *
+     * @return int[]
+     */
+    private static function comments_on( $type, array $ids ) {
+        global $wpdb;
+
+        $table    = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
+        $comments = [];
+
+        // shortcut: follows 10 levels of replies (new ones are one level deep); raise the bound if deeper threads appear.
+        for ( $depth = 0; $ids && $depth < 10; $depth++ ) {
+            $ids      = array_map( 'absint', $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE commentable_type = %s AND commentable_id IN (" . self::in( $ids ) . ')', $type ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery -- table escaped, list of ints.
+            $ids      = array_values( array_diff( $ids, $comments ) );
+            $comments = array_merge( $comments, $ids );
+            $type     = 'comment';
+        }
+
+        return $comments;
+    }
+
+    /**
+     * Ids of $type the user may not see because of a private flag: their own,
+     * or that of the list, parent task or folder that holds them.
+     *
+     * @param string $type    A key of TYPES.
+     * @param int    $user_id User id.
+     *
+     * @return int[]
+     */
+    private static function flagged_ids( $type, $user_id ) {
+        global $wpdb;
+
         $projects = self::hidden_projects( $type, $user_id );
 
         if ( ! $projects ) {
-            return self::$ids[ $key ] = [];
+            return [];
         }
 
         $in      = self::in( $projects );
@@ -147,7 +231,7 @@ class Privacy {
             }
         }
 
-        return self::$ids[ $key ] = self::not_own( $type, array_values( array_unique( array_map( 'absint', $ids ) ) ), $projects, $user_id );
+        return self::not_own( $type, array_values( array_unique( array_map( 'absint', $ids ) ) ), $projects, $user_id );
     }
 
     /**
@@ -217,7 +301,8 @@ class Privacy {
     }
 
     /**
-     * Ids of comments made on private items of $type the user may not see.
+     * Ids of comments, and their replies, on private items of $type the user
+     * may not see.
      *
      * @param string $type    A key of TYPES.
      * @param int    $user_id Defaults to the current user.
@@ -225,8 +310,6 @@ class Privacy {
      * @return int[]
      */
     public static function hidden_comment_ids( $type, $user_id = 0 ) {
-        global $wpdb;
-
         $user_id = $user_id ? (int) $user_id : get_current_user_id();
         $key     = 'comment:' . $type . ':' . $user_id;
 
@@ -234,18 +317,15 @@ class Privacy {
             return self::$ids[ $key ];
         }
 
-        $ids = self::hidden_ids( $type, $user_id );
+        $items = self::hidden_ids( $type, $user_id );
+        $ids   = self::comments_on( $type, $items );
 
-        if ( ! $ids ) {
-            return self::$ids[ $key ] = [];
+        // A task's automatic "marked as done" notes are comments of their own type.
+        if ( 'task' === $type ) {
+            $ids = array_merge( $ids, self::comments_on( 'task_activity', $items ) );
         }
 
-        $tb_comments = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
-
-        return self::$ids[ $key ] = array_map( 'absint', $wpdb->get_col( $wpdb->prepare(
-            "SELECT id FROM {$tb_comments} WHERE commentable_type = %s AND commentable_id IN (" . self::in( $ids ) . ')', // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared -- list of ints.
-            $type
-        ) ) );
+        return self::$ids[ $key ] = $ids;
     }
 
     /**

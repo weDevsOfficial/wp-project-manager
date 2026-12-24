@@ -40,7 +40,7 @@ class User {
 		$response = $self->format_users( $self->users );
 
 		if ( wedevs_pm_is_single_query( $params ) ) {
-			return ['data' => $response['data'][0]] ;
+			return ['data' => $response['data'][0] ?? null] ;
 		}
 
 		return $response;

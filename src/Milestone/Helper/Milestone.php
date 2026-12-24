@@ -1,6 +1,7 @@
 <?php
 namespace WeDevs\PM\Milestone\Helper;
 
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Task_List\Helper\Task_List;
 use WeDevs\PM\Discussion_Board\Helper\Discussion_Board;
 
@@ -61,7 +62,7 @@ class Milestone {
 		$response = $self->format_milestones( $self->milestones );
 		
 		if ( wedevs_pm_is_single_query( $params ) ) {
-			return ['data' => $response['data'][0]] ;
+			return ['data' => $response['data'][0] ?? null] ;
 		}
 
 		return $response;
@@ -465,6 +466,8 @@ class Milestone {
 		$this->where_id()
 			->where_project_id()
 			->where_title();
+
+		$this->where .= Privacy::where_visible( 'milestone', "{$this->tb_milestone}.id" );
 
 		return $this;
 	}

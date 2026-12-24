@@ -366,7 +366,7 @@ class Task_Controller extends RestController {
                 return ( new Comment_Store() )->count_on( 'task', $ids );
             }, 0 ),
             'total_files'       => Prefetch::get( 'task.files', $id, function ( $ids ) {
-                return ( new File_Store() )->count_by( 'fileable_id', $ids, [ 'fileable_type' => 'task' ] );
+                return ( new File_Store() )->count_by( 'fileable_id', $ids, [ 'fileable_type' => 'task' ], Privacy::where_visible( 'file', 'id' ) );
             }, 0 ),
             'total_board'       => Prefetch::get( 'task.boards', $id, function ( $ids ) {
                 return ( new Board_Store() )->task_counts( $ids );

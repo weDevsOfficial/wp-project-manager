@@ -1,6 +1,7 @@
 <?php
 namespace WeDevs\PM\Discussion_Board\Helper;
 
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Milestone\Helper\Milestone;
 use WeDevs\PM\Comment\Helper\Comment;
 use WeDevs\PM\File\Helper\File;
@@ -63,7 +64,7 @@ class Discussion_Board {
 		$response = $self->format_discussion_boards( $self->discussion_boards );
 
 		if ( wedevs_pm_is_single_query( $params ) ) {
-			return ['data' => $response['data'][0]] ;
+			return ['data' => $response['data'][0] ?? null] ;
 		}
 
 		return $response;
@@ -258,7 +259,10 @@ class Discussion_Board {
         }
 
         foreach ( $results as $key => $result ) {
-            $items[$result->discussion_board_id] = $key_milestones[$result->milestone_id];
+            // One the viewer may not see is not in the list.
+            if ( isset( $key_milestones[ $result->milestone_id ] ) ) {
+                $items[$result->discussion_board_id] = $key_milestones[$result->milestone_id];
+            }
         }
         
         foreach ( $this->discussion_boards as $key => $discussion_board ) {
@@ -408,7 +412,10 @@ class Discussion_Board {
         }
 
         foreach ( $results as $key => $result ) {
-            $items[$result->discussion_board_id][] = $key_files[$result->file_id];
+            // One the viewer may not see is not in the list.
+            if ( isset( $key_files[ $result->file_id ] ) ) {
+                $items[$result->discussion_board_id][] = $key_files[$result->file_id];
+            }
         }
        	
         foreach ( $this->discussion_boards as $key => $discussion_board ) {
@@ -430,7 +437,7 @@ class Discussion_Board {
 		global $wpdb;
 
 		if ( empty( $this->discussion_board_ids ) ) {
-			return 0;
+			return $this;
 		}
 
 		$tb_comments   = esc_sql( $wpdb->prefix . 'pm_comments' );
@@ -463,11 +470,12 @@ class Discussion_Board {
 		global $wpdb;
 		
 		if ( empty( $this->discussion_board_ids ) ) {
-			return 0;
+			return $this;
 		}
 
 		$tb_files      = esc_sql( $wpdb->prefix . 'pm_files' );
 		$sanitized_ids = implode( ',', array_map( 'absint', $this->discussion_board_ids ) );
+		$visible       = Privacy::where_visible( 'file', 'fil.id' );
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
@@ -475,7 +483,7 @@ class Discussion_Board {
 				fil.fileable_id as discussion_board_id
 				FROM {$tb_files} as fil
 				WHERE fil.fileable_id IN ({$sanitized_ids})
-				AND fil.fileable_type = %s
+				AND fil.fileable_type = %s {$visible}
 				GROUP BY fil.fileable_id",
 				'discussion_board'
 			)
@@ -545,6 +553,8 @@ class Discussion_Board {
 		$this->where_id()
 			->where_project_id()
 			->where_title();
+
+		$this->where .= Privacy::where_visible( 'discussion_board', "{$this->tb_discussion_board}.id" );
 
 		return $this;
 	}

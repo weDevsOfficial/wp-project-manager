@@ -6,6 +6,7 @@ use WeDevs\PM\Task_List\Helper\Task_List;
 use WeDevs\PM\User\Helper\Avatar;
 use WeDevs\PM\User\Helper\User_Response;
 use WeDevs\PM\Common\Prefetch;
+use WeDevs\PM\Common\Privacy;
 use WeDevs\PM\Common\DataStore\Meta_Store;
 
 class Project {
@@ -527,6 +528,7 @@ class Project {
 		$project_ids_safe = array_map( 'absint', $this->project_ids );
 		$project_placeholders = implode( ', ', array_fill( 0, count( $project_ids_safe ), '%d' ) );
 		$query_data     = array_merge( $project_ids_safe, array( 0 ) );
+		$visible        = Privacy::where_visible( 'task', 'id' );
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
@@ -534,7 +536,7 @@ class Project {
 				FROM {$tb_task}
 				WHERE project_id IN ({$project_placeholders})
 				AND status = %d
-				AND parent_id = 0
+				AND parent_id = 0 {$visible}
 				GROUP by project_id",
 				$query_data
 			)
@@ -566,6 +568,7 @@ class Project {
 		$project_ids_safe = array_map( 'absint', $this->project_ids );
 		$project_placeholders = implode( ', ', array_fill( 0, count( $project_ids_safe ), '%d' ) );
 		$query_data     = array_merge( $project_ids_safe, array( 1 ) );
+		$visible        = Privacy::where_visible( 'task', "{$tb_task}.id" );
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
@@ -573,7 +576,7 @@ class Project {
 				FROM {$tb_task}
 				WHERE {$tb_task}.project_id IN ({$project_placeholders})
 				AND {$tb_task}.status = %d
-				AND {$tb_task}.parent_id = 0
+				AND {$tb_task}.parent_id = 0 {$visible}
 				GROUP by {$tb_task}.project_id",
 				$query_data
 			)
@@ -632,13 +635,14 @@ class Project {
 		$tb_task        = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
 		$project_ids_safe = array_map( 'absint', $this->project_ids );
 		$project_placeholders = implode( ', ', array_fill( 0, count( $project_ids_safe ), '%d' ) );
+		$visible        = Privacy::where_visible( 'task', 'pt.id' );
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DISTINCT COUNT(pt.id) as task_count, pt.project_id
 				FROM {$tb_task} as pt
 				WHERE pt.project_id IN ({$project_placeholders})
-				AND pt.parent_id = 0
+				AND pt.parent_id = 0 {$visible}
 				GROUP by pt.project_id",
 				$project_ids_safe
 			)
@@ -669,13 +673,14 @@ class Project {
 		$tb_task        = esc_sql( wedevs_pm_tb_prefix() . 'pm_tasks' );
 		$project_ids_safe = array_map( 'absint', $this->project_ids );
 		$project_placeholders = implode( ', ', array_fill( 0, count( $project_ids_safe ), '%d' ) );
+		$visible        = Privacy::where_visible( 'task', 'pt.id' );
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT COUNT(pt.id) as task_count, pt.project_id
 				FROM {$tb_task} as pt
 				WHERE pt.project_id IN ({$project_placeholders})
-				AND pt.parent_id != 0
+				AND pt.parent_id != 0 {$visible}
 				GROUP by pt.project_id",
 				$project_ids_safe
 			)
@@ -709,11 +714,12 @@ class Project {
 
 		array_push( $query_data, 'task_list' );
 		array_unshift($query_data, $tb_boards);
+		$visible        = Privacy::where_visible( 'task_list', 'pb.id' );
 
 		$results = $wpdb->get_results( $wpdb->prepare( "SELECT DISTINCT COUNT(pb.id) as task_list_count ,  project_id
 				FROM %i as pb
 				WHERE pb.project_id IN ($placeholders)
-				AND pb.type=%s
+				AND pb.type=%s {$visible}
 				GROUP BY pb.project_id", $query_data )  );
 
 		foreach ( $results as $key => $result ) {
@@ -746,11 +752,12 @@ class Project {
 
 		array_push( $query_data, 'discussion_board' );
 		array_unshift($query_data, $tb_boards);
+		$visible        = Privacy::where_visible( 'discussion_board', 'pb.id' );
 
 		$results = $wpdb->get_results( $wpdb->prepare( "SELECT DISTINCT COUNT(pb.id) as discussion_count ,  project_id
 				FROM %i as pb
 				WHERE pb.project_id IN ($placeholders)
-				AND pb.type=%s
+				AND pb.type=%s {$visible}
 				GROUP BY pb.project_id",  $query_data ) );
 
 		foreach ( $results as $key => $result ) {
@@ -780,12 +787,13 @@ class Project {
 		$tb_comments    = esc_sql( wedevs_pm_tb_prefix() . 'pm_comments' );
 		$project_ids_safe = array_map( 'absint', $this->project_ids );
 		$project_placeholders = implode( ', ', array_fill( 0, count( $project_ids_safe ), '%d' ) );
+		$visible        = Privacy::where_comment_visible( 'pcm' );
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DISTINCT COUNT(pcm.id) as comment_count , project_id
 				FROM {$tb_comments} as pcm
-				WHERE pcm.project_id IN ({$project_placeholders})
+				WHERE pcm.project_id IN ({$project_placeholders}) {$visible}
 				GROUP BY pcm.project_id",
 				$project_ids_safe
 			)
@@ -826,11 +834,12 @@ class Project {
 
 		array_push( $query_data, 'milestone' );
 		array_unshift($query_data, $tb_boards);
+		$visible        = Privacy::where_visible( 'milestone', 'pb.id' );
 
 		$results = $wpdb->get_results( $wpdb->prepare( "SELECT DISTINCT COUNT(pb.id) as milestones_count ,  project_id
 				FROM %i as pb
 				WHERE pb.project_id IN ($placeholders)
-				AND pb.type=%s
+				AND pb.type=%s {$visible}
 				GROUP BY pb.project_id", $query_data ) );
 
 		foreach ( $results as $key => $result ) {
@@ -864,12 +873,13 @@ class Project {
 		$tb_files       = esc_sql( wedevs_pm_tb_prefix() . 'pm_files' );
 		$project_ids_safe = array_map( 'absint', $this->project_ids );
 		$project_placeholders = implode( ', ', array_fill( 0, count( $project_ids_safe ), '%d' ) );
+		$visible        = Privacy::where_visible( 'file', 'pf.id' );
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DISTINCT COUNT(pf.id) as file_count , project_id
 				FROM {$tb_files} as pf
-				WHERE pf.project_id IN ({$project_placeholders})
+				WHERE pf.project_id IN ({$project_placeholders}) {$visible}
 				GROUP BY pf.project_id",
 				$project_ids_safe
 			)
@@ -906,12 +916,13 @@ class Project {
 		$tb_activites   = esc_sql( wedevs_pm_tb_prefix() . 'pm_activities' );
 		$project_ids_safe = array_map( 'absint', $this->project_ids );
 		$project_placeholders = implode( ', ', array_fill( 0, count( $project_ids_safe ), '%d' ) );
+		$visible        = Privacy::where_activity_visible( 'pma' );
 
 		$results = $wpdb->get_results(
 			$wpdb->prepare(
 				"SELECT DISTINCT COUNT(pma.id) as activity_count , project_id
 				FROM {$tb_activites} as pma
-				WHERE pma.project_id IN ({$project_placeholders})
+				WHERE pma.project_id IN ({$project_placeholders}) {$visible}
 				GROUP BY pma.project_id",
 				$project_ids_safe
 			)
