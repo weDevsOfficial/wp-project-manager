@@ -317,7 +317,15 @@ class Privacy {
             return self::$ids[ $key ];
         }
 
-        return self::$ids[ $key ] = self::comments_on( $type, self::hidden_ids( $type, $user_id ) );
+        $items = self::hidden_ids( $type, $user_id );
+        $ids   = self::comments_on( $type, $items );
+
+        // A task's automatic "marked as done" notes are comments of their own type.
+        if ( 'task' === $type ) {
+            $ids = array_merge( $ids, self::comments_on( 'task_activity', $items ) );
+        }
+
+        return self::$ids[ $key ] = $ids;
     }
 
     /**

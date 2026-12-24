@@ -123,6 +123,15 @@ try {
         }
     }
 
+    // A completed task with its "marked as done" note, and a sub-task of it.
+    $notes = [];
+
+    foreach ( [ 'private' => 1, 'public' => 0 ] as $label => $private ) {
+        $done            = $insert( $pm . 'tasks', [ 'title' => $tag, 'status' => 1, 'is_private' => $private, 'project_id' => $project ] + $by );
+        $notes[ $label ] = $comment( 'task_activity', $done );
+        $insert( $pm . 'tasks', [ 'title' => $tag, 'status' => 0, 'parent_id' => $done, 'project_id' => $project ] + $by );
+    }
+
     // One activity per file and comment.
     foreach ( $sets as $set ) {
         foreach ( [ 'file' => $set['files'], 'comment' => $set['comments'] ] as $type => $ids ) {
@@ -139,11 +148,11 @@ try {
         return rest_do_request( $request );
     };
 
-    // Nine sets of 5 files (one uploaded by the member), 4 comments and 8 activities; four sets hang under a private item.
-    $totals = function ( $who, $sees_private ) use ( $get, $base, $check, $project ) {
+    // Nine sets of 5 files (one uploaded by the member), 4 comments and 8 activities, plus the two notes; four sets hang under a private item.
+    $totals = function ( $who, $sees_private ) use ( $get, $base, $check, $project, $notes ) {
         $expected = $sees_private
-            ? [ 'total_tasks' => 3, 'total_incomplete_tasks' => 3, 'total_task_lists' => 2, 'total_milestones' => 2, 'total_discussion_boards' => 2, 'total_files' => 45, 'total_comments' => 36, 'total_activities' => 72 ]
-            : [ 'total_tasks' => 2, 'total_incomplete_tasks' => 2, 'total_task_lists' => 1, 'total_milestones' => 1, 'total_discussion_boards' => 1, 'total_files' => 29, 'total_comments' => 20, 'total_activities' => 40 ];
+            ? [ 'total_tasks' => 5, 'total_incomplete_tasks' => 3, 'total_complete_tasks' => 2, 'total_subtasks' => 2, 'total_task_lists' => 2, 'total_milestones' => 2, 'total_discussion_boards' => 2, 'total_files' => 45, 'total_comments' => 38, 'total_activities' => 72 ]
+            : [ 'total_tasks' => 3, 'total_incomplete_tasks' => 2, 'total_complete_tasks' => 1, 'total_subtasks' => 1, 'total_task_lists' => 1, 'total_milestones' => 1, 'total_discussion_boards' => 1, 'total_files' => 29, 'total_comments' => 21, 'total_activities' => 40 ];
         $item     = wedevs_pm_get_projects( [ 'id' => $project ] )['data'];
         $counts   = isset( $item['meta']['data'] ) ? $item['meta']['data'] : $item['meta'];
 
@@ -151,6 +160,8 @@ try {
             $check( "$who, project $key", $number, (int) $counts[ $key ] );
         }
 
+        $check( "$who, note on a private task", $sees_private ? 200 : 404, $get( "$base/comments/{$notes['private']}" )->get_status() );
+        $check( "$who, note on a public task", 200, $get( "$base/comments/{$notes['public']}" )->get_status() );
         $check( "$who, activity feed", $expected['total_activities'], (int) $get( "$base/activities" )->get_data()['meta']['pagination']['total'] );
     };
 
