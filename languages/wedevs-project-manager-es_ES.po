@@ -5077,11 +5077,11 @@ msgstr "Ver Actividad"
 #: views/emails/html/new-task.php:108
 #: views/emails/html/update-task.php:110
 msgid "Collaborators"
-msgstr ""
+msgstr "Colaboradores"
 
 #: views/emails/html/footer.php:12
 msgid "Made by"
-msgstr ""
+msgstr "Hecho por"
 
 #: views/emails/html/new-comment.php:89
 #: views/emails/html/update-comment.php:89
@@ -5092,7 +5092,7 @@ msgstr "Comentario"
 #: views/emails/html/new-comment.php:116
 #: views/emails/html/update-comment.php:117
 msgid "Reply"
-msgstr ""
+msgstr "Responder"
 
 #: views/emails/html/new-project.php:96
 #: views/emails/html/update-project.php:96
@@ -6697,3 +6697,115 @@ msgstr ""
 
 #~ msgid "Oh dear, no To-do list found!"
 #~ msgstr "O no, no se encontraron Listas de Tareas"
+
+#, php-format
+msgid "[%1$s] %2$s Task mark as %3$s in %4$s"
+msgstr "[%1$s] Tarea %2$s marcada como %3$s en %4$s"
+
+#, php-format
+msgid "[%1$s][%2$s] New Task Assigned: %3$s"
+msgstr "[%1$s][%2$s] Nueva tarea asignada: %3$s"
+
+#, php-format
+msgid "[%1$s] Updated Project: %2$s"
+msgstr "[%1$s] Proyecto actualizado: %2$s"
+
+#, php-format
+msgid "[%1$s][%2$s] New Message: %3$s"
+msgstr "[%1$s][%2$s] Nuevo mensaje: %3$s"
+
+#, php-format
+msgid "[%1$s][%2$s] New Comment on: %3$s"
+msgstr "[%1$s][%2$s] Nuevo comentario en: %3$s"
+
+#, php-format
+msgid "[%1$s][%2$s] Update Comment on: %3$s"
+msgstr "[%1$s][%2$s] Comentario actualizado en: %3$s"
+
+#, php-format
+msgid "[%1$s][%2$s] Update Message: %3$s"
+msgstr "[%1$s][%2$s] Mensaje actualizado: %3$s"
+
+#, php-format
+msgid "[%1$s][%2$s] Update Task Assigned: %3$s"
+msgstr "[%1$s][%2$s] Tarea asignada actualizada: %3$s"
+
+#, php-format
+msgid "[%1$s] New Project Created: %2$s"
+msgstr "[%1$s] Nuevo proyecto creado: %2$s"
+
+msgid " has re-open the task"
+msgstr " ha vuelto a abrir la tarea"
+
+msgid " has completed the task"
+msgstr " ha completado la tarea"
+
+msgid "View this task"
+msgstr "Ver esta tarea"
+
+msgid "No description found!"
+msgstr "¡No se ha encontrado una descripción!"
+
+msgid "update the discussion"
+msgstr "ha actualizado el debate"
+
+msgid "View this discussion"
+msgstr "Ver este debate"
+
+msgid "Updated at"
+msgstr "Actualizado el"
+
+msgid "Details"
+msgstr "Detalles"
+
+msgid "View Discussion"
+msgstr "Ver debate"
+
+msgid "Discussion Members"
+msgstr "Miembros del debate"
+
+msgid "update the project"
+msgstr "ha actualizado el proyecto"
+
+msgid "View this project"
+msgstr "Ver este proyecto"
+
+#, php-format
+msgid "The project \"%1$s\" has been updated by %2$s"
+msgstr "El proyecto «%1$s» ha sido actualizado por %2$s"
+
+msgid "You can see the project by going here: "
+msgstr "Puedes ver el proyecto aquí: "
+
+msgid "Project Assignes"
+msgstr "Asignados al proyecto"
+
+msgid " update comment on "
+msgstr " ha actualizado un comentario en "
+
+msgid "View this comment"
+msgstr "Ver este comentario"
+
+msgid "start a new discussion"
+msgstr "ha iniciado un nuevo debate"
+
+msgid "Created at"
+msgstr "Creado el"
+
+msgid "assigned a project to you"
+msgstr "te ha asignado un proyecto"
+
+msgid "You are assigned a project"
+msgstr "Se te ha asignado un proyecto"
+
+msgid " commented on "
+msgstr " ha comentado en "
+
+msgid "Your Message Subject or Title"
+msgstr "El asunto o título de tu mensaje"
+
+msgid "assigned a task to you"
+msgstr "te ha asignado una tarea"
+
+msgid "updated the task"
+msgstr "ha actualizado la tarea"

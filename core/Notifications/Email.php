@@ -221,6 +221,64 @@ class Email {
         return wp_specialchars_decode( get_option( 'blogname' ), ENT_QUOTES );
     }
     
+    /**
+     * Send one mail per recipient language, each built in that language.
+     *
+     * @since WP_PM_SINCE
+     *
+     * @param string[] $emails Recipient addresses; one with no account gets the site language.
+     * @param callable $build  Returns [ subject, message ]; runs once per language, so translate inside it.
+     *
+     * @return void
+     */
+    public function send_localized( array $emails, callable $build ) {
+        $groups = [];
+
+        foreach ( array_filter( $emails ) as $email ) {
+            $user   = get_user_by( 'email', $email );
+            $locale = $user ? get_user_locale( $user ) : get_locale();
+
+            $groups[ $locale ][] = $email;
+        }
+
+        foreach ( $groups as $locale => $to ) {
+            $switched = switch_to_locale( $locale );
+
+            try {
+                list( $subject, $message ) = $build();
+                $this->send( $to, $subject, $message );
+            } finally {
+                if ( $switched ) {
+                    restore_previous_locale();
+                }
+            }
+        }
+    }
+
+    /**
+     * Name of a commentable type in the current language.
+     *
+     * @since WP_PM_SINCE
+     *
+     * @param string $type Commentable type.
+     *
+     * @return string
+     */
+    protected function commentable_label( $type ) {
+        switch ( $type ) {
+            case 'discussion_board':
+                return __( 'Message', 'wedevs-project-manager' );
+            case 'task_list':
+                return __( 'Task List', 'wedevs-project-manager' );
+            case 'file':
+                return __( 'File', 'wedevs-project-manager' );
+            case 'milestone':
+                return __( 'Milestone', 'wedevs-project-manager' );
+            default:
+                return __( 'Task', 'wedevs-project-manager' );
+        }
+    }
+
     public static function send( $to, $subject, $message, $headers = [], $attachments = null ) {
 
         $blogname     = self::getInstance()->get_blogname();

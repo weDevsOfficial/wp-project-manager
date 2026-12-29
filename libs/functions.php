@@ -101,7 +101,7 @@ function wedevs_pm_date_format( $date ) {
 
     $date_format = get_option( 'date_format' );
 
-    return $date ? gmdate( $date_format, strtotime( $date ) ) : '';
+    return $date ? date_i18n( $date_format, strtotime( $date ) ) : '';
 }
 
 function wedevs_pm_make_carbon_date( $date ) {
