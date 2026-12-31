@@ -690,12 +690,76 @@ function wedevs_pm_get_jed_locale_data( $domain, $language_dir = null ) {
         $locale['locale_data'][ $domain ]['']['plural_forms'] = $plugin_translations['header']['Plural-Forms'];
     }
 
-    $entries = array_merge( $plugin_translations['translations'], $translations->entries );
-
-    foreach ( $entries as $msgid => $entry ) {
+    foreach ( $plugin_translations['translations'] as $msgid => $entry ) {
         $locale['locale_data'][ $domain ][ $msgid ] = $entry->translations;
     }
+
+    $plural_header = $locale['locale_data'][ $domain ]['']['plural_forms'] ?? '';
+    $form_counts   = wedevs_pm_get_plural_form_counts( $plural_header );
+
+    // `entries` has no msgid keys since WordPress 6.5, and keeps the last loaded file
+    // where PHP shows the first one, so only the list of strings is taken from it.
+    foreach ( $translations->entries as $entry ) {
+        if ( is_int( $entry->singular ) ) {
+            continue; // WordPress renumbers strings such as "7": keep the plugin file's own.
+        }
+
+        $msgid        = $entry->key();
+        $plugin_entry = $plugin_translations['translations'][ $msgid ] ?? $entry;
+        $forms        = count( $plugin_entry->translations ) > count( $entry->translations ) ? $plugin_entry->translations : $entry->translations;
+
+        $locale['locale_data'][ $domain ][ $msgid ] = wedevs_pm_translate_forms( $entry, $plugin_entry->plural ?? $entry->singular, $forms, $form_counts, $domain );
+    }
     return $locale;
+}
+
+/**
+ * One example count for each plural form of a language, keyed by form index.
+ *
+ * @param string $plural_header Plural-Forms header.
+ *
+ * @return int[]
+ */
+function wedevs_pm_get_plural_form_counts( $plural_header ) {
+    $mo = new MO();
+    $mo->set_header( 'Plural-Forms', $plural_header );
+
+    $counts = [];
+
+    // Enough counts to reach every form; French, Italian and Spanish have one for millions.
+    foreach ( array_merge( range( 0, 200 ), [ 1000000 ] ) as $count ) {
+        $counts += [ $mo->select_plural_form( $count ) => $count ];
+    }
+
+    return $counts;
+}
+
+/**
+ * All forms of a string as PHP shows them on this site.
+ *
+ * @param Translation_Entry $entry       Entry loaded by WordPress.
+ * @param string            $plural      Plural msgid.
+ * @param string[]          $forms       Translated forms found in the files.
+ * @param int[]             $form_counts Example count for each form index.
+ * @param string            $domain      Translation domain.
+ *
+ * @return string[]
+ */
+function wedevs_pm_translate_forms( $entry, $plural, $forms, $form_counts, $domain ) {
+    // phpcs:disable WordPress.WP.I18n -- The strings come from the loaded translation files.
+    if ( count( $forms ) < 2 ) {
+        return [ $entry->context ? translate_with_gettext_context( $entry->singular, $entry->context, $domain ) : translate( $entry->singular, $domain ) ];
+    }
+
+    foreach ( $forms as $index => $form ) {
+        if ( isset( $form_counts[ $index ] ) ) {
+            $count           = $form_counts[ $index ];
+            $forms[ $index ] = $entry->context ? _nx( $entry->singular, $plural, $count, $entry->context, $domain ) : _n( $entry->singular, $plural, $count, $domain );
+        }
+    }
+    // phpcs:enable WordPress.WP.I18n
+
+    return $forms;
 }
 
 function wedevs_pm_tb_prefix() {
