@@ -20,7 +20,6 @@
 /postcss.config.js export-ignore
 /bundlesize.config.json export-ignore
 /package.json export-ignore
-/package-lock.json export-ignore
 /babel.config.js export-ignore
 /docker-compose.yml export-ignore
 /globals.d.ts export-ignore

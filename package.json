@@ -4,7 +4,7 @@
   "description": "Front-end package manager for project manager",
   "engines": {
     "node": ">=22.0.0",
-    "pnpm": ">=9.0.0"
+    "pnpm": ">=12.0.0"
   },
   "scripts": {
     "dev": "wp-scripts start",
@@ -78,7 +78,6 @@
     "grunt-contrib-copy": "^1.0.0",
     "grunt-run": "^0.8.1",
     "grunt-text-replace": "^0.4.0",
-    "grunt-wp-i18n": "^1.0.4",
     "postcss": "^8.5.35",
     "postcss-nested": "^6.2.0",
     "tailwindcss": "^4.3.5",

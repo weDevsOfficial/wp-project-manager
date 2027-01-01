@@ -315,7 +315,7 @@ gh run watch --repo weDevsOfficial/wp-project-manager
 - SVN URL: https://plugins.svn.wordpress.org/wedevs-project-manager/
 - Tag format: `vX.Y.Z`
 - Deploy: `.github/workflows/deploy-org.yml` (10up/action-wordpress-plugin-deploy)
-- Build: pnpm 9 + Node 22 + PHP 7.4 + Composer
+- Build: pnpm 12 + Node 22 + PHP 7.4 + Composer
 - Main plugin file: `cpm.php`
 - Version constants: `Version: X.Y.Z` header (line 8) + `define('PM_VERSION', 'X.Y.Z')` (line 19)
 - Build excludes: `.distignore`

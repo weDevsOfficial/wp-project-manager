@@ -39,7 +39,7 @@ The backend follows the FlyHR-style architecture (ADR `docs/adr/0001-flyhr-style
 - `.jsx` files (no TS in tree)
 
 ### Build / test
-- Node 22, pnpm 9: `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm makepot`
+- Node 22, pnpm 12: `pnpm dev`, `pnpm build`, `pnpm lint`, `pnpm makepot`
 - PHP: `composer install`, `vendor/bin/phpcs`
 - Tests: API contract harness `tests/contract/run.mjs`, CI lints (class case, route permissions), Playwright
 

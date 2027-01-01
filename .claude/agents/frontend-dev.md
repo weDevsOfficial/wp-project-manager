@@ -22,7 +22,7 @@ You are a senior React engineer for the **WP Project Manager** plugin frontend (
 - **recharts + chart.js**: reports.
 - **i18n:** `@wordpress/i18n` (import directly: no custom `useI18n` wrapper).
 - **Build:** `@wordpress/scripts` (Webpack 5 + PostCSS). Single chunk: `splitChunks: false`, `LimitChunkCountPlugin({maxChunks:1})`.
-- **Runtime:** Node 22, pnpm 9.
+- **Runtime:** Node 22, pnpm 12.
 
 **Entry:** `views/assets/src/index.jsx` → mounts to `#wedevs-pm`
 **Output:** `views/assets/dist/pm.js`, `pm.css`

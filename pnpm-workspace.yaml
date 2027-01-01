@@ -1,0 +1,27 @@
+# wp-scripts has deep transitive deps that need hoisting under pnpm
+shamefullyHoist: true
+publicHoistPattern:
+  - '@babel/*'
+  - babel-*
+  - webpack*
+  - postcss*
+
+# New package versions wait 7 days, and install scripts do not run
+minimumReleaseAge: 10080
+allowBuilds:
+  '@parcel/watcher': false
+  core-js: false
+  core-js-pure: false
+  unrs-resolver: false
+
+# Patched versions of build tools whose parents still ask for an old one
+overrides:
+  '@tailwindcss/typography>postcss-selector-parser': ^6.1.6
+  '@wordpress/scripts>markdownlint-cli': ^0.50.1
+  css-select: ^7.0.0
+  css-what: ^8.1.0
+  domutils: ^4.1.0
+  grunt-contrib-compress>adm-zip: ^0.6.1
+  micromark-extension-math>katex: ^0.18.2
+  ws@7: ^7.5.16
+  ws@8: ^8.23.4
