@@ -560,8 +560,8 @@ export default function ProjectsPage({ archived = false }) {
                     busy={busyIds.has(project.id)}
                     aria-pressed={!!project.favourite}
                     aria-label={project.favourite
-                      ? __('Remove "%s" from favourites', 'wedevs-project-manager').replace('%s', project.title)
-                      : __('Add "%s" to favourites', 'wedevs-project-manager').replace('%s', project.title)}
+                      ? /* translators: %s is the project title. */ __('Remove "%s" from favourites', 'wedevs-project-manager').replace('%s', project.title)
+                      : /* translators: %s is the project title. */ __('Add "%s" to favourites', 'wedevs-project-manager').replace('%s', project.title)}
                   >
                     <Star
                       className={cn(
@@ -732,8 +732,8 @@ export default function ProjectsPage({ archived = false }) {
                             busy={busyIds.has(project.id)}
                             aria-pressed={!!project.favourite}
                             aria-label={project.favourite
-                              ? __('Remove "%s" from favourites', 'wedevs-project-manager').replace('%s', project.title)
-                              : __('Add "%s" to favourites', 'wedevs-project-manager').replace('%s', project.title)}
+                              ? /* translators: %s is the project title. */ __('Remove "%s" from favourites', 'wedevs-project-manager').replace('%s', project.title)
+                              : /* translators: %s is the project title. */ __('Add "%s" to favourites', 'wedevs-project-manager').replace('%s', project.title)}
                           >
                             <Star
                               className={cn(

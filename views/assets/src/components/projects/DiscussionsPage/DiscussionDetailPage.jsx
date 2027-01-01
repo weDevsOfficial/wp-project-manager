@@ -332,7 +332,7 @@ export default function DiscussionDetailPage({ onPrivacyChange, onDeleted, synce
       const replyCount = comments.find((c) => c.id === commentId)?.replies?.data?.length ?? 0;
       if (replyCount > 0) {
         const ok = await confirm(
-          sprintf(_n('This comment has %d reply. Deleting the comment deletes the reply too.', 'This comment has %d replies. Deleting the comment deletes the replies too.', replyCount, 'wedevs-project-manager'), replyCount),
+          sprintf(/* translators: %d is the number of replies to the comment. */ _n('This comment has %d reply. Deleting the comment deletes the reply too.', 'This comment has %d replies. Deleting the comment deletes the replies too.', replyCount, 'wedevs-project-manager'), replyCount),
           __("Delete comment?", 'wedevs-project-manager')
         );
         if (!ok) return;

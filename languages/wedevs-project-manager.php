@@ -838,8 +838,6 @@ return [
 	__( 'Duration', 'wedevs-project-manager' ),
 
 	// ── React component strings (ProReportsPage) ──
-	// translators: Both placeholders are field names.
-	__( '%s is required when %s is set.', 'wedevs-project-manager' ),
 	__( 'Due Date From', 'wedevs-project-manager' ),
 	__( 'Due Date To', 'wedevs-project-manager' ),
 	__( 'Completed From', 'wedevs-project-manager' ),

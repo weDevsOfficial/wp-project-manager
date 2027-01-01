@@ -818,8 +818,8 @@ export default function ProjectOverview() {
                     onClick={() => handleRemoveMember(user.id)}
                     disabled={!!memberBusy}
                     aria-busy={memberBusy === user.id || undefined}
-                    aria-label={sprintf(/* translators: %s is the member's name. */ __("Remove %s", 'wedevs-project-manager'), user.display_name)}
-                    title={sprintf(/* translators: %s is the member's name. */ __("Remove %s", 'wedevs-project-manager'), user.display_name)}
+                    aria-label={sprintf(/* translators: %s is the user's name. */ __("Remove %s", 'wedevs-project-manager'), user.display_name)}
+                    title={sprintf(/* translators: %s is the user's name. */ __("Remove %s", 'wedevs-project-manager'), user.display_name)}
                   >
                     {memberBusy === user.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                   </button>
