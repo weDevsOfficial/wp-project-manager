@@ -16,6 +16,7 @@ allowBuilds:
 
 # Patched versions of build tools whose parents still ask for an old one
 overrides:
+  '@isaacs/nonrecursive-glob-match': ^1.1.11
   '@tailwindcss/typography>postcss-selector-parser': ^6.1.6
   '@wordpress/scripts>markdownlint-cli': ^0.50.1
   css-select: ^7.0.0
@@ -23,5 +24,6 @@ overrides:
   domutils: ^4.1.0
   grunt-contrib-compress>adm-zip: ^0.6.1
   micromark-extension-math>katex: ^0.18.2
+  minimatch@11: ^11.0.23
   ws@7: ^7.5.16
   ws@8: ^8.23.4
