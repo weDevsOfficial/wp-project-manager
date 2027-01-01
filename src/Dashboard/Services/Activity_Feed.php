@@ -106,7 +106,7 @@ class Activity_Feed {
             'create_task'                        => [ 'task', __( 'created the task %s', 'wedevs-project-manager' ) ],
             /* translators: %s: new task title */
             'update_task_title'                  => [ 'task', __( 'renamed a task to %s', 'wedevs-project-manager' ) ],
-            /* translators: %s: task title */
+            /* translators: %s: title of the task, task list, milestone, discussion or project */
             'update_task_description'            => [ 'task', __( 'updated the description of %s', 'wedevs-project-manager' ) ],
             /* translators: %s: task title */
             'update_task_status'                 => [ 'task', __( 'completed the task %s', 'wedevs-project-manager' ) ],
@@ -137,7 +137,7 @@ class Activity_Feed {
             'create_task_list'                   => [ 'task_list', __( 'created the list %s', 'wedevs-project-manager' ) ],
             /* translators: %s: new task list title */
             'update_task_list_title'             => [ 'task_list', __( 'renamed a list to %s', 'wedevs-project-manager' ) ],
-            /* translators: %s: task list title */
+            /* translators: %s: title of the task, task list, milestone, discussion or project */
             'update_task_list_description'       => [ 'task_list', __( 'updated the description of %s', 'wedevs-project-manager' ) ],
             /* translators: %s: task list title */
             'update_task_list_order'             => [ 'task_list', __( 'reordered the list %s', 'wedevs-project-manager' ) ],
@@ -154,7 +154,7 @@ class Activity_Feed {
             'create_milestone'                   => [ 'milestone', __( 'created the milestone %s', 'wedevs-project-manager' ) ],
             /* translators: %s: new milestone title */
             'update_milestone_title'             => [ 'milestone', __( 'renamed a milestone to %s', 'wedevs-project-manager' ) ],
-            /* translators: %s: milestone title */
+            /* translators: %s: title of the task, task list, milestone, discussion or project */
             'update_milestone_description'       => [ 'milestone', __( 'updated the description of %s', 'wedevs-project-manager' ) ],
             /* translators: %s: milestone title */
             'update_milestone_order'             => [ 'milestone', __( 'reordered the milestone %s', 'wedevs-project-manager' ) ],
@@ -165,7 +165,7 @@ class Activity_Feed {
             'create_discussion_board'            => [ 'discussion_board', __( 'started the discussion %s', 'wedevs-project-manager' ) ],
             /* translators: %s: new discussion title */
             'update_discussion_board_title'      => [ 'discussion_board', __( 'renamed a discussion to %s', 'wedevs-project-manager' ) ],
-            /* translators: %s: discussion title */
+            /* translators: %s: title of the task, task list, milestone, discussion or project */
             'update_discussion_board_description' => [ 'discussion_board', __( 'updated the description of %s', 'wedevs-project-manager' ) ],
             /* translators: %s: discussion title */
             'update_discussion_board_order'      => [ 'discussion_board', __( 'reordered the discussion %s', 'wedevs-project-manager' ) ],
@@ -176,7 +176,7 @@ class Activity_Feed {
             'create_project'                     => [ 'project', __( 'created the project %s', 'wedevs-project-manager' ) ],
             /* translators: %s: new project title */
             'update_project_title'               => [ 'project', __( 'renamed a project to %s', 'wedevs-project-manager' ) ],
-            /* translators: %s: project title */
+            /* translators: %s: title of the task, task list, milestone, discussion or project */
             'update_project_description'         => [ 'project', __( 'updated the description of %s', 'wedevs-project-manager' ) ],
             /* translators: %s: project title */
             'update_project_status'              => [ 'project', __( 'changed the status of %s', 'wedevs-project-manager' ) ],

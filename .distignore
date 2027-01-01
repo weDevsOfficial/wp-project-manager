@@ -18,7 +18,6 @@
 /bin
 Gruntfile.js
 package.json
-package-lock.json
 phpcs.ruleset.xml
 phpunit.xml.dist
 webpack.config.js

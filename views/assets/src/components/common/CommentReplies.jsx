@@ -180,7 +180,7 @@ export function CommentReplies({ comment, projectId, users = [], canEditComment,
         </button>
         {replies.length > 0 && (
           <span className="text-pm-text-muted" data-testid="pm-reply-count">
-            {sprintf(_n('%d reply', '%d replies', replies.length, 'wedevs-project-manager'), replies.length)}
+            {sprintf(/* translators: %d is the number of replies to the comment. */ _n('%d reply', '%d replies', replies.length, 'wedevs-project-manager'), replies.length)}
           </span>
         )}
       </div>

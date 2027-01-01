@@ -42,15 +42,15 @@ jobs:
 
     steps:
       - name: Checkout wedevs-project-manager
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@v6
         with:
-          version: 9
+          version: 12
 
       - name: Use Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -107,7 +107,7 @@ jobs:
 
       - name: Cache Playwright binaries
         id: playwright-cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('tests/e2e-playwright/pnpm-lock.yaml') }}
@@ -138,6 +138,7 @@ jobs:
           CONTRACT_BASE_URL: http://localhost:8889
           CONTRACT_STATE_DIR: ${{ runner.temp }}/contract
         run: |
+          mkdir -p "$CONTRACT_STATE_DIR"
           node tests/contract/run.mjs seed
           node tests/contract/run.mjs access
 
@@ -150,7 +151,7 @@ jobs:
       # Each shard emits a blob report; the merge job stitches them into one HTML.
       - name: Upload blob report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: blob-report-${{ matrix.group }}
           path: tests/e2e-playwright/blob-report
@@ -162,11 +163,11 @@ jobs:
     needs: [test]
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
         with:
-          version: 9
-      - uses: actions/setup-node@v4
+          version: 12
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: pnpm
@@ -174,7 +175,7 @@ jobs:
         working-directory: tests/e2e-playwright
         run: pnpm install --frozen-lockfile
       - name: Download shard blob reports
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: tests/e2e-playwright/all-blob-reports
           pattern: blob-report-*
@@ -193,7 +194,7 @@ jobs:
         run: pnpm exec playwright merge-reports --reporter=html ./all-blob-reports
       - name: Upload HTML report (artifact)
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: playwright-report
           path: tests/e2e-playwright/playwright-report

@@ -16,9 +16,9 @@ tests/e2e-playwright
 playwright-report
 test-results
 pnpm-lock.yaml
+pnpm-workspace.yaml
 .svnignore
 .travis.yml
-package-lock.json
 phpcs.ruleset.xml
 phpunit.xml.dist
 composer.lock

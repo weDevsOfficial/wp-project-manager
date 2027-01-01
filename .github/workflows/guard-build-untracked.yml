@@ -9,7 +9,7 @@ jobs:
   no-tracked-build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Fail if views/assets/dist is tracked
         run: |
           if git ls-files views/assets/dist | grep -q .; then

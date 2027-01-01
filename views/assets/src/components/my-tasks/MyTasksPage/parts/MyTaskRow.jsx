@@ -83,8 +83,8 @@ export default function MyTaskRow({ task, projectTitle, onToggle, onOpen, onPatc
           aria-busy={toggling || undefined}
           aria-pressed={complete}
           aria-label={(complete
-            ? __('Mark "%s" incomplete', 'wedevs-project-manager')
-            : __('Mark "%s" complete', 'wedevs-project-manager')).replace('%s', task.title)}
+            ? /* translators: %s is the task title. */ __('Mark "%s" incomplete', 'wedevs-project-manager')
+            : /* translators: %s is the task title. */ __('Mark "%s" complete', 'wedevs-project-manager')).replace('%s', task.title)}
           className="shrink-0 disabled:opacity-50"
         >
           <TaskStatusCircle complete={complete} />

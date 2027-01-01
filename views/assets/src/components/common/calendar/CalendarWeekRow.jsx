@@ -128,8 +128,7 @@ export function CalendarWeekRow({ dates, events, eventsByDate, todayStr, maxLane
                   type="button"
                   className="px-2 py-0.5 rounded text-[13px] font-medium text-pm-accent hover:bg-pm-hover focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-pm-accent/40"
                 >
-                  {/* translators: %d: number of tasks not shown on this day */}
-                  {sprintf(__('+%d more', 'wedevs-project-manager'), hiddenByCol[col])}
+                  {sprintf(/* translators: %d is the number of tasks not shown on this day. */ __('+%d more', 'wedevs-project-manager'), hiddenByCol[col])}
                 </button>
               </PopoverTrigger>
               <PopoverContent className="w-64 p-2" side="right" align="start" onOpenAutoFocus={(e) => e.preventDefault()}>

@@ -57,7 +57,7 @@ export default function TeamStatusCard({ team, range = 7, scope }) {
           {sprintf( /* translators: %d is the number of open tasks across the team, each counted once. */ __( '%d open', 'wedevs-project-manager' ), summary.open ?? 0 )}
           {' · '}
           <span className={cn((summary.overdue ?? 0) > 0 && 'text-rose-500 font-medium')}>
-            {sprintf( /* translators: %d is the number of overdue tasks across the team. */ _n( '%d overdue', '%d overdue', summary.overdue ?? 0, 'wedevs-project-manager' ), summary.overdue ?? 0 )}
+            {sprintf( /* translators: %d is the number of overdue tasks. */ _n( '%d overdue', '%d overdue', summary.overdue ?? 0, 'wedevs-project-manager' ), summary.overdue ?? 0 )}
           </span>
           {' · '}
           {sprintf( /* translators: %1$d is the number of tasks the team completed, %2$d is the number of days in the range. */ __( '%1$d done in %2$d days', 'wedevs-project-manager' ), summary.completed ?? 0, range )}
@@ -131,7 +131,7 @@ export default function TeamStatusCard({ team, range = 7, scope }) {
                   <div className="flex items-center gap-2 mt-1 text-[11px] text-pm-text-muted">
                     {overdue > 0 && (
                       <span className="text-rose-500 font-medium tabular-nums">
-                        {sprintf( /* translators: %d is the number of overdue tasks for that person. */ _n( '%d overdue', '%d overdue', overdue, 'wedevs-project-manager' ), overdue )}
+                        {sprintf( /* translators: %d is the number of overdue tasks. */ _n( '%d overdue', '%d overdue', overdue, 'wedevs-project-manager' ), overdue )}
                       </span>
                     )}
                     <span className="tabular-nums">

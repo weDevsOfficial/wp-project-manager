@@ -49,8 +49,8 @@ module.exports = function(grunt) {
                     '!.git/**',
                     '!Gruntfile.js',
                     '!package.json',
-                    '!package-lock.json',
                     '!pnpm-lock.yaml',
+                    '!pnpm-workspace.yaml',
                     '!.npmrc',
                     '!phpcs.ruleset.xml',
                     '!phpunit.xml.dist',
@@ -135,18 +135,6 @@ module.exports = function(grunt) {
             }
         },
 
-        addtextdomain: {
-            options: {
-                textdomain: 'wedevs-project-manager',
-            },
-            update_all_domains: {
-                options: {
-                    updateDomains: true
-                },
-                src: [ '*.php', '**/*.php', '!node_modules/**', '!php-tests/**', '!bin/**', '!build/**', '!vendor/**', '!assets/**', '!views/src/**' ]
-            }
-        },
-
         replace: stringReplace,
 
         run: {
@@ -180,7 +168,6 @@ module.exports = function(grunt) {
     });
 
     // Load NPM tasks
-    grunt.loadNpmTasks( 'grunt-wp-i18n' );
     grunt.loadNpmTasks( 'grunt-text-replace' );
     grunt.loadNpmTasks( 'grunt-contrib-clean' );
     grunt.loadNpmTasks( 'grunt-contrib-copy' );
