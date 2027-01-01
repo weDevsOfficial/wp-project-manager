@@ -1,0 +1,11 @@
+# The e2e tests are their own project, apart from the plugin's settings file
+
+# New package versions wait 7 days, and install scripts do not run
+minimumReleaseAge: 10080
+allowBuilds:
+  fs-ext-extra-prebuilt: false
+
+# Patched versions of packages whose parents still ask for an old one
+overrides:
+  qs: ^6.16.1
+  ws@8: ^8.23.4
