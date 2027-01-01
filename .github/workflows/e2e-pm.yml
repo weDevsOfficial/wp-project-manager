@@ -138,6 +138,7 @@ jobs:
           CONTRACT_BASE_URL: http://localhost:8889
           CONTRACT_STATE_DIR: ${{ runner.temp }}/contract
         run: |
+          mkdir -p "$CONTRACT_STATE_DIR"
           node tests/contract/run.mjs seed
           node tests/contract/run.mjs access
 
